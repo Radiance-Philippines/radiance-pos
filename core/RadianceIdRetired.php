@@ -33,6 +33,8 @@ final class RadianceIdRetired
     /** nobody could be checked (cache missing): "try again in a few minutes" */
     public const LATER = 'later';
     public const LIMITED = 'limited';
+    /** IAM Ban (#368): Radiance ID said `banned` (the password was right), or the cache's row or the shop's list did: the plain refusal */
+    public const BANNED = 'banned';
     /** The longest wait said for `limited` (minutes) */
     public const MAX_WAIT_MINUTES = 15;
 
@@ -65,7 +67,22 @@ final class RadianceIdRetired
         }
         if ($got !== null) {
             switch ($got['answer']) {
+                case 'banned':
+                    // a decision, never the cache: the person on the shop's list, a pull asked at once, the plain refusal (the password was right)
+                    try {
+                        RadianceIdBans::heard($db, (int) $got['person'], $now);
+                    } catch (\Throwable $e) {
+                        error_log('radiance-pos: the list of banned people could not be written (' . get_class($e) . ')'); // the refusal stands
+                    }
+
+                    return [self::BANNED, 0, RadianceIdDecide::HOW_BANNED, 0];
                 case 'yes':
+                    try {
+                        RadianceIdBans::remove($db, (int) $got['person'], $now); // Radiance ID never says yes to a banned account: the ban was lifted
+                    } catch (\Throwable $e) {
+                        error_log('radiance-pos: the list of banned people could not be written (' . get_class($e) . ')');
+                    }
+
                     return self::may($db, (int) $got['person']) ? [self::IN, (int) $got['person'], 'Radiance ID', 0] : [self::REFUSED, 0, null, 0];
                 case 'paused':
                     return [self::REFUSED, 0, 'paused in Radiance ID', 0];
@@ -146,7 +163,7 @@ final class RadianceIdRetired
             'epoch' => $epoch, 'outbox_seq' => RadianceIdOutbox::last_seq($pdo, $prefix), 'hash_version' => null,
             'address' => filter_var($address, FILTER_VALIDATE_IP) !== false ? $address : null,
             'device' => in_array($device, ['web', 'windows', 'android'], true) ? $device : 'unknown', 'at' => $now,
-            'purpose' => $purpose === 'confirm' ? 'confirm' : 'signin', 'cursor' => (int) ($cache['cursor'] ?? 0),
+            'purpose' => $purpose === 'confirm' ? 'confirm' : 'signin', 'cursor' => (int) ($cache['cursor'] ?? 0), 'knows' => RadianceId::KNOWS,
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
         $sealed = '';
         $reply = RadianceId::post('check', $body, $now);
@@ -160,9 +177,9 @@ final class RadianceIdRetired
 
             return ['decision' => ['answer' => 'limited', 'person' => 0, 'cache_seq' => null, 'retry_after' => is_int($after) ? $after : 900], 'data' => $data] + $none;
         }
-        $good = $reply['ok'] && in_array($data['answer'] ?? null, ['yes', 'no', 'paused', 'limited'], true)
+        $good = $reply['ok'] && in_array($data['answer'] ?? null, ['yes', 'no', 'paused', 'limited', 'banned'], true)
             && in_array($data['step'] ?? null, RadianceIdDecide::ANSWERED, true)
-            && ($data['answer'] !== 'yes' || (is_int($data['person'] ?? null) && $data['person'] >= 1));
+            && (!in_array($data['answer'], ['yes', 'banned'], true) || (is_int($data['person'] ?? null) && $data['person'] >= 1));
         if (!$good) {
             // amendment C: only "no answer" counts toward the skip
             $none['fail'] = in_array($error, ['unreachable', 'untrusted'], true) || (int) $reply['status'] >= 500;
@@ -221,7 +238,11 @@ final class RadianceIdRetired
             if ($secrets === null) {
                 return self::missing($db); // a damaged row is never used
             }
-            if ((int) $row['paused'] === 1) {
+            // IAM Ban: a row with `banned` 1, or a person on the shop's list, is refused with the plain refusal after the right password; the
+            // pause step doesn't apply to them (a banned account is never `paused` in the cache's words)
+            $person = (int) $row['person_id'];
+            $banned = (int) ($row['banned'] ?? 0) === 1 || RadianceIdBans::has($db, $person);
+            if (!$banned && (int) $row['paused'] === 1) {
                 return [self::REFUSED, 0, 'paused (cache)', 0];
             }
             $kind = $row['kind'] === null ? null : (string) $row['kind'];
@@ -238,7 +259,9 @@ final class RadianceIdRetired
 
                 return [self::REFUSED, 0, null, 0];
             }
-            $person = (int) $row['person_id'];
+            if ($banned) {
+                return [self::BANNED, 0, 'banned (cache)', 0];
+            }
             if (!self::may($db, $person)) {
                 return [self::REFUSED, 0, null, 0];
             }

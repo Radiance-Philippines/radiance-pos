@@ -217,6 +217,7 @@ function rpos_iam_send_shop(string $slug, string $file, ?string $root = null): a
             $body = rpos_iam_send_body($slug, $epoch, [], $extra);
         }
         $probe = false;
+        $sent_at = time(); // IAM Ban: a ban heard by a check from now on is newer than this batch's list
         $answer = \Radiance\RadianceId::post('changes', $body);
         $body = '';
         $result['calls']++;
@@ -244,6 +245,9 @@ function rpos_iam_send_shop(string $slug, string $file, ?string $root = null): a
                 continue;
             }
             $taken();
+            // IAM Ban (#368, §API (Ban) 5): an accepted batch's `banned` list, a heartbeat's too: present, the shop's list becomes exactly it;
+            // absent (a Radiance ID before the Ban) or malformed, the list is left as it is
+            rpos_iam_send_bans($file, \Radiance\RadianceIdBans::list_of($answer['answer']['banned'] ?? null), $sent_at);
             if (isset($extra['fallbacks'])) {
                 \Radiance\RadianceIdDecide::reported($pdo, '', $extra['fallbacks']); // Radiance ID has these counts now
             }
@@ -313,6 +317,25 @@ function rpos_iam_send_shop(string $slug, string $file, ?string $root = null): a
     return $result;
 }
 
+/**
+ * The shop's list of banned people made exactly $ids (core/RadianceIdBans::replace): null leaves it as it is. A failure here never stops
+ * the batch (the next accepted batch brings the list again)
+ * @param list<int>|null $ids
+ * @param int|null $sent_at when the batch was sent: a `check` ban newer than it stays
+ */
+function rpos_iam_send_bans(string $file, ?array $ids, ?int $sent_at = null): void
+{
+    if ($ids === null) {
+        return;
+    }
+    try {
+        $db = Db::connect('iam_bans_' . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $file]);
+        \Radiance\RadianceIdBans::replace($db, $ids, null, $sent_at);
+    } catch (Throwable $e) {
+        error_log('radiance-pos: the list of banned people could not be written (' . get_class($e) . ')');
+    }
+}
+
 /** A new epoch for a file Radiance ID says went back (acked_through above its counter): `answer`, in its activity log */
 function rpos_iam_send_renew(PDO $pdo, string $root, string $slug, string $before): string
 {
@@ -344,7 +367,7 @@ function rpos_iam_send_recopy(string $root, string $slug): array
 {
     try {
         [$export, $counts] = rpos_iam_export($root, $slug, time());
-        $json = json_encode($export, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+        $json = json_encode($export + ['knows' => \Radiance\RadianceId::KNOWS], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
         $export = null;
     } catch (Throwable $e) {
         return ['ok' => false, 'called' => false, 'people' => 0, 'next' => \Radiance\RadianceId::FIX, 'why' => $e instanceof RuntimeException ? $e->getMessage() : 'the shop file could not be read'];
@@ -376,7 +399,7 @@ function rpos_iam_send_extra(PDO $pdo): array
 /** A changes batch's body (§API 5): the shop, its file's epoch, the changes */
 function rpos_iam_send_body(string $slug, string $epoch, array $changes, array $extra = []): string
 {
-    return json_encode(['v' => 1, 'shop' => $slug, 'epoch' => $epoch] + $extra + ['changes' => $changes], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+    return json_encode(['v' => 1, 'shop' => $slug, 'epoch' => $epoch] + $extra + ['changes' => $changes, 'knows' => \Radiance\RadianceId::KNOWS], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
 }
 
 /**

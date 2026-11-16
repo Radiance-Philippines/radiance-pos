@@ -30,7 +30,9 @@ final class RadianceIdCache
     public const MARKER = '!radiance-id';
     public const KEY_DIR = 'iam-cache';
     public const SEAL_FILE = 'iam-seal';
-    public const BOX = 'rpos-iam-cache-v1';
+    /** The box's first associated-data line: version 1 (a `c1.` box, no ban) and, from migration 0071 (IAM Ban), version 2 (`c2.`, `banned` bound) */
+    public const BOX_V1 = 'rpos-iam-cache-v1';
+    public const BOX = 'rpos-iam-cache-v2';
     public const KEY_ID_LABEL = 'rpos-iam-cache-key-id-v1';
     public const KINDS = ['bcrypt', 'md5_wrapped', 'argon2id'];
     public const NEW_PASSWORD = ['due', 'declined', 'none'];
@@ -291,16 +293,23 @@ final class RadianceIdCache
     // ---- the box ----------------------------------------------------------------------------------------------------
 
     /**
-     * The box's associated data: the contract's lines joined by "\n"
-     * @param array<string, mixed> $row person_id, username, deleted, paused, kind, new_password, password_at, mfa, seq, fp
+     * The box's associated data: the contract's lines joined by "\n". Version 2 (the default): the first line `rpos-iam-cache-v2` and
+     * `banned` as the thirteenth line after `fp` (§API (Ban) 6); version 1 (a `c1.` box opened only while `banned` is 0): the twelve
+     * lines of API (P3) 3 with `rpos-iam-cache-v1`
+     * @param array<string, mixed> $row person_id, username, deleted, paused, kind, new_password, password_at, mfa, seq, fp, banned
      */
-    public static function aad(string $slug, array $row): string
+    public static function aad(string $slug, array $row, int $version = 2): string
     {
-        return implode("\n", [
-            self::BOX, $slug, (string) (int) $row['person_id'], (string) $row['username'], (string) (int) $row['deleted'], (string) (int) $row['paused'],
+        $lines = [
+            $version === 1 ? self::BOX_V1 : self::BOX, $slug, (string) (int) $row['person_id'], (string) $row['username'], (string) (int) $row['deleted'], (string) (int) $row['paused'],
             (string) ($row['kind'] ?? ''), (string) $row['new_password'], $row['password_at'] === null ? '' : (string) (int) $row['password_at'],
             (string) (int) $row['mfa'], (string) (int) $row['seq'], (string) $row['fp'],
-        ]);
+        ];
+        if ($version !== 1) {
+            $lines[] = (string) (int) ($row['banned'] ?? 0);
+        }
+
+        return implode("\n", $lines);
     }
 
     /**
@@ -316,7 +325,7 @@ final class RadianceIdCache
         $box = sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($plain, self::aad($slug, $row), $nonce, $key);
         $plain = '';
 
-        return 'c1.' . self::key_id($key) . '.' . base64_encode($nonce . $box);
+        return 'c2.' . self::key_id($key) . '.' . base64_encode($nonce . $box);
     }
 
     /**
@@ -328,7 +337,13 @@ final class RadianceIdCache
     {
         SupportPass::sodium();
         $parts = explode('.', $box, 3);
-        if (count($parts) !== 3 || $parts[0] !== 'c1' || !hash_equals(self::key_id($key), $parts[1])) {
+        if (count($parts) !== 3 || !in_array($parts[0], ['c1', 'c2'], true) || !hash_equals(self::key_id($key), $parts[1])) {
+            return null;
+        }
+        // a `c1.` box (before the Ban) says nothing of `banned`: it opens with the version-1 lines only while the row's `banned` is 0, so a
+        // row an edit marked banned is damaged, never used
+        $version = $parts[0] === 'c1' ? 1 : 2;
+        if ($version === 1 && (int) ($row['banned'] ?? 0) !== 0) {
             return null;
         }
         $raw = base64_decode($parts[2], true);
@@ -336,7 +351,7 @@ final class RadianceIdCache
             return null;
         }
         try {
-            $plain = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($raw, 24), self::aad($slug, $row), substr($raw, 0, 24), $key);
+            $plain = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($raw, 24), self::aad($slug, $row, $version), substr($raw, 0, 24), $key);
         } catch (\Throwable) {
             return null;
         }
@@ -563,6 +578,7 @@ final class RadianceIdCache
         return is_int($e['seq'] ?? null) && $e['seq'] >= 0 && is_int($e['person'] ?? null) && $e['person'] >= 1
             && is_string($e['username'] ?? null) && $e['username'] !== '' && mb_strlen($e['username']) <= 160
             && is_bool($e['deleted'] ?? null) && is_bool($e['paused'] ?? null) && is_bool($e['mfa'] ?? null)
+            && (!array_key_exists('banned', $e) || is_bool($e['banned'])) // IAM Ban: optional (an entry from a Radiance ID before the Ban has none: false)
             && (($e['kind'] ?? null) === null || in_array($e['kind'], self::KINDS, true))
             && in_array($e['new_password'] ?? null, self::NEW_PASSWORD, true)
             && (($e['password_at'] ?? null) === null || (is_int($e['password_at']) && $e['password_at'] >= 0))
@@ -585,13 +601,13 @@ final class RadianceIdCache
         $row = [
             'person_id' => (int) $entry['person'], 'username' => (string) $entry['username'], 'deleted' => $entry['deleted'] ? 1 : 0, 'paused' => $entry['paused'] ? 1 : 0,
             'kind' => $entry['kind'] ?? null, 'new_password' => (string) $entry['new_password'], 'password_at' => $entry['password_at'] ?? null,
-            'mfa' => $entry['mfa'] ? 1 : 0, 'seq' => (int) $entry['seq'], 'fp' => (string) $entry['fp'],
+            'mfa' => $entry['mfa'] ? 1 : 0, 'seq' => (int) $entry['seq'], 'fp' => (string) $entry['fp'], 'banned' => ($entry['banned'] ?? false) === true ? 1 : 0,
         ];
         $row['box'] = self::seal_box($key, $slug, $row, $secrets);
         $row['refreshed_at'] = $now;
-        $db->exec('INSERT INTO {' . self::TABLE . '} (person_id, username, deleted, paused, kind, new_password, password_at, mfa, seq, fp, box, refreshed_at)
-            VALUES (:person_id, :username, :deleted, :paused, :kind, :new_password, :password_at, :mfa, :seq, :fp, :box, :refreshed_at)
-            ON CONFLICT (person_id) DO UPDATE SET username = excluded.username, deleted = excluded.deleted, paused = excluded.paused, kind = excluded.kind,
+        $db->exec('INSERT INTO {' . self::TABLE . '} (person_id, username, deleted, paused, banned, kind, new_password, password_at, mfa, seq, fp, box, refreshed_at)
+            VALUES (:person_id, :username, :deleted, :paused, :banned, :kind, :new_password, :password_at, :mfa, :seq, :fp, :box, :refreshed_at)
+            ON CONFLICT (person_id) DO UPDATE SET username = excluded.username, deleted = excluded.deleted, paused = excluded.paused, banned = excluded.banned, kind = excluded.kind,
             new_password = excluded.new_password, password_at = excluded.password_at, mfa = excluded.mfa, seq = excluded.seq, fp = excluded.fp,
             box = excluded.box, refreshed_at = excluded.refreshed_at', $row);
 
@@ -633,6 +649,8 @@ final class RadianceIdCache
                 if (self::apply_entry($db, $slug, $key, $entry, $opened[$i], $now, $full)) {
                     $applied++;
                     self::follow($db, $entry, $before, $now);
+                    // IAM Ban: an applied entry puts the person on the shop's list of banned people, or takes them off it
+                    RadianceIdBans::from_cache($db, (int) $entry['person'], ($entry['banned'] ?? false) === true, $now);
                 }
             }
             self::put($db, ['cursor' => max((int) ($answer['cursor']), 0), 'pulled_at' => $now]);

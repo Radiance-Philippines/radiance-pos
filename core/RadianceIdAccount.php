@@ -99,6 +99,7 @@ final class RadianceIdAccount
         $body = json_encode([
             'v' => 1, 'shop' => $slug, 'epoch' => $epoch, 'seal_key' => RadianceIdCache::seal_id($pair), 'person' => $person_id, 'changes' => $list,
             'by' => $by !== null && $by > 0 ? $by : null, 'via' => in_array($via, ['web', 'windows', 'android', 'tool', 'restore', 'undo'], true) ? $via : 'web', 'at' => $now,
+            'knows' => RadianceId::KNOWS,
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
         $list = [];
         $reply = RadianceId::post('account', $body, $now);
@@ -167,7 +168,7 @@ final class RadianceIdAccount
             }
             $db->exec('UPDATE {rpos_iam_cache_undo} SET tries = tries + 1 WHERE person_id = :p', ['p' => (int) $row['person_id']]);
             $body = json_encode(['v' => 1, 'shop' => $slug, 'epoch' => $epoch, 'seal_key' => RadianceIdCache::seal_id($pair), 'person' => (int) $row['person_id'],
-                'changes' => [['type' => 'deleted']], 'by' => null, 'via' => 'undo', 'at' => $now], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+                'changes' => [['type' => 'deleted']], 'by' => null, 'via' => 'undo', 'at' => $now, 'knows' => RadianceId::KNOWS], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
             $reply = RadianceId::post('account', $body, $now);
             if ($reply['ok'] || ($reply['error'] ?? null) === 'unknown_person') {
                 $db->exec('DELETE FROM {rpos_iam_cache_undo} WHERE person_id = :p', ['p' => (int) $row['person_id']]);
@@ -203,7 +204,9 @@ final class RadianceIdAccount
             throw new RadianceIdAccountRefused('later');
         }
         $seq = (int) $entry['seq'];
-        RadianceIdCache::apply_entry($db, $slug, $key, $entry, $secrets, $now);
+        if (RadianceIdCache::apply_entry($db, $slug, $key, $entry, $secrets, $now)) {
+            RadianceIdBans::from_cache($db, (int) $entry['person'], ($entry['banned'] ?? false) === true, $now); // IAM Ban: the list follows the entry
+        }
         $state = RadianceIdCache::state($db);
         // nothing between the cursor and this entry: the cursor moves with it
         if ($state !== null && (int) $state['cursor'] === $seq - 1 && ($entry['_cache_seq'] ?? null) === $seq) {

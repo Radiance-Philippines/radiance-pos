@@ -59,6 +59,9 @@ final class RadianceIdDecide
     /** P3a: the shop is Retired (core/RadianceIdRetired decides, the cache answers when Radiance ID gives no signed decision) */
     public const PLAN_RETIRED = 'retired';
 
+    /** The activity words after "password · " for a refusal for a ban (IAM Ban, core/RadianceIdBans): core/Auth reads them to say the plain refusal */
+    public const HOW_BANNED = 'banned in Radiance ID';
+
     public const TABLE = 'rpos_iam_decide';
     public const MISMATCH = 'rpos_iam_mismatch';
 
@@ -189,17 +192,48 @@ final class RadianceIdDecide
         try {
             $pdo = $db->pdo();
             $prefix = self::prefix();
+            // IAM Ban (#368, §API (Ban) 7): a person on the shop's list is refused whatever else is true, unless a signed `yes` lifts it
+            $listed = RadianceIdBans::has($db, $person_id);
+            $refused = [false, self::HOW_BANNED];
             if (self::throttled($pdo, $prefix, $username, $now)) {
-                return [$local, 'local fallback (throttled)'];
+                return $listed ? $refused : [$local, 'local fallback (throttled)'];
             }
             $got = self::ask($db, $username, $password, $version, $device, $now);
             if ($got === null) {
-                return [$local, null]; // nothing could be asked (a password too long to seal): as today
+                return $listed ? $refused : [$local, null]; // nothing could be asked (a password too long to seal): as today
             }
             if ($got['kind'] === 'unreachable') {
                 self::count($pdo, $prefix, 'unreachable');
 
-                return [$local, 'local fallback (unreachable)'];
+                return $listed ? $refused : [$local, 'local fallback (unreachable)'];
+            }
+            if ($got['answer'] === 'banned') {
+                // a decision, whatever `step` and `current` say: refused, the person on the list, a batch asked at once
+                try {
+                    RadianceIdBans::heard($db, $got['person'], $now);
+                } catch (\Throwable $e) {
+                    error_log('radiance-pos: the list of banned people could not be written (' . get_class($e) . ')'); // the refusal stands
+                }
+                if (!$local) {
+                    // Radiance ID checked the right password and the shop says wrong: the two copies disagree (API (P2))
+                    self::count($pdo, $prefix, 'local_no');
+                    self::mismatch($pdo, $prefix, $username, $now);
+                    self::out_of_step($pdo, $prefix, 'local_no', $now);
+                    RadianceIdOutbox::resend($db, $person_id, $now);
+                }
+
+                return $refused;
+            }
+            if ($got['answer'] === 'yes' && $listed) {
+                try {
+                    RadianceIdBans::remove($db, $got['person'] > 0 ? $got['person'] : $person_id, $now);
+                    $listed = RadianceIdBans::has($db, $person_id); // the ban was lifted: the table of P2 decides
+                } catch (\Throwable $e) {
+                    error_log('radiance-pos: the list of banned people could not be written (' . get_class($e) . ')');
+                }
+            }
+            if ($listed) {
+                return $refused;
             }
             if ($got['step'] !== self::DECIDE) {
                 return [$local, null]; // the owner's step is shadow: the shop decides; Radiance ID has logged this check
@@ -251,7 +285,7 @@ final class RadianceIdDecide
     /**
      * iam/check (§API (P2) 1) with the password sealed, the answer checked. Keeps the failures in a row (3: skip 60 s) and
      * learns the owner's step. null: nothing could be asked (no epoch, a password too long to seal)
-     * @return array{kind: string, answer: string, current: bool, step: string}|null kind is "answer" or "unreachable"
+     * @return array{kind: string, answer: string, current: bool, step: string, person: int}|null kind is "answer" or "unreachable"
      */
     private static function ask(object $db, string $username, string $password, ?int $version, string $device, int $now): ?array
     {
@@ -272,25 +306,27 @@ final class RadianceIdDecide
             'v' => 1, 'shop' => $slug, 'username' => mb_substr(trim($username), 0, RadianceIdCompare::TEXT_MAX), 'password_sealed' => $sealed,
             'epoch' => $epoch, 'outbox_seq' => RadianceIdOutbox::last_seq($pdo, $prefix), 'hash_version' => $version,
             'address' => filter_var($address, FILTER_VALIDATE_IP) !== false ? $address : null,
-            'device' => in_array($device, ['web', 'windows', 'android'], true) ? $device : 'unknown', 'at' => $now,
+            'device' => in_array($device, ['web', 'windows', 'android'], true) ? $device : 'unknown', 'at' => $now, 'knows' => RadianceId::KNOWS,
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
         $sealed = '';
         $reply = RadianceId::post('check', $body, $now);
         $body = '';
         $data = $reply['answer'];
-        $good = $reply['ok'] && in_array($data['answer'] ?? null, ['yes', 'no', 'paused', 'limited'], true)
-            && is_bool($data['current'] ?? null) && in_array($data['step'] ?? null, self::ANSWERED, true);
+        $good = $reply['ok'] && in_array($data['answer'] ?? null, ['yes', 'no', 'paused', 'limited', 'banned'], true)
+            && is_bool($data['current'] ?? null) && in_array($data['step'] ?? null, self::ANSWERED, true)
+            && ($data['answer'] !== 'banned' || (is_int($data['person'] ?? null) && $data['person'] >= 1));
         if ($good && $data['step'] === self::RETIRED) {
             $data['step'] = self::DECIDE; // both retired but the file not yet: Radiance ID decides as at Decides
         }
         if (!$good) {
             self::failed($pdo, $prefix, $now);
 
-            return ['kind' => 'unreachable', 'answer' => '', 'current' => false, 'step' => self::SHADOW];
+            return ['kind' => 'unreachable', 'answer' => '', 'current' => false, 'step' => self::SHADOW, 'person' => 0];
         }
         self::succeeded($pdo, $prefix, (string) $data['step'], $now);
 
-        return ['kind' => 'answer', 'answer' => (string) $data['answer'], 'current' => $data['current'], 'step' => (string) $data['step']];
+        return ['kind' => 'answer', 'answer' => (string) $data['answer'], 'current' => $data['current'], 'step' => (string) $data['step'],
+            'person' => is_int($data['person'] ?? null) && $data['person'] >= 1 ? $data['person'] : 0];
     }
 
     // ---- the shop's memory of Radiance ID (rpos_iam_decide) ----------------------------------------------------------
@@ -443,6 +479,12 @@ final class RadianceIdDecide
     public static function heartbeat_done(\PDO $pdo, string $prefix, int $now): void
     {
         self::put($pdo, $prefix, ['heartbeat_at' => $now]);
+    }
+
+    /** A changes batch is due at once (IAM Ban: after a signed `banned` answer, so the shop's list is asked for within seconds) */
+    public static function heartbeat_now(\PDO $pdo, string $prefix): void
+    {
+        self::put($pdo, $prefix, ['heartbeat_at' => 0]);
     }
 
     // ---- the throttle -------------------------------------------------------------------------------------------------
