@@ -46,6 +46,11 @@ final class Activity_list
         // a shop's admin's own password in place of the one the shop was made with (core/NewPassword, the step and sync)
         'auth.new_password' => 'rpos_activity_action_auth_new_password',
         'auth.new_password_declined' => 'rpos_activity_action_auth_new_password_declined',
+        // the password asked again at a Retired shop, answered by Radiance ID or its cache (core/RadianceIdRetired, #366)
+        'auth.confirmed' => 'rpos_activity_action_auth_confirmed',
+        'auth.confirm_failed' => 'rpos_activity_action_auth_confirm_failed',
+        // the shop followed Radiance ID for what both keep: a username, a deletion, a password date (core/RadianceIdCache, #366)
+        'iam.followed' => 'rpos_activity_action_iam_followed',
         // Radiance ID said yes and the shop's own record said no: refused (core/RadianceIdDecide, #360)
         'iam.mismatch' => 'rpos_activity_action_iam_mismatch',
         // passkeys (Profile > Passkeys, core/Passkeys): a sign-in with one is auth.sign_in, its summary naming it

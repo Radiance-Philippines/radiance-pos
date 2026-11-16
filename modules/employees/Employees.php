@@ -76,6 +76,18 @@ class Employees extends Persons
         $name = $person['person']['first_name'] . ' ' . $person['person']['last_name'];
         try {
             $saved = $store->save($id, $person['person'], $login['employee'], $grants['grants']);
+        } catch (\Radiance\RadianceIdAccountRefused $e) {
+            // IAM P3a (#366), a Retired shop: Radiance ID didn't take the change; nothing was written anywhere
+            \Radiance\Lang::load('rpos_iam');
+            if ($e->reason === 'username_taken') {
+                echo $this->form($existing, $_POST, ['username' => ['employees_username_duplicate', []]]);
+
+                return;
+            }
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('rpos_iam_account_later')]]);
+            echo $this->form($existing, $_POST, ['_' => ['rpos_iam_account_later', []]]);
+
+            return;
         } catch (Throwable $e) {
             error_log('radiance-pos employees/save: ' . $e->getMessage());
             $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('employees_error_adding_updating') . ' ' . $name]]);
@@ -126,6 +138,10 @@ class Employees extends Persons
         try {
             $this->store()->delete($ids);
             $this->deleted(true, \Radiance\Lang::line('employees_successful_deleted') . ' ' . count($ids) . ' ' . \Radiance\Lang::line('employees_one_or_multiple'));
+        } catch (\Radiance\RadianceIdAccountRefused $e) {
+            // IAM P3a (#366): a list goes one person at a time and stops at the first that can't be sent; the page says how many went
+            \Radiance\Lang::load('rpos_iam');
+            $this->deleted(false, \Radiance\Lang::line('rpos_iam_account_later') . ($e->done > 0 ? ' ' . \Radiance\Lang::line('rpos_iam_account_later_deleted', (string) $e->done) : ''));
         } catch (Throwable $e) {
             error_log('radiance-pos employees/delete: ' . $e->getMessage());
             $this->deleted(false, \Radiance\Lang::line('employees_cannot_be_deleted'));

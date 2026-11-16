@@ -50,7 +50,7 @@ final class NewPassword
         if (!self::ready($db)) {
             return;
         }
-        $db->transaction(static function (object $db) use ($person_id, $now): void {
+        $local = static function (object $db) use ($person_id, $now): void {
             $mirrored = RadianceIdOutbox::snapshot($db, $person_id);
             $db->exec('INSERT INTO {rpos_person_auth} (person_id, new_password_due) VALUES (:p, :at) ON CONFLICT (person_id) DO UPDATE SET new_password_due = excluded.new_password_due',
                 ['p' => $person_id, 'at' => gmdate('Y-m-d H:i:s', $now)]);
@@ -60,7 +60,14 @@ final class NewPassword
             }
             // Radiance ID's copy follows (#321: updated, new_password_due, while the shop's switch is on)
             RadianceIdOutbox::changed($db, $person_id, $mirrored, $now);
-        });
+        };
+        if (RadianceIdAccount::active($db)) {
+            // P3a (#366): at a Retired shop Radiance ID is told first (updated, new_password "due"), then the shop writes
+            RadianceIdAccount::change($db, $person_id, ['new_password_due' => gmdate('Y-m-d H:i:s', $now), 'new_password_declined' => null], $now, null, 'tool', $local);
+
+            return;
+        }
+        $db->transaction($local);
     }
 
     /** A password set: nothing more is asked of the person (Passkeys::password_changed calls it on every way one is set) */
@@ -80,19 +87,26 @@ final class NewPassword
      * transaction: the column, Radiance ID's copy (updated, new_password "declined") and the activity line
      * auth.new_password_declined. $via: where it was chosen (web, or the device's name). False when nothing was asked of them
      */
-    public static function decline(object $db, int $person_id, int $now, string $via): bool
+    public static function decline(object $db, int $person_id, int $now, string $via, string $platform = 'web'): bool
     {
         if (!self::due($db, $person_id) || !self::declinable($db)) {
             return false;
         }
-        $db->transaction(static function (object $db) use ($person_id, $now, $via): void {
+        $local = static function (object $db) use ($person_id, $now, $via): void {
             $mirrored = RadianceIdOutbox::snapshot($db, $person_id);
             $db->exec('UPDATE {rpos_person_auth} SET new_password_due = NULL, new_password_declined = :at WHERE person_id = :p',
                 ['p' => $person_id, 'at' => gmdate('Y-m-d H:i:s', $now)]);
             RadianceIdOutbox::changed($db, $person_id, $mirrored, $now);
             $username = (string) ($db->value('SELECT username FROM {employees} WHERE person_id = :p', ['p' => $person_id]) ?? '');
-            Activity::log($db, 'auth.new_password_declined', 'employees', (string) $person_id, trim($username . ' · declined the new-password reminder · ' . $via, ' ·'), null, null, $person_id);
-        });
+            Activity::log($db, 'auth.new_password_declined', 'employees', (string) $person_id, trim($username . ' · declined the new-password reminder · ' . $via . (RadianceIdAccount::active($db) ? ' · Radiance ID' : ''), ' ·'), null, null, $person_id);
+        };
+        if (RadianceIdAccount::active($db)) {
+            // P3a (#366): Radiance ID first (updated, new_password "declined"), then the shop
+            RadianceIdAccount::change($db, $person_id, ['new_password_due' => null, 'new_password_declined' => gmdate('Y-m-d H:i:s', $now)], $now, $person_id, $platform, $local);
+
+            return true;
+        }
+        $db->transaction($local);
 
         return true;
     }
@@ -127,18 +141,28 @@ final class NewPassword
      * tokens on every device (Passkeys::password_changed, which also clears what was asked), and the activity line.
      * $via: where it was set (web, or the device's name)
      */
-    public static function save(object $db, int $person_id, string $password, int $now, string $via): void
+    public static function save(object $db, int $person_id, string $password, int $now, string $via, string $platform = 'web'): void
     {
         require_once dirname(__DIR__) . '/modules/home/lib/Home_profile.php';
-        $db->transaction(static function (object $db) use ($person_id, $password, $now, $via): void {
+        $columns = \Home_profile::password_columns($password);
+        $retired = RadianceIdAccount::active($db);
+        $local = static function (object $db) use ($person_id, $now, $via, $columns, $retired): void {
             $mirrored = RadianceIdOutbox::snapshot($db, $person_id);
-            $db->update('employees', \Home_profile::password_columns($password), 'person_id = :id AND deleted = 0', ['id' => $person_id]);
+            // a retired shop keeps no hash: the marker (core/RadianceIdAccount); the hash is Radiance ID's (and its cache's)
+            $db->update('employees', $retired ? RadianceIdAccount::marker() : $columns, 'person_id = :id AND deleted = 0', ['id' => $person_id]);
             Passkeys::password_changed($db, $person_id, $now);
             // Radiance ID's copy follows (#321: a password_set, new_password_due false, while the shop's switch is on)
             RadianceIdOutbox::changed($db, $person_id, $mirrored, $now);
             $username = (string) ($db->value('SELECT username FROM {employees} WHERE person_id = :p', ['p' => $person_id]) ?? '');
-            Activity::log($db, 'auth.new_password', 'employees', (string) $person_id, trim($username . ' · in place of the password the shop was made with · ' . $via, ' ·'), null, null, $person_id);
-        });
+            Activity::log($db, 'auth.new_password', 'employees', (string) $person_id, trim($username . ' · in place of the password the shop was made with · ' . $via . ($retired ? ' · Radiance ID' : ''), ' ·'), null, null, $person_id);
+        };
+        if ($retired) {
+            // P3a (#366): Radiance ID first (password_set, new_password_due false), then the shop writes the marker
+            RadianceIdAccount::change($db, $person_id, ['password' => $columns['password'], 'hash_version' => 2], $now, $person_id, $platform, $local);
+
+            return;
+        }
+        $db->transaction($local);
     }
 
     /** Whether the shop file has the column (migration 0049); a MySQL shop never asks */

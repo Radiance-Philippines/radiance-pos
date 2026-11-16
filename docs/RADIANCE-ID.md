@@ -130,3 +130,114 @@ the next sign-in asks again (so a step forward is heard). An unsigned answer nev
    `RADIANCE_ID=decide`. The next sign-in uses it. Back: `RADIANCE_ID=shadow` (instant).
 4. Watch the activity log (`iam.mismatch`, the `local fallback (...)` words) and IAM > Shops' fallbacks.
 `/test` first; JVM right after `/test` passes, with its own dialog. Never the demo.
+
+# P3a: Retired, the encrypted cache and Radiance ID writes first (#366)
+
+The owner, 2026-11-16 (radianceph#137): **"dapat ba iswitch na totally ang POSV3 sa IAM. Radiance IAM na ang master naka cache sa
+posv3 side?"**, then **"1 then now"**. Radiance ID is the master; each retired shop keeps an **encrypted, read-only cache** of its own
+accounts, used **only** when Radiance ID can't be reached; nobody is ever locked out; same username, same password, same screens. The
+contract is radianceph `docs/IAM.md` § API (P3) (PR #138); the admin side is radianceph PR #139. Built here: `core/RadianceIdCache.php`
+(the cache, its box and key), `core/RadianceIdPull.php` (`iam/cache/pull`), `core/RadianceIdRetired.php` (signing in, the password asked
+again), `core/RadianceIdAccount.php` (Radiance ID writes first), `core/Auth::attempt`, `tools/iam-retire.php`, `tools/iam-keys.php --seal`,
+the pull and the step back in `tools/iam-send.php`, `migrations/0070_iam_cache.sql`.
+
+## The step per shop
+
+`RADIANCE_ID` in the shop's `.env` gains `retired` (`off` < `shadow` < `decide` < `retired`). The shop FILE's own state
+(`rpos_iam_cache_state.retired_at`, set by the retirement tool in the same transaction as the markers) decides the rest:
+
+| `.env` and Radiance ID's signed step | The shop file | What POS v3 does |
+| --- | --- | --- |
+| either below `retired` | not retired | P2 as built: the lower of the two |
+| both `retired` | not retired | Decides, as built: nothing changes until `tools/iam-retire.php` has run |
+| both `retired` | **retired** | **Retired**: Radiance ID decides alone, its cache when it can't; account changes go to Radiance ID first |
+| either below `retired` | retired | still Retired until the step back has run: the cron runs it within a minute |
+
+At Retired the shop sends no outbox, no changes batch, no heartbeat and no compare: its pull carries its report.
+
+## Signing in at Retired
+
+| Radiance ID's signed answer | Result | Activity words |
+| --- | --- | --- |
+| `yes` | in, as the answer's `person`, under the shop's own rules (row there, not deleted, not support, not an access key's) | `maria · password · Radiance ID` |
+| `no` | refused, as today. **Never the cache on a no** | (as today) |
+| `paused` | refused, a wrong password's words | `… · paused in Radiance ID` |
+| `limited` | "Too many tries. Try again in {n} minutes." (at most 15) | `… · limited in Radiance ID` |
+| no answer in 3 s, refused, any HTTP error, a signed `ok:false`, unsigned, badly signed | **the cache answers** | `… · cache` (`cache (not checked 7 days)` when the last passed check is over 7 days old) |
+
+3 failures in a row skip Radiance ID for 60 seconds (the P2 counter, shared with the changes call). The cache (§7): key file there with the
+state's key id, rows; the live rows of that username (none: refused; two or more: cache missing); the box must open (else cache missing);
+paused: refused (`paused (cache)`); the password checked by kind (bcrypt, md5_wrapped = bcrypt of the md5, argon2id). **Cache missing**
+(Radiance ID down AND the cache unusable) says "Signing in isn't possible right now. Try again in a few minutes." (the apps: 409
+`signin_later`) and counts `cache_missing`; nobody is told their password is wrong. The password asked again (Profile, the new-password
+step, adding a passkey, linking Google, the Google reset) goes through the same check with `purpose` `confirm`; its `yes` counts only for the
+session's own person. Passkey and Google sign-ins stay the shop's own in P3a, with one addition: a paused or deleted cache row refuses them.
+
+## Radiance ID writes first
+
+Every change to what Radiance ID keeps goes to `POST iam/accounts/change` (5 s, never retried while the person waits) **before** the shop
+writes, with no shop transaction open while it waits. A signed `ok`: one local transaction makes the change with the marker `!radiance-id`
+and `hash_version` 0 for a password (never a hash), and puts the answer's entry in the cache. Refused, unreachable, unsigned or skipped:
+nothing is written (a reserved `people` row is deleted again), `change_wait` is counted, and the form says "The account change can't be
+saved right now. Nothing was changed. Try again in a minute." A username another person has: `username_taken`, the form's own words. What
+Radiance ID doesn't keep (jobs, grants, language, phone) saves as today. A list of deletions goes one person at a time and stops at the first
+that can't be sent. Places: `Employee_store::save`/`delete` (the web's Employees, the apps' Office > Employees), `NewPassword::save`/
+`decline`/`set`, `GoogleLinks::reset_password`, Profile's password (`Home::save_password`).
+
+## The cache and its keys
+
+`migrations/0070_iam_cache.sql`: `rpos_iam_cache` (a row per person; the hash and authenticator secret only inside `box`) and
+`rpos_iam_cache_state`; never synced to devices, emptied in a device's copy. The box is XChaCha20-Poly1305 under the shop's cache key with
+every plain column in the associated data: a copied file shows no hash, an edited row (a pause taken off) no longer opens and is repaired
+by the nightly check. Keys, all in `~/radiance-pos/run/keys/` (0700), files 0600, never in a shop folder, a backup or a release:
+`iam-host` (Ed25519, P1), `iam-seal` (X25519, `php tools/iam-keys.php --seal`, once per POS host), `iam-cache/<slug>.key` (32 random bytes
+per retired shop, made by the retirement tool). A lost cache key loses nothing: `php tools/iam-retire.php <slug> --new-key` makes a new one
+(the old file kept as `<slug>.key.old-<time>`) and pulls everything again; the yearly rotation is the same command.
+
+The pull (`tools/iam-send.php`, every minute, for each shop whose file is retired; after any answer showing the shop behind): the entries
+since the cursor, the fallback counts (`cache`, `cache_stale`, `cache_missing`, `change_wait`), and once a day (first run after 02:00
+Asia/Manila, or over 24 hours since the last) the check list `[person, seq, fp]`; Radiance ID answers `full` when it didn't pass, so the same
+pull repairs it. The shop follows Radiance ID for what both keep: the username, a deletion, the new-password state, and a newer
+`password_at` (which ends the person's device tokens; an Argon2id upgrade keeps `password_at`, so it ends nothing). 409 `cache_ahead`
+(Radiance ID went back to an older copy): every row numbered above its `cache_seq` is sent back as a `made` (via `restore`), then a pull from 0.
+
+## Go-live run book (after the owner's dialog for that shop; /test first, JVM after its 30 quiet days at Decides; never the demo)
+
+1. The release with migration 0070 is on the host and the shop file is migrated (`tools/migrate.php`).
+2. Once per POS host: `php tools/iam-keys.php --seal`; its public half goes into radianceph `admin/config/iam.php` `pos_seal_keys` (a commit)
+   and the admin is deployed. Until then Radiance ID refuses the retirement.
+3. In IAM > Shops the owner sets the shop to `retired` (a fresh passkey). The row reads "Retiring: waiting for the shop".
+4. The shop's `.env`: `RADIANCE_ID=retired`. Nothing changes yet (Decides, as built).
+5. `php tools/iam-retire.php <slug>`: drains the outbox, re-copies for retirement, makes the cache key, pulls everything, checks every
+   entry against the shop's own hash, puts the markers in one transaction, tells Radiance ID. Counts only; exit 0 once retired. Run it again:
+   it only checks and pulls. A hash that differs stops it before any marker, naming the person ids; "a change came in; run again" means
+   someone saved an account between its steps.
+6. The cron `* * * * * php ~/radiance-pos/tools/iam-send.php` keeps running (it pulls for a retired shop). Check IAM > Shops: the last pull,
+   the cursor against `cache_seq`, the last passed nightly check, and any `cache_missing` (To fix).
+7. Drill on the host: sign in on the web and in an app; make Radiance ID unreachable (the cache answers, `cache` counted); a change waits
+   ("try again in a minute"); a pause in IAM refuses within a minute; a damaged cache row gives its words; step back; retire again.
+8. **The step back**: set the `.env` back (or the owner's step in IAM), and the cron runs `tools/iam-retire.php <slug> --back` within a minute,
+   or run it by hand: the hashes come back from the cache (version 2 for bcrypt and argon2id, 3 for md5_wrapped), the cache is emptied (the
+   key stays), and the shop decides at Decides again on a record that is current. If Radiance ID can't be reached AND a cache row is damaged
+   it stops and the shop stays Retired. The `.env` set back is the way out whatever Radiance ID is doing.
+9. **A shop file restored from a backup at a retired shop**: the backup in place, `tools/migrate.php`, `php tools/iam-epoch.php <slug> --new`,
+   then `php tools/iam-retire.php <slug>` **before the shop reopens**. Radiance ID is the master: the tool pulls everything into the restored
+   file and puts the markers back; nothing of the restored file's accounts is sent (an import is refused `retired`). People added after the
+   backup are in Radiance ID but not in the file; the tool names them.
+
+Older backups of a shop still hold the hashes they held then (the retirement zeroes the old bytes in the live file, `secure_delete`, and
+checkpoints the journal); they are the owner's to keep or retire.
+
+## P3a amendments after the security review
+
+- **A signed 429 `rate_limited` is a decision**: refused like `limited` (the "Too many tries" words, `retry_after` from the body or Retry-After, at most 15 minutes), never the cache, never counted toward the skip.
+- **Only "no answer" counts toward the 3-in-a-row 60-second skip**: a timeout, a refused connection, a 5xx, an unsigned or badly signed answer. A signed 4xx other than `rate_limited` (`expired` from clock skew, say) lets the cache answer that one try and does not count.
+- **A shop-side limiter whenever the cache answers**: per username 10 wrong tries and per address 30 in 15 minutes (`rpos_iam_cache_tries`), then the `limited` words (`… · limited (cache)`); the web and the apps both pass `core/Auth`.
+- **A password too long to seal** is refused with a wrong password's words and time, never sent to the cache.
+- **Decide first, then the bookkeeping**: only the network call and the check of its answer decide; the step heard, the failure counts and the pull-when-behind run apart, and a local error there can never turn a signed no, paused or limited into a cache answer.
+- **`--new-key` rotates locally**: every row opened with the old key and sealed again with the new one in one transaction (key_id switched with it), then the key file replaced, the old one kept as `<slug>.key.old-<time>`. It works with Radiance ID down.
+- **The step back** reads and writes its plan in one `BEGIN IMMEDIATE` transaction and, by hand, takes the sender's lock (`run/iam-send.lock`; it leaves when another run holds it). A person whose cache row says `paused` gets **no hash back** (they keep `!radiance-id`); the tool prints their count and person ids and the `iam.unretired` line counts them. After the owner lifts the pause, the shop admin sets them a new password.
+- The nightly check's `check_sent_at` is set only after a signed answer, so a failed 02:00 check is tried again; a failed `.env` read (missing, a directory, empty) never triggers the cron's step back.
+- **A `made` whose answer is lost** (amendment H): the shop reserves person N and calls `iam/accounts/change`; if there is NO answer (timeout, refused, 5xx, unsigned, badly signed) Radiance ID may have committed. The reserved row is released as before ("try again in a minute") **and** an undo (`deleted` for N, `via: undo`) is queued in `rpos_iam_cache_undo` (migration 0070, never synced). The minute cron sends it until acknowledged (200, or 409 `unknown_person`). While an undo for a username waits, a 409 `username_taken` for it shows the "try again in a minute" words, not the taken words. A `deleted` for an already-closed person is 200.
+- **A lost answer for the other types converges and never wedges**: `password_set`, `renamed`, `updated` (the new-password state) and `deleted` are state-setting and idempotent; Radiance ID has the change, the shop doesn't, the person is told to try again, a retry sets the same state (a rename to its own new name is not `username_taken`), and the next pull's entry makes the shop follow (the username, the deletion, the new-password state, a newer `password_at`).
+- **Second review**: the length check (720 bytes, what the seal takes) runs before every early return, so a skipped Radiance ID, a missing epoch or missing keys never let an over-long password reach the cache; the nightly check's `check_sent_at` is set only on an ok reply; `--new-key` takes the sender's lock and keeps the old key file in place until the new one has been moved over it inside the rows' transaction (a failure rolls everything back and says "nothing changed"); the limiter and undo methods do nothing on a file without their tables, so no catch is left half done.

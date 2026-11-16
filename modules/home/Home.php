@@ -601,7 +601,12 @@ class Home extends Trongate
 
             return;
         }
-        $problem = Home_profile::password_problem($_POST, static fn (string $current): bool => $account !== null && password_verify($current, (string) $account['password']));
+        // P3a (#366): at a Retired shop the employees row holds the marker: the current password is asked of Radiance ID (purpose
+        // confirm), its cache when it gives no decision (core/Passkeys::password_ok); elsewhere the shop's own hash, as before
+        $retired = \Radiance\RadianceIdAccount::active($this->db());
+        $problem = Home_profile::password_problem($_POST, $retired
+            ? fn (string $current): bool => \Radiance\Passkeys::password_ok($this->db(), $this->person_id, $current)
+            : static fn (string $current): bool => $account !== null && password_verify($current, (string) $account['password']));
         if ($problem !== null) {
             [$field, $key, $args] = $problem;
             if ($key === 'employees_current_password_invalid') {
@@ -612,16 +617,30 @@ class Home extends Trongate
             return;
         }
         try {
-            $this->db()->transaction(function (Db $db): void {
+            $now = time();
+            $columns = Home_profile::password_columns((string) $_POST['password']);
+            $local = function (Db $db) use ($columns, $retired, $now): void {
                 $mirrored = \Radiance\RadianceIdOutbox::snapshot($db, $this->person_id);
-                $db->update('employees', Home_profile::password_columns((string) $_POST['password']), 'person_id = :id AND deleted = 0', ['id' => $this->person_id]);
+                $db->update('employees', $retired ? \Radiance\RadianceIdAccount::marker() : $columns, 'person_id = :id AND deleted = 0', ['id' => $this->person_id]);
                 // the password's date for the devices' 30 days; the person's device tokens end (radiance-pos-apps docs/PASSKEYS.md)
-                \Radiance\Passkeys::password_changed($db, $this->person_id, time());
+                \Radiance\Passkeys::password_changed($db, $this->person_id, $now);
                 // Radiance ID's copy follows (#321, core/RadianceIdOutbox: a password_set, while the shop's switch is on)
-                \Radiance\RadianceIdOutbox::changed($db, $this->person_id, $mirrored, time());
-            });
+                \Radiance\RadianceIdOutbox::changed($db, $this->person_id, $mirrored, $now);
+            };
+            if ($retired) {
+                // P3a (#366): Radiance ID first (password_set), then the shop writes the marker: nothing changes unless it took it
+                \Radiance\RadianceIdAccount::change($this->db(), $this->person_id, ['password' => $columns['password'], 'hash_version' => 2], $now, $this->person_id, 'web', $local);
+            } else {
+                $this->db()->transaction($local);
+            }
+        } catch (\Radiance\RadianceIdAccountRefused) {
+            \Radiance\Lang::load('rpos_iam');
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('rpos_iam_account_later')]]);
+            echo $this->profile_form(['_' => ['rpos_iam_account_later', []]]);
+
+            return;
         } catch (Throwable $e) {
-            error_log('radiance-pos home/save_password: ' . $e->getMessage());
+            error_log('radiance-pos home/save_password: ' . get_class($e));
             $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('employees_unsuccessful_change_password')]]);
             echo $this->profile_form(['_' => ['employees_unsuccessful_change_password', []]]);
 

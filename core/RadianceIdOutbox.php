@@ -35,6 +35,8 @@ final class RadianceIdOutbox
     public const SHADOW = 'shadow';
     /** P2 (#360): `decide` implies everything shadow does (core/RadianceIdDecide) */
     public const DECIDE = 'decide';
+    /** P3a (#366): `retired` implies everything decide does until the retirement tool has run (core/RadianceIdDecide) */
+    public const RETIRED = 'retired';
     /** @var list<string> the change types of §API 5 */
     public const TYPES = ['made', 'renamed', 'password_set', 'updated', 'deleted'];
     /** Radiance ID's longest username and name (§API 4) */
@@ -53,7 +55,7 @@ final class RadianceIdOutbox
         }
         $env ??= $GLOBALS['rpos_env'] ?? [];
 
-        return in_array(strtolower(trim((string) ($env[self::ENV] ?? ''))), [self::SHADOW, self::DECIDE], true);
+        return in_array(strtolower(trim((string) ($env[self::ENV] ?? ''))), [self::SHADOW, self::DECIDE, self::RETIRED], true);
     }
 
     /** For the tests: the switch on or off whatever the .env says (null: the .env again) */
@@ -69,6 +71,10 @@ final class RadianceIdOutbox
         if (!self::switched_on() || Demo::on() || !method_exists($db, 'driver') || $db->driver() !== 'sqlite' || RadianceId::intake() === null) {
             return false;
         }
+        // P3a (§API (P3) 1): a retired file writes nothing to the outbox, whatever the .env says; its changes go to Radiance ID first
+        if (RadianceIdCache::is_retired($db)) {
+            return false;
+        }
 
         return self::schema($db)['outbox'];
     }
@@ -78,11 +84,23 @@ final class RadianceIdOutbox
      * not mirrored, or the outbox is off. Holds the plain hash in memory only (to compare); never log it
      * @return array<string, mixed>|null
      */
-    public static function snapshot(object $db, int $person_id): ?array
+    public static function snapshot(object $db, int $person_id, bool $retired = false): ?array
     {
-        if ($person_id <= 0 || !self::on($db)) {
+        if ($person_id <= 0 || (!$retired && !self::on($db))) {
             return null;
         }
+        $row = self::raw($db, $person_id);
+
+        return $row === null ? null : self::person($row, null, $retired);
+    }
+
+    /**
+     * The employees row with its people row's names and email and rpos_person_auth's columns, as person() takes it (no
+     * switch asked: P3a's in-memory snapshot of a retired shop uses it too). Holds the plain hash: never log it
+     * @return array<string, mixed>|null
+     */
+    public static function raw(object $db, int $person_id): ?array
+    {
         $row = $db->row('SELECT e.person_id, e.username, e.password, e.hash_version, e.deleted, p.first_name, p.last_name, p.email
             FROM {employees} e LEFT JOIN {people} p ON p.person_id = e.person_id WHERE e.person_id = :p', ['p' => $person_id]);
         if ($row === null) {
@@ -94,7 +112,7 @@ final class RadianceIdOutbox
             $row += (array) $db->row('SELECT ' . implode(', ', $columns) . ' FROM {rpos_person_auth} WHERE person_id = :p', ['p' => $person_id]);
         }
 
-        return self::person($row);
+        return $row;
     }
 
     /**
@@ -259,13 +277,17 @@ final class RadianceIdOutbox
      * @param string|null $timezone the shop's (password_at is written in its local time); null: PHP's current one
      * @return array{person: int, username: string, name: ?string, email: ?string, hash_version: int, hash: string, password_at: ?int, new_password_due: bool, deleted: bool}|null
      */
-    public static function person(array $row, ?string $timezone = null): ?array
+    public static function person(array $row, ?string $timezone = null, bool $retired = false): ?array
     {
+        // a retired shop keeps no hash: the marker stands for it, and hash_version 0 for "version 2" (P3a, §API (P3) 5 step 2)
+        if ($retired && (string) ($row['password'] ?? '') === RadianceIdCache::MARKER) {
+            $row['hash_version'] = 2;
+        }
         $username = (string) ($row['username'] ?? '');
         $hash = (string) ($row['password'] ?? '');
         $version = (int) ($row['hash_version'] ?? 0);
         if ((int) ($row['person_id'] ?? 0) <= 0 || Support::is_name($username) || AccessKey::is_name($username)
-            || $hash === '' || $hash[0] === '!' || !in_array($version, [1, 2, 3], true)
+            || $hash === '' || ($hash[0] === '!' && !($retired && $hash === RadianceIdCache::MARKER)) || !in_array($version, [1, 2, 3], true)
             || trim($username) === '' || trim($username) !== $username || mb_strlen($username) > self::TEXT_MAX
             || !mb_check_encoding($username, 'UTF-8') || preg_match('/[\x00-\x1F\x7F]/', $username) === 1) {
             return null;

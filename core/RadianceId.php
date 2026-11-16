@@ -48,20 +48,24 @@ final class RadianceId
     public const KEY_FILE = 'iam-host';
 
     /** @var array<string, string> the endpoints */
-    public const PATHS = ['import' => '/iam/shadow/import', 'changes' => '/iam/shadow/changes', 'compare' => '/iam/shadow/compare', 'check' => '/iam/check'];
+    public const PATHS = ['import' => '/iam/shadow/import', 'changes' => '/iam/shadow/changes', 'compare' => '/iam/shadow/compare', 'check' => '/iam/check',
+        'pull' => '/iam/cache/pull', 'account' => '/iam/accounts/change'];
 
     /**
      * @var array<string, int> seconds per endpoint: a compare is forgotten after 3 (the shop has decided already); a check
      * (P2, radiance-pos #360: Radiance ID decides the password) is never waited for longer than 3, the HARD cap on what
      * Radiance ID being down or slow can add to a sign-in (the shop's own record then decides)
      */
-    public const TIMEOUTS = ['import' => 30, 'changes' => 30, 'compare' => 3, 'check' => 3];
+    public const TIMEOUTS = ['import' => 30, 'changes' => 30, 'compare' => 3, 'check' => 3, 'pull' => 10, 'account' => 5];
 
     public const REQUEST = 'rid-request-v1';
     public const ANSWER = 'rid-answer-v1';
 
     /** The longest sealed value Radiance ID reads (§API 2) */
     public const MAX_SEALED = 1024;
+
+    /** The longest plain value that can be sealed (sealed: 48 bytes more, base64, at most MAX_SEALED characters) */
+    public const MAX_PLAIN = 720;
 
     /** The longest answer read */
     public const MAX_ANSWER = 65536;
@@ -115,6 +119,14 @@ final class RadianceId
         'demo' => [422, self::FIX],
         'unknown_type' => [422, self::FIX],
         'out_of_order' => [422, self::FIX],
+        // P3a (§API (P3) 11): what a retired shop meets besides the above. The caller reads `error` itself for these
+        'retired' => [409, self::LATER],
+        'not_retired' => [409, self::LATER],
+        'username_taken' => [409, self::FIX],
+        'unknown_person' => [409, self::LATER],
+        'closed' => [409, self::LATER],
+        'cache_ahead' => [409, self::LATER],
+        'seal_key' => [422, self::FIX],
         'rate_limited' => [429, self::LATER],
         'not_set_up' => [503, self::LATER],
     ];
@@ -200,6 +212,22 @@ final class RadianceId
     }
 
     /**
+     * A test shop's own setting for Radiance ID (P3a's HTTP tests): RADIANCE_ID_TEST_URL, RADIANCE_ID_TEST_ANSWER (an answer key's
+     * public half, base64) or RADIANCE_ID_TEST_HOME (the radiance-pos home whose run/keys has the host and seal keys), honoured
+     * only by PHP's built-in server with ENV=local (dev/router.php, the HTTP tests; never the host, where PHP is not the built-in
+     * server), as RADIANCE_ID_TEST_INTAKE is
+     */
+    private static function test_setting(string $name): ?string
+    {
+        if (PHP_SAPI !== 'cli-server' || !defined('ENV') || ENV !== 'local') {
+            return null;
+        }
+        $value = $GLOBALS['rpos_env'][$name] ?? null;
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
      * Radiance ID's intake key (32 bytes), or null while it isn't in the code. A local test shop only (PHP's built-in
      * server and ENV=local: dev/router.php, the HTTP tests; never the host, where PHP is not the built-in server) may
      * name a test key in its .env (RADIANCE_ID_TEST_INTAKE), as AcademyPass takes ACADEMY_KEY
@@ -221,7 +249,8 @@ final class RadianceId
     public static function answer_keys(): array
     {
         $out = [];
-        foreach ((array) (self::$given['answer'] ?? self::ANSWER_KEYS) as $text) {
+        $test = self::test_setting('RADIANCE_ID_TEST_ANSWER');
+        foreach ((array) (self::$given['answer'] ?? ($test !== null ? [$test] : self::ANSWER_KEYS)) as $text) {
             $key = self::decode_key((string) $text, self::PUBLIC_BYTES);
             if ($key !== null) {
                 $out[self::key_id($key)] = $key;
@@ -239,6 +268,10 @@ final class RadianceId
     {
         if (is_string(self::$given['home'] ?? null)) {
             return self::$given['home'];
+        }
+        $test = self::test_setting('RADIANCE_ID_TEST_HOME');
+        if ($test !== null) {
+            return $test;
         }
         if (defined('RPOS_TENANT_DIR')) {
             return ShopMode::home((string) RPOS_TENANT_DIR);
@@ -304,8 +337,8 @@ final class RadianceId
     /**
      * POST a body to one of Radiance ID's endpoints, signed, and its answer checked. Never logs, returns or throws the
      * body. `answer` is the trusted answer's JSON (counts, acked_through, expected, ...), [] otherwise
-     * @param string $endpoint import, changes, compare or check
-     * @return array{ok: bool, status: int, error: ?string, next: string, answer: array<string, mixed>}
+     * @param string $endpoint import, changes, compare, check, pull or account
+     * @return array{ok: bool, status: int, error: ?string, next: string, answer: array<string, mixed>, retry_after?: ?int}
      */
     public static function post(string $endpoint, string $body, ?int $now = null): array
     {
@@ -320,7 +353,7 @@ final class RadianceId
         $path = self::PATHS[$endpoint];
         $nonce = bin2hex(random_bytes(16));
         $headers = self::headers($path, $body, $secret, $now ?? time(), $nonce);
-        $url = rtrim((string) (self::$given['url'] ?? self::URL), '/') . $path;
+        $url = rtrim((string) (self::$given['url'] ?? self::test_setting('RADIANCE_ID_TEST_URL') ?? self::URL), '/') . $path;
         $transport = self::$given['transport'] ?? self::curl(...);
         [$status, $answer_headers, $answer_body] = $transport($url, $headers, $body, (float) (self::$given['timeouts'][$endpoint] ?? self::TIMEOUTS[$endpoint]));
         if ($status <= 0) {
@@ -338,8 +371,12 @@ final class RadianceId
             return self::result(200, null, $data);
         }
         $error = is_string($data['error'] ?? null) && isset(self::ERRORS[$data['error']]) ? $data['error'] : 'unknown';
+        $result = self::result((int) $status, $error, $data);
+        // a trusted answer's Retry-After (seconds), for a 429 whose body doesn't say: the caller reads it with `retry_after`
+        $after = $answer_headers['retry-after'] ?? null;
+        $result['retry_after'] = is_string($after) && preg_match('/^\d{1,6}$/D', $after) === 1 ? (int) $after : null;
 
-        return self::result((int) $status, $error, $data);
+        return $result;
     }
 
     /**

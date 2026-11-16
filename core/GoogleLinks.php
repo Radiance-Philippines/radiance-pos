@@ -174,16 +174,26 @@ final class GoogleLinks
      */
     public static function reset_password(object $db, int $person_id, int $link_id, string $password, int $now): void
     {
-        $db->transaction(static function (object $db) use ($person_id, $link_id, $password, $now): void {
+        $hash = password_hash($password, PASSWORD_DEFAULT);
+        $retired = RadianceIdAccount::active($db);
+        $local = static function (object $db) use ($person_id, $link_id, $now, $hash, $retired): void {
             $mirrored = RadianceIdOutbox::snapshot($db, $person_id);
-            $db->update('employees', ['password' => password_hash($password, PASSWORD_DEFAULT), 'hash_version' => 2], 'person_id = :id AND deleted = 0', ['id' => $person_id]);
+            // P3a (#366): a retired shop keeps no hash, the marker stands for it (Radiance ID has the password, written first)
+            $db->update('employees', $retired ? RadianceIdAccount::marker() : ['password' => $hash, 'hash_version' => 2], 'person_id = :id AND deleted = 0', ['id' => $person_id]);
             Passkeys::password_changed($db, $person_id, $now);
             // Radiance ID's copy follows (#321, core/RadianceIdOutbox: a password_set, while the shop's switch is on)
             RadianceIdOutbox::changed($db, $person_id, $mirrored, $now);
             $db->exec('INSERT INTO {rpos_person_auth} (person_id, sessions_after) VALUES (:p, :at) ON CONFLICT (person_id) DO UPDATE SET sessions_after = excluded.sessions_after',
                 ['p' => $person_id, 'at' => date('Y-m-d H:i:s', $now)]);
-            Activity::log($db, 'google.password_reset', 'employees', (string) $person_id, self::username($db, $person_id) . ' · after a Google sign-in (link ' . $link_id . ')', null, null, $person_id);
-        });
+            Activity::log($db, 'google.password_reset', 'employees', (string) $person_id, self::username($db, $person_id) . ' · after a Google sign-in (link ' . $link_id . ')' . ($retired ? ' · Radiance ID' : ''), null, null, $person_id);
+        };
+        if ($retired) {
+            // Radiance ID is told first (password_set), then the shop writes (core/RadianceIdAccount); RadianceIdAccountRefused: nothing changed
+            RadianceIdAccount::change($db, $person_id, ['password' => $hash, 'hash_version' => 2], $now, $person_id, 'web', $local);
+
+            return;
+        }
+        $db->transaction($local);
     }
 
     /**
