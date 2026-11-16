@@ -67,7 +67,7 @@ class Login extends Trongate
             (string) ($_POST['g-recaptcha-response'] ?? '')
         );
         // the activity log (#97): every sign-in, and every refused one with the username typed (never the password)
-        \Radiance\Activity::log($db, $result === \Radiance\Auth::OK ? 'auth.sign_in' : 'auth.failed', 'employees', $result === \Radiance\Auth::OK ? (string) $person_id : '', mb_substr(trim($username), 0, 64) . ($result === \Radiance\Auth::OK ? '' : ' · ' . (is_string($result) ? $result : 'refused')), null, null, $result === \Radiance\Auth::OK ? (int) $person_id : 0);
+        \Radiance\Activity::log($db, $result === \Radiance\Auth::OK ? 'auth.sign_in' : 'auth.failed', 'employees', $result === \Radiance\Auth::OK ? (string) $person_id : '', mb_substr(trim($username), 0, 64) . ($result === \Radiance\Auth::OK ? '' : ' · ' . (is_string($result) ? $result : 'refused')) . ((string) \Radiance\Auth::how() !== '' ? ' · password · ' . \Radiance\Auth::how() : ''), null, null, $result === \Radiance\Auth::OK ? (int) $person_id : 0);
         if ($result !== \Radiance\Auth::OK) {
             $_SESSION[self::FLASH] = match ($result) {
                 \Radiance\Auth::UNPAID => \Radiance\Lang::line('rpos_radiance_unpaid'),

@@ -48,10 +48,14 @@ final class RadianceId
     public const KEY_FILE = 'iam-host';
 
     /** @var array<string, string> the endpoints */
-    public const PATHS = ['import' => '/iam/shadow/import', 'changes' => '/iam/shadow/changes', 'compare' => '/iam/shadow/compare'];
+    public const PATHS = ['import' => '/iam/shadow/import', 'changes' => '/iam/shadow/changes', 'compare' => '/iam/shadow/compare', 'check' => '/iam/check'];
 
-    /** @var array<string, int> seconds per endpoint: a compare is forgotten after 3 (the shop has decided already) */
-    public const TIMEOUTS = ['import' => 30, 'changes' => 30, 'compare' => 3];
+    /**
+     * @var array<string, int> seconds per endpoint: a compare is forgotten after 3 (the shop has decided already); a check
+     * (P2, radiance-pos #360: Radiance ID decides the password) is never waited for longer than 3, the HARD cap on what
+     * Radiance ID being down or slow can add to a sign-in (the shop's own record then decides)
+     */
+    public const TIMEOUTS = ['import' => 30, 'changes' => 30, 'compare' => 3, 'check' => 3];
 
     public const REQUEST = 'rid-request-v1';
     public const ANSWER = 'rid-answer-v1';
@@ -124,7 +128,8 @@ final class RadianceId
      * For the tests and the tools' tests: Radiance ID's address and keys instead of the code's and the key file's.
      * Keys: url, intake (base64 public), answer (list of base64 public), secret (the host key's 64 raw bytes), home (the
      * radiance-pos home whose run/keys/iam-host is read), transport (fn(string $url, array $headers, string $body, int
-     * $timeout): array{0: int, 1: array<string, string>, 2: string}). null: the code's again
+     * $timeout): array{0: int, 1: array<string, string>, 2: string}), timeouts (endpoint => seconds, to shorten a wait in a
+     * test). null: the code's again
      * @param array<string, mixed>|null $given
      */
     public static function use(?array $given): void
@@ -299,7 +304,7 @@ final class RadianceId
     /**
      * POST a body to one of Radiance ID's endpoints, signed, and its answer checked. Never logs, returns or throws the
      * body. `answer` is the trusted answer's JSON (counts, acked_through, expected, ...), [] otherwise
-     * @param string $endpoint import, changes or compare
+     * @param string $endpoint import, changes, compare or check
      * @return array{ok: bool, status: int, error: ?string, next: string, answer: array<string, mixed>}
      */
     public static function post(string $endpoint, string $body, ?int $now = null): array
@@ -317,7 +322,7 @@ final class RadianceId
         $headers = self::headers($path, $body, $secret, $now ?? time(), $nonce);
         $url = rtrim((string) (self::$given['url'] ?? self::URL), '/') . $path;
         $transport = self::$given['transport'] ?? self::curl(...);
-        [$status, $answer_headers, $answer_body] = $transport($url, $headers, $body, self::TIMEOUTS[$endpoint]);
+        [$status, $answer_headers, $answer_body] = $transport($url, $headers, $body, (float) (self::$given['timeouts'][$endpoint] ?? self::TIMEOUTS[$endpoint]));
         if ($status <= 0) {
             return self::result(0, 'unreachable', []);
         }
@@ -377,7 +382,7 @@ final class RadianceId
      * @param array<string, string> $headers
      * @return array{0: int, 1: array<string, string>, 2: string}
      */
-    private static function curl(string $url, array $headers, string $body, int $timeout): array
+    private static function curl(string $url, array $headers, string $body, float $timeout): array
     {
         if (!function_exists('curl_init')) {
             return [0, [], ''];
@@ -395,8 +400,9 @@ final class RadianceId
             CURLOPT_HTTPHEADER => $lines,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP,
-            CURLOPT_CONNECTTIMEOUT_MS => $timeout * 1000,
-            CURLOPT_TIMEOUT_MS => $timeout * 1000,
+            CURLOPT_NOSIGNAL => true,
+            CURLOPT_CONNECTTIMEOUT_MS => (int) ($timeout * 1000),
+            CURLOPT_TIMEOUT_MS => (int) ($timeout * 1000),
             CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$got): int {
                 $colon = strpos($line, ':');
                 if ($colon !== false) {

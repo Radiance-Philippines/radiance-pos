@@ -79,7 +79,7 @@ final class RadianceIdCompare
     }
 
     /** This request's shop: its slug (RPOS_TENANT), or null when there is none or it is not a slug */
-    private static function shop(): ?string
+    public static function shop(): ?string
     {
         $slug = self::$shop ?? (defined('RPOS_TENANT') ? (string) RPOS_TENANT : '');
 
@@ -175,7 +175,7 @@ final class RadianceIdCompare
     }
 
     /** The answer sent whole and the connection closed (LiteSpeed's, else FastCGI's); false when the host has neither */
-    private static function close_connection(): bool
+    public static function close_connection(): bool
     {
         if (self::$finisher !== null) {
             return (self::$finisher)();

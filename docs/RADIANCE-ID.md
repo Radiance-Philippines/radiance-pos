@@ -38,7 +38,7 @@ Where the outbox is written (each inside the change's own transaction):
 
 ## The switch
 
-A shop's `.env` line `RADIANCE_ID=shadow` turns its outbox and its sender on. It is a host setting, made after the
+A shop's `.env` line `RADIANCE_ID=shadow` (or `decide`, P2 below, which does everything shadow does) turns its outbox and its sender on. It is a host setting, made after the
 owner's dialog for that shop: `/test` first, then the canary shops, then the paying shops one by one. It is never on
 for the demo shop. Even with the switch on, nothing is written or sent until Radiance ID's public keys (the intake key
 and the answer key) are in `core/RadianceId.php` (`INTAKE_KEY`, `ANSWER_KEYS`), so a hash is never written unsealed.
@@ -62,3 +62,71 @@ whole host, where its memory of the file went back too.)
 5. The first copy of each shop's hashes (`/test` first).
 6. The cron for `tools/iam-send.php`.
 7. The cron for `tools/iam-send.php` also delivers the compares the sign-in's own request could not (see above); it should run every minute: `* * * * * php ~/radiance-pos/tools/iam-send.php`. Step 6, the compare after each sign-in, is built (migration 0057) and waits for the shop's switch.
+
+# P2: Radiance ID decides the password (#360)
+
+The owner, 2026-11-16: **"Radiance ID na ang magdedesisyon"**: no button, the same login screen, a local fallback so nobody
+is ever stuck; `/test` first, then JVM right after it passes (its own go-live dialog); **"Local pa rin ang demo"**. The
+design is radianceph `docs/IAM.md` §4.17, §4.19 and §API (P2). Built in `core/RadianceIdDecide.php`, `core/Auth::attempt`
+(the web's `login/submit` and the apps' `sync/signin`, with the device's platform), `core/RadianceIdOutbox` (the switch, the
+re-send, the send right after a change), `tools/iam-send.php` (the heartbeat and the counts) and migration 0060.
+
+## The switch
+
+`RADIANCE_ID` in the shop's `.env`: `off` (or no line), `shadow` (P1) or `decide`. `decide` does everything `shadow` does (the
+outbox, the first copy, the sender, the epoch). The demo is `off` in code whatever its `.env` says. The effective step is the
+**lower** of this and the owner's step in IAM > Shops, which every signed answer carries (`step`, kept in `rpos_iam_decide`):
+either side stepping back takes effect at the next sign-in. A `shadow` heard from Radiance ID is believed for 5 minutes, then
+the next sign-in asks again (so a step forward is heard). An unsigned answer never changes anything.
+
+## The table at a sign-in (the shop's own check always runs too)
+
+| Radiance ID | The shop's record | Result | Activity log words |
+| --- | --- | --- | --- |
+| `yes`, current | yes | in | `Radiance ID` |
+| `yes`, current | **no** | **refused** (the owner's "2 with throttling": the shop's no decides): counted as a wrong try, `local_no` counted, throttled, logged (`iam.mismatch`), the shop marked out of step, that person's current hash queued again | `refused (shop says no)` |
+| `no`, current | yes | in on the shop's record: `disagree` counted, hash queued again, out of step | `local fallback (disagree)` |
+| `no`, current | no | refused, as today | none |
+| `yes` / `no`, behind | decides | as the shop says; `behind` counted (expected after a change not yet sent) | `local fallback (behind)` |
+| `paused` | - | refused, the same words as a wrong password | `paused in Radiance ID` |
+| `limited` | decides | as the shop says; `limited` counted | `local fallback (limited)` |
+| no answer in 3 s, any error, unsigned or badly signed | decides | as the shop says; `unreachable` counted; 3 in a row: Radiance ID skipped for 60 s (the run of failures goes on until one good answer) | `local fallback (unreachable)` |
+
+- **Throttle**: 5 mismatches for one username in 15 minutes and Radiance ID is not asked about that name for 15 minutes (the
+  shop alone decides, so it is never a lockout; `local fallback (throttled)`).
+- **Never slower than today**: a check waits 3 s at most (a hard cap); 3 failures skip it for 60 s. Never a lockout: the
+  shop's record lets in everyone it lets in today, except a `paused` person (the owner's own action) and the mismatch rule.
+- **Not asked at all**: the demo, Radiance support's name, an access key's name, passkeys, Google, passes (the shop's alone),
+  reCAPTCHA/unpaid/stopped (checked first, as today), a password too long to seal, a shop file without an epoch.
+- **The compare is kept at Decides** (the PM's contract, 2026-11-16, where it differs from the doc): every password sign-in
+  still queues the P1 compare (`iam/shadow/compare`) with the shop's own answer, so a mismatch goes as `denied` and Radiance
+  ID counts the wrong try on the account too; `local_no` goes in the heartbeat's `fallbacks`.
+- **The owner's step**, in every signed answer, is `local`, `shadow` or `decide`; the order is off/local < shadow < decide and
+  POS uses the lower with its own switch. At `local` and `shadow` the shop decides and Radiance ID is not asked again for 5
+  minutes (the next sign-in asks again, so a step forward is heard).
+- Old usernames are unchanged: the name is sent as typed (trimmed), the shop is known.
+- The `activity` lines hold a name and words only. No password, hash or sealed value is in a log, a count or a file; the
+  password is sealed to Radiance ID's intake key at once.
+
+## What goes to Radiance ID
+
+- `POST iam/check` (`core/RadianceId::post('check')`, `/iam/check`, 3 s, never retried): the signed request of §API (P2) 1.
+  The one place to adjust if the admin's contract differs: `RadianceIdDecide::ask()` builds the body and reads the answer;
+  `RadianceId::PATHS` and `TIMEOUTS` name the endpoint.
+- Every `changes` batch (and the **heartbeat**, an empty batch every 5 minutes when nothing else went, for Shadow shops too)
+  carries `outbox_seq` (the AUTOINCREMENT counter) and `fallbacks` `{unreachable, behind, disagree, limited, local_no}`:
+  counts only, taken off when the batch is acknowledged. A shop file without migration 0060 sends the batch of P1.
+- The outbox is sent **right after each account change**, after the answer (a host that can close the connection:
+  `core/RadianceIdOutbox::send_soon`, the same sender and lock as the cron), besides `tools/iam-send.php` every minute.
+- The shop is marked **out of step** (`rpos_iam_decide.out_of_step_at`) at a mismatch and is in step again when its changes all
+  went. IAM sees it as the `local_no` and `disagree` counts on the next batch.
+
+## Turning a shop to `decide` (a host setting, after the owner's dialog for that shop)
+
+1. The release with migration 0060 is on the host (`tools/migrate.php` on the shop's file), and P1 is working for the shop:
+   its first copy is in, `tools/iam-send.php` runs every minute, the heartbeat shows in IAM > Shops.
+2. In IAM > Shops the owner sets the shop to `decide` (fresh passkey).
+3. On the POS host, in the shop's `.env` (`~/radiance-pos/tenants/<slug>/.env`): `RADIANCE_ID=shadow` becomes
+   `RADIANCE_ID=decide`. The next sign-in uses it. Back: `RADIANCE_ID=shadow` (instant).
+4. Watch the activity log (`iam.mismatch`, the `local fallback (...)` words) and IAM > Shops' fallbacks.
+`/test` first; JVM right after `/test` passes, with its own dialog. Never the demo.

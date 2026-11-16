@@ -51,6 +51,7 @@ $lang["rpos_activity_action_google_password_reset"] = "Password set again after 
 $lang["rpos_activity_action_google_refused"] = "Google sign-in refused";
 $lang["rpos_activity_action_google_session_ended"] = "Google sign-in ended (unlinked, turned off, or password set again)";
 $lang["rpos_activity_action_google_unlinked"] = "Google account unlinked";
+$lang["rpos_activity_action_iam_mismatch"] = "Radiance ID said yes, the shop said no (refused)";
 $lang["rpos_activity_action_item_bulk"] = "Items changed together (bulk edit)";
 $lang["rpos_activity_action_item_cover_reviewed"] = "Said the special discounts are right";
 $lang["rpos_activity_action_item_created"] = "Item added";

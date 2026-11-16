@@ -5,7 +5,7 @@
  * the owner's dialog says so (not before):
  *   php tools/iam-send.php [<slug>]                   (RPOS_HOME: another radiance-pos home)
  *
- * - Every shop whose .env has RADIANCE_ID=shadow (never the demo shop), or just <slug>: its outbox oldest first, at most
+ * - Every shop whose .env has RADIANCE_ID=shadow or decide (decide does all shadow does, #360; never the demo shop), or just <slug>: its outbox oldest first, at most
  *   500 changes a call (fewer when they would pass Radiance ID's 1 MB), signed (core/RadianceId), until it is empty.
  * - Acknowledged: everything up to acked_through is deleted from the outbox (Radiance ID has it).
  * - 409 gap: sent again from `expected`, once a batch. When the outbox no longer has `expected` (Radiance ID lost what
@@ -33,7 +33,8 @@
  * Prints counts only, never a change, a hash, a password or a sealed value. Exit 0, or 1 when a shop needs a person to look (fix,
  * export_again, a gap the outbox can't fill). Tests: tests/RadianceIdSendTest.php (a stand-in Radiance ID on php -S).
  */
-if (PHP_SAPI !== 'cli') {
+// the shop's own request may load the sender after its answer (core/RadianceIdOutbox::send_soon, #360), never a URL
+if (PHP_SAPI !== 'cli' && !defined('RPOS_IAM_SEND_FROM_APP')) {
     exit(1);
 }
 require_once dirname(__DIR__) . '/core/autoload.php';
@@ -45,7 +46,7 @@ const RPOS_IAM_SEND_MAX_BYTES = 1000000;
 const RPOS_IAM_SEND_CALLS = 40;
 
 /**
- * The shops to send: slug => shop file, each with RADIANCE_ID=shadow in its .env; never the demo shop
+ * The shops to send: slug => shop file, each with RADIANCE_ID=shadow or decide in its .env; never the demo shop
  * @return array<string, string>
  */
 function rpos_iam_send_shops(string $root, ?string $only = null): array
@@ -101,7 +102,8 @@ function rpos_iam_send_shop(string $slug, string $file, ?string $root = null): a
     // an epoch Radiance ID hasn't taken yet (a new one, or this host's first run): asked now even with nothing waiting,
     // so its epoch_changed (and the re-copy) comes now
     $told = $check['told'];
-    $probe = !$told;
+    // the heartbeat (§API (P2) 2): an empty batch when nothing reached Radiance ID in 5 minutes, so it knows the shop's counter
+    $probe = !$told || \Radiance\RadianceIdDecide::heartbeat_due($pdo, '', time());
     $recopied = false;
     $taken = static function () use ($pdo, $root, $slug, &$epoch, &$told): void {
         if (!$told) {
@@ -109,12 +111,13 @@ function rpos_iam_send_shop(string $slug, string $file, ?string $root = null): a
         }
     };
     while ($result['calls'] < RPOS_IAM_SEND_CALLS) {
-        [$body, $sent, $last] = rpos_iam_send_batch($read, $slug, $epoch, $from);
+        $extra = rpos_iam_send_extra($pdo);
+        [$body, $sent, $last] = rpos_iam_send_batch($read, $slug, $epoch, $from, $extra);
         if ($sent === 0) {
             if (!$probe) {
                 break;
             }
-            $body = rpos_iam_send_body($slug, $epoch, []);
+            $body = rpos_iam_send_body($slug, $epoch, [], $extra);
         }
         $probe = false;
         $answer = \Radiance\RadianceId::post('changes', $body);
@@ -144,6 +147,13 @@ function rpos_iam_send_shop(string $slug, string $file, ?string $root = null): a
                 continue;
             }
             $taken();
+            if (isset($extra['fallbacks'])) {
+                \Radiance\RadianceIdDecide::reported($pdo, '', $extra['fallbacks']); // Radiance ID has these counts now
+            }
+            \Radiance\RadianceIdDecide::heartbeat_done($pdo, '', time());
+            if (is_string($answer['answer']['step'] ?? null)) {
+                \Radiance\RadianceIdDecide::learn($pdo, '', $answer['answer']['step'], time());
+            }
             $delete = $pdo->prepare('DELETE FROM rpos_iam_outbox WHERE seq <= :through');
             $delete->execute(['through' => $through]);
             $result['deleted'] += $delete->rowCount();
@@ -198,6 +208,9 @@ function rpos_iam_send_shop(string $slug, string $file, ?string $root = null): a
         break;
     }
     $result['left'] = $count();
+    if ($result['stopped'] === null && $result['left'] === 0) {
+        \Radiance\RadianceIdDecide::in_step($pdo, ''); // the hash sent again after a mismatch has gone: in step again
+    }
     $pdo = null;
 
     return $result;
@@ -248,10 +261,25 @@ function rpos_iam_send_recopy(string $root, string $slug): array
     return ['ok' => $answer['ok'], 'called' => true, 'people' => $counts['people'], 'next' => $answer['next'], 'why' => (string) ($answer['error'] ?? 'taken')];
 }
 
-/** A changes batch's body (§API 5): the shop, its file's epoch, the changes */
-function rpos_iam_send_body(string $slug, string $epoch, array $changes): string
+/**
+ * What every changes batch carries besides the changes (§API (P2) 2, #360): the outbox's counter now (`outbox_seq`, the
+ * AUTOINCREMENT's, never MAX) and the fallbacks of each kind since the last acknowledged batch (counts only, with local_no:
+ * Radiance ID yes, the shop no). Nothing when the shop file has no migration 0060 (an older file: the batch as before)
+ * @return array{outbox_seq?: int, fallbacks?: array<string, int>}
+ */
+function rpos_iam_send_extra(PDO $pdo): array
 {
-    return json_encode(['v' => 1, 'shop' => $slug, 'epoch' => $epoch, 'changes' => $changes], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+    if (!\Radiance\RadianceIdDecide::table($pdo)) {
+        return [];
+    }
+
+    return ['outbox_seq' => \Radiance\RadianceIdOutbox::last_seq($pdo), 'fallbacks' => \Radiance\RadianceIdDecide::counts($pdo)];
+}
+
+/** A changes batch's body (§API 5): the shop, its file's epoch, the changes */
+function rpos_iam_send_body(string $slug, string $epoch, array $changes, array $extra = []): string
+{
+    return json_encode(['v' => 1, 'shop' => $slug, 'epoch' => $epoch] + $extra + ['changes' => $changes], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
 }
 
 /**
@@ -259,7 +287,7 @@ function rpos_iam_send_body(string $slug, string $epoch, array $changes): string
  * changes, fewer when the body would pass Radiance ID's limit
  * @return array{0: string, 1: int, 2: int}
  */
-function rpos_iam_send_batch(PDOStatement $read, string $slug, string $epoch, int $from): array
+function rpos_iam_send_batch(PDOStatement $read, string $slug, string $epoch, int $from, array $extra = []): array
 {
     for ($limit = RPOS_IAM_SEND_BATCH; $limit >= 1; $limit = intdiv($limit, 2)) {
         $read->bindValue('from', $from, PDO::PARAM_INT);
@@ -273,7 +301,7 @@ function rpos_iam_send_batch(PDOStatement $read, string $slug, string $epoch, in
         if ($changes === []) {
             return ['', 0, 0];
         }
-        $body = rpos_iam_send_body($slug, $epoch, $changes);
+        $body = rpos_iam_send_body($slug, $epoch, $changes, $extra);
         if (strlen($body) <= RPOS_IAM_SEND_MAX_BYTES || $limit === 1) {
             return [$body, count($changes), $changes[array_key_last($changes)]['seq']];
         }
@@ -311,6 +339,32 @@ function rpos_iam_send_compares(string $slug, string $file, string $root, bool $
     return sprintf('; compares: %d sent, %d waiting, %d dropped%s', $c['sent'], $c['left'], $c['dropped'], $c['stopped'] !== null ? ' (stopped: ' . $c['stopped'] . ')' : '');
 }
 
+/**
+ * One shop's outbox sent now, from the shop's own request after its answer (core/RadianceIdOutbox::send_soon, #360): the
+ * same sender as the cron, behind the same lock (a run already sending is left to finish). Counts are never printed. Never
+ * the demo shop
+ */
+function rpos_iam_send_now(string $slug, string $file, string $root): void
+{
+    if ($slug === 'demo' || !is_file($file) || !\Radiance\RadianceId::ready() || !\Radiance\RadianceIdOutbox::switched_on()) {
+        return;
+    }
+    @mkdir($root . '/run', 0700, true);
+    $lock = @fopen($root . '/run/iam-send.lock', 'c');
+    if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+        return; // the cron's run is sending; it takes this change too
+    }
+    try {
+        $r = rpos_iam_send_shop($slug, $file, $root);
+        if ($r['stopped'] === null && $r['left'] === 0) {
+            rpos_iam_send_compares($slug, $file, $root);
+        }
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
 /** The tool: every switched-on shop (or one), counts on $out; problems on $err */
 function rpos_iam_send_main(array $argv, $out, $err): int
 {
@@ -324,7 +378,7 @@ function rpos_iam_send_main(array $argv, $out, $err): int
     $root = rtrim((string) (getenv('RPOS_HOME') ?: $home . '/radiance-pos'), '/');
     $shops = rpos_iam_send_shops($root, $only);
     if ($shops === []) {
-        fwrite($out, "iam-send: no shop has RADIANCE_ID=shadow; nothing to send\n");
+        fwrite($out, "iam-send: no shop has RADIANCE_ID=shadow or decide; nothing to send\n");
 
         return 0;
     }
