@@ -37,6 +37,12 @@ final class Handlers
                 // keeps its own run/live-forward.lock; exit 2 = the previous run still holds it
                 'run' => static fn (Context $c): array => self::commands($c, [$script('current', 'tools/live-forward.php', ['--seconds', '55'])]),
             ],
+            'posv3.live-sweep' => [
+                // live-forward --once: one drain of every LIVE_HUB shop, then exit. The safety sweep once events are
+                // published on write (run/live-hub.json "publish_on_write"), run every few minutes (radiance-flow#15)
+                'script' => 'tools/live-forward.php --once', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [],
+                'run' => static fn (Context $c): array => self::commands($c, [$script('current', 'tools/live-forward.php', ['--once'])]),
+            ],
             'posv3.new-shop' => [
                 'script' => 'tools/new-shop.php --queue', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [],
                 'run' => static fn (Context $c): array => self::commands($c, [$script('current', 'tools/new-shop.php', ['--queue'])]),

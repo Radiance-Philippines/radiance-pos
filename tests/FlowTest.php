@@ -374,7 +374,7 @@ final class FlowTest extends TestCase
     public function testTheAllowListHasTheDocumentedNamesAndTypedParams(): void
     {
         $all = Handlers::all('/home/x/radiance-pos');
-        $this->assertEqualsCanonicalizing(['posv3.live-forward', 'posv3.new-shop', 'posv3.shops', 'posv3.shop-views', 'posv3.admin-tools', 'posv3.snapshot', 'posv3.live-prune', 'posv3.rollup', 'posv3.demo-seed', 'posv3.shop-list', 'posv3.compare', 'flow.selftest', 'flow.probe', 'flow.probe-report'], array_keys($all));
+        $this->assertEqualsCanonicalizing(['posv3.live-forward', 'posv3.live-sweep', 'posv3.new-shop', 'posv3.shops', 'posv3.shop-views', 'posv3.admin-tools', 'posv3.snapshot', 'posv3.live-prune', 'posv3.rollup', 'posv3.demo-seed', 'posv3.shop-list', 'posv3.compare', 'flow.selftest', 'flow.probe', 'flow.probe-report'], array_keys($all));
         foreach (['posv3.snapshot', 'posv3.live-prune', 'posv3.rollup'] as $name) {
             $this->assertTrue($all[$name]['per_shop'], $name);
             $this->assertTrue($all[$name]['heavy'], $name);
