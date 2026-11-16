@@ -374,7 +374,7 @@ final class FlowTest extends TestCase
     public function testTheAllowListHasTheDocumentedNamesAndTypedParams(): void
     {
         $all = Handlers::all('/home/x/radiance-pos');
-        $this->assertEqualsCanonicalizing(['posv3.live-forward', 'posv3.new-shop', 'posv3.shops', 'posv3.shop-views', 'posv3.admin-tools', 'posv3.snapshot', 'posv3.live-prune', 'posv3.rollup', 'posv3.demo-seed', 'posv3.compare', 'flow.selftest', 'flow.probe', 'flow.probe-report'], array_keys($all));
+        $this->assertEqualsCanonicalizing(['posv3.live-forward', 'posv3.new-shop', 'posv3.shops', 'posv3.shop-views', 'posv3.admin-tools', 'posv3.snapshot', 'posv3.live-prune', 'posv3.rollup', 'posv3.demo-seed', 'posv3.shop-list', 'posv3.compare', 'flow.selftest', 'flow.probe', 'flow.probe-report'], array_keys($all));
         foreach (['posv3.snapshot', 'posv3.live-prune', 'posv3.rollup'] as $name) {
             $this->assertTrue($all[$name]['per_shop'], $name);
             $this->assertTrue($all[$name]['heavy'], $name);
@@ -388,6 +388,30 @@ final class FlowTest extends TestCase
         foreach (['', 'Demo', 'a b', '../x', str_repeat('a', 65)] as $bad) {
             $this->assertSame(0, preg_match('/' . Handlers::SHOP . '/D', $bad), $bad);
         }
+    }
+
+    public function testShopListOutputsEveryTenantWithADatabaseSorted(): void
+    {
+        foreach (['zeta', 'alpha', 'no-db', 'Bad Name'] as $slug) {
+            @mkdir($this->home . '/tenants/' . $slug, 0777, true);
+        }
+        touch($this->home . '/tenants/zeta/pos.sqlite');
+        touch($this->home . '/tenants/alpha/pos.sqlite');
+        touch($this->home . '/tenants/Bad Name/pos.sqlite');
+        $ctx = new Context([], '', '', self::NOW + 60, static function (array $l): void {
+        });
+        $all = Handlers::all($this->home);
+        $this->assertFalse($all['posv3.shop-list']['per_shop']);
+        $r = $all['posv3.shop-list']['run']($ctx);
+        $this->assertTrue($r['ok']);
+        $this->assertSame(['shops' => '["alpha","zeta"]', 'count' => '2'], $ctx->outputs());
+        foreach (['zeta', 'alpha', 'Bad Name'] as $slug) {
+            unlink($this->home . '/tenants/' . $slug . '/pos.sqlite');
+        }
+        foreach (['zeta', 'alpha', 'no-db', 'Bad Name'] as $slug) {
+            rmdir($this->home . '/tenants/' . $slug);
+        }
+        rmdir($this->home . '/tenants');
     }
 
     public function testSelftestLogsCheckpointsAndEchoes(): void

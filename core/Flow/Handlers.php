@@ -83,6 +83,26 @@ final class Handlers
                 'script' => 'tools/seed-demo.php --reset --shop demo --yes', 'params' => [], 'per_shop' => false, 'heavy' => true, 'locks' => [],
                 'run' => static fn (Context $c): array => self::commands($c, [$script('canary', 'tools/seed-demo.php', ['--reset', '--shop', 'demo', '--yes'], $home . '/core/canary')]),
             ],
+            'posv3.shop-list' => [
+                // the shops deploy/snapshot-all.sh walks (every tenant with a pos.sqlite), as the JSON list Flow's
+                // posv3-snapshot pipeline fans out over: snapshot, live-prune and rollup per shop (radiance-flow#15)
+                'script' => '(built in) tenants/*/pos.sqlite', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [],
+                'run' => static function (Context $c) use ($home): array {
+                    $shops = [];
+                    foreach (glob($home . '/tenants/*/pos.sqlite') ?: [] as $db) {
+                        $slug = basename(dirname($db));
+                        if (preg_match('/' . self::SHOP . '/D', $slug) === 1) {
+                            $shops[] = $slug;
+                        }
+                    }
+                    sort($shops, SORT_STRING);
+                    $c->output('shops', (string) json_encode($shops));
+                    $c->output('count', count($shops));
+                    $c->log(count($shops) . ' shops');
+
+                    return ['ok' => true];
+                },
+            ],
             'posv3.compare' => [
                 // the Radiance ID sender (and the compares the sign-in could not send), on the demo line; keeps run/iam-send.lock
                 'script' => 'tools/iam-send.php', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [],
