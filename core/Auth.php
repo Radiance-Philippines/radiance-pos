@@ -30,6 +30,8 @@ final class Auth
     public const SIGNIN_LATER = 'rpos_iam_signin_later';
     /** P3a: Radiance ID says too many tries: the language key of "Too many tries. Try again in %1 minutes." (wait() has the minutes) */
     public const LIMITED = 'rpos_iam_limited';
+    /** IAM Ban (#368): the owner banned this person in Radiance ID, and their password was right: the language key (rpos_iam) of the plain refusal */
+    public const BANNED = 'rpos_iam_banned';
     /** @var string|null how the last attempt was decided, when Radiance ID had a part in it: see how() */
     private static ?string $how = null;
     /** @var int the minutes Radiance ID said to wait (LIMITED) */
@@ -87,6 +89,7 @@ final class Auth
                 RadianceIdRetired::IN => [self::OK, $person],
                 RadianceIdRetired::LATER => [self::SIGNIN_LATER, 0],
                 RadianceIdRetired::LIMITED => [self::LIMITED, 0],
+                RadianceIdRetired::BANNED => [self::BANNED, 0],
                 default => [self::BAD_LOGIN, 0],
             };
         }
@@ -104,6 +107,20 @@ final class Auth
         $let_in = $local;
         if ($plan === RadianceIdDecide::PLAN_ASK && !Support::is_name($username) && !AccessKey::is_name($username)) {
             [$let_in, self::$how] = RadianceIdDecide::judge($db, $username, $password, $local, $person_id, $version, $device);
+        }
+        // IAM Ban (#368, §API (Ban) 7): at Shadow, and at Decides while Radiance ID is skipped, a person on the shop's list is refused. At Decides
+        // judge() has decided it (a signed `banned` answer, or the list when nothing lifted it); the words are the plain refusal only when the
+        // password is right (the shop's own check), else a wrong password's
+        $banned = self::$how === RadianceIdDecide::HOW_BANNED
+            || ($plan !== RadianceIdDecide::PLAN_ASK && !Support::is_name($username) && !AccessKey::is_name($username) && RadianceIdBans::has($db, $person_id));
+        if ($banned) {
+            $let_in = false;
+            self::$how = RadianceIdDecide::HOW_BANNED;
+            if ($local) {
+                Lang::load('rpos_iam');
+
+                return [self::BANNED, 0]; // no compare: a refusal for a ban sends none (as reCAPTCHA's)
+            }
         }
         // the P1 compare is sent at every plan (the PM's contract, 2026-11-16: a mismatch goes as `denied`, so the admin counts
         // the wrong try); record() queues nothing while the shop's switch is off

@@ -406,6 +406,22 @@ final class RadianceIdRetireTest extends IamP3Case
         $this->assertSame($old, (string) file_get_contents(glob($path . '.old-*')[0]), 'the old key kept aside');
     }
 
+    public function test_the_step_back_gives_a_banned_person_no_hash_and_names_them(): void
+    {
+        // IAM Ban (#368): a cache row with `banned` 1 gets no hash back either, as a paused one
+        $this->shop();
+        $this->assertSame(0, $this->tool('retire')[0]);
+        $this->setting('banned', '[3]');
+        $this->rid_set(3, ['paused' => 0]);
+        $this->assertSame(0, $this->tool('send')[0]); // the pull brings the ban into the cache
+        [$code, $out, $err] = $this->tool('back');
+        $this->assertSame(0, $code, $out . $err);
+        $this->assertStringContainsString('banned in Radiance ID: 1 person(s) get no hash back (person ids 3)', $out);
+        $db = $this->pdo();
+        $this->assertSame(['carla:0'], $this->marked($db), 'the banned person keeps the marker');
+        $this->assertStringContainsString('1 banned (no hash back)', (string) $db->query("SELECT summary FROM rpos_activity WHERE action = 'iam.unretired'")->fetchColumn());
+    }
+
     public function test_the_step_back_gives_a_paused_person_no_hash_and_names_them(): void
     {
         $this->shop();

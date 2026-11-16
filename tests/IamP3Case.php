@@ -229,7 +229,7 @@ abstract class IamP3Case extends TestCase
         $db->pdo()->exec($prefixed((string) file_get_contents($root . '/migrations/0001_schema.sql')));
         rpos_test_live_tables($db);
         $db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', Triggers::head((string) file_get_contents($root . '/migrations/0041_device_sync.sql'))));
-        foreach (['0046_passkeys.sql', '0048_google_signin.sql', '0049_new_password.sql', '0050_iam_outbox.sql', '0056_iam_epoch.sql', '0057_iam_compare.sql', '0058_new_password_declined.sql', '0060_iam_decide.sql', '0070_iam_cache.sql'] as $migration) {
+        foreach (['0046_passkeys.sql', '0048_google_signin.sql', '0049_new_password.sql', '0050_iam_outbox.sql', '0056_iam_epoch.sql', '0057_iam_compare.sql', '0058_new_password_declined.sql', '0060_iam_decide.sql', '0070_iam_cache.sql', '0071_iam_banned.sql'] as $migration) {
             $db->pdo()->exec($prefixed((string) file_get_contents($root . '/migrations/' . $migration)));
         }
         $db->pdo()->prepare('INSERT OR REPLACE INTO shop_rpos_iam_epoch (id, epoch, made_at, why) VALUES (1, ?, ?, ?)')->execute([self::EPOCH, time(), 'first']);

@@ -146,9 +146,13 @@ class Login extends Trongate
         \Radiance\Activity::log($db, $check['ok'] ? 'auth.sign_in' : 'auth.failed', 'employees', $check['ok'] ? (string) $person_id : '',
             $username . ' · passkey' . ($check['ok'] ? ': ' . $check['name'] : ' · ' . (string) $check['error']), null, null, $check['ok'] ? $person_id : 0);
         if (!$check['ok']) {
-            $message = match ($closed) {
-                \Radiance\Auth::UNPAID => \Radiance\Lang::line('rpos_radiance_unpaid'),
-                \Radiance\Auth::STOPPED => \Radiance\Lang::line('rpos_mode_signin_stopped'),
+            if (!empty($check['banned'])) {
+                \Radiance\Lang::load('rpos_iam'); // IAM Ban (#368): the passkey checked, the person is banned: the plain refusal
+            }
+            $message = match (true) {
+                $closed === \Radiance\Auth::UNPAID => \Radiance\Lang::line('rpos_radiance_unpaid'),
+                $closed === \Radiance\Auth::STOPPED => \Radiance\Lang::line('rpos_mode_signin_stopped'),
+                !empty($check['banned']) => \Radiance\Lang::line(\Radiance\Auth::BANNED),
                 default => \Radiance\Lang::line('rpos_passkey_signin_failed'),
             };
             $this->passkey_json(401, ['ok' => false, 'message' => $message]);
@@ -174,6 +178,15 @@ class Login extends Trongate
         if ($pass === null || \Radiance\Auth::gate() !== null || \Radiance\Auth::person($db, $username) !== $pass['person_id']) {
             \Radiance\Lang::load('login');
             $_SESSION[self::FLASH] = \Radiance\Lang::line('login_web_pass_expired');
+            redirect(BASE_URL . 'login');
+
+            return;
+        }
+        // IAM Ban (#368): the pass has checked; a person on the shop's list of banned people is refused with the plain refusal
+        if (\Radiance\RadianceIdBans::has($db, $pass['person_id'])) {
+            \Radiance\Lang::load('rpos_iam');
+            \Radiance\Activity::log($db, 'auth.failed', 'employees', '', mb_substr($username, 0, 64) . ' · from the app · ' . \Radiance\RadianceIdDecide::HOW_BANNED, null, null, 0);
+            $_SESSION[self::FLASH] = \Radiance\Lang::line(\Radiance\Auth::BANNED);
             redirect(BASE_URL . 'login');
 
             return;
@@ -303,6 +316,11 @@ class Login extends Trongate
         if ($paused !== null) {
             $fail('rpos_google_may_not', $username . ' · Google · ' . $paused);
         }
+        // IAM Ban (#368): Google's answer named the person; a person on the shop's list of banned people is refused with the plain refusal
+        if (\Radiance\RadianceIdBans::has($db, $person)) {
+            \Radiance\Lang::load('rpos_iam');
+            $fail(\Radiance\Auth::BANNED, $username . ' · Google · ' . \Radiance\RadianceIdDecide::HOW_BANNED);
+        }
         \Radiance\GoogleLinks::used($db, $link['link_id'], $email, $at);
         if ($purpose === 'reset') {
             $_SESSION[self::GOOGLE_RESET] = ['person_id' => $person, 'link_id' => $link['link_id'], 'until' => $now + self::GOOGLE_RESET_SECONDS];
@@ -330,6 +348,14 @@ class Login extends Trongate
         $person = is_array($reset) ? (int) ($reset['person_id'] ?? 0) : 0;
         $link = $person > 0 ? \Radiance\GoogleLinks::by_id($db, (int) ($reset['link_id'] ?? 0)) : null;
         $username = $person > 0 ? \Radiance\GoogleLinks::username($db, $person) : '';
+        // IAM Ban (#368): a reset made before the ban (Google had proved who it is) can no longer set a password or sign in: the plain refusal
+        if (is_array($reset) && $person > 0 && \Radiance\RadianceIdBans::has($db, $person)) {
+            unset($_SESSION[self::GOOGLE_RESET]);
+            \Radiance\Lang::load('rpos_iam');
+            \Radiance\Activity::log($db, 'auth.failed', 'employees', '', mb_substr($username, 0, 64) . ' · Google, a new password · ' . \Radiance\RadianceIdDecide::HOW_BANNED, null, null, 0);
+            $_SESSION[self::FLASH] = \Radiance\Lang::line(\Radiance\Auth::BANNED);
+            redirect(BASE_URL . 'login');
+        }
         // still the same person, still linked, still allowed in, still in time
         if (!is_array($reset) || (int) ($reset['until'] ?? 0) < $now || $link === null || $link['person_id'] !== $person || !\Radiance\Google::on($db)
             || \Radiance\Auth::gate() !== null || \Radiance\Auth::person($db, $username) !== $person) {

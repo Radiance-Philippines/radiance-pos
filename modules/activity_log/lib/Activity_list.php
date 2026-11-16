@@ -51,6 +51,10 @@ final class Activity_list
         'auth.confirm_failed' => 'rpos_activity_action_auth_confirm_failed',
         // the shop followed Radiance ID for what both keep: a username, a deletion, a password date (core/RadianceIdCache, #366)
         'iam.followed' => 'rpos_activity_action_iam_followed',
+        // the owner banned them in Radiance ID (core/RadianceIdBans, #368): put on the shop's list, taken off it, an open session ended
+        'iam.banned' => 'rpos_activity_action_iam_banned',
+        'iam.unbanned' => 'rpos_activity_action_iam_unbanned',
+        'iam.session_ended' => 'rpos_activity_action_iam_session_ended',
         // Radiance ID said yes and the shop's own record said no: refused (core/RadianceIdDecide, #360)
         'iam.mismatch' => 'rpos_activity_action_iam_mismatch',
         // passkeys (Profile > Passkeys, core/Passkeys): a sign-in with one is auth.sign_in, its summary naming it

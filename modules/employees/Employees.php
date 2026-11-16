@@ -226,9 +226,17 @@ class Employees extends Persons
         // Certified Radiance (#162): each person's badges, and how far along a role they have not earned yet
         \Radiance\Lang::load('rpos_cert');
         $certified = ['certified' => ['title' => \Radiance\Lang::line('rpos_cert_team'), 'value' => static fn (array $r): string => (string) ($r['_cert'] ?? '')]];
-        $prepare = function (array $rows): array {
+        // IAM Ban (#368; owner, 2026-11-16: "Ipakita sa Employees"): the read-only "Banned by Radiance" mark, drawn inside the last name's cell after the
+        // name (no column of its own: nothing else moves, and a phone card shows it with the headline). Only while someone is on the shop's list; the
+        // people shown are looked up once for the page, never per row
+        $banned_marks = \Radiance\RadianceIdBans::any($this->db());
+        if ($banned_marks) {
+            \Radiance\Lang::load('rpos_iam');
+        }
+        $prepare = function (array $rows) use ($banned_marks): array {
             $db = $this->db();
             $now = date('Y-m-d H:i:s');
+            $banned = $banned_marks ? \Radiance\RadianceIdBans::among($db, array_column($rows, 'person_id')) : [];
             // the Referrer badges (#171), the whole shop's at once
             // (none while the admin has Refer & earn off for the shop, #326)
             $referrers = defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') && \Radiance\Features::on('refer') ? \Radiance\Referrals::levels(\Radiance\ShopMode::home(RPOS_TENANT_DIR), RPOS_TENANT) : [];
@@ -257,13 +265,29 @@ class Employees extends Persons
                     $html .= (string) ob_get_clean();
                 }
                 $r['_cert'] = $html === '' ? '' : '<span class="rpos-cert-badges">' . $html . '</span>';
+                $r['_banned'] = isset($banned[(int) $r['person_id']]);
             }
             unset($r);
 
             return $rows;
         };
 
-        return $this->define_list($query, $this->people_columns([], $certified + $nte), static fn (array $r): string => self::card_parts([$r['first_name'], $r['phone_number']], (int) $r['person_id']), $prepare);
+        $columns = $this->people_columns([], $certified + $nte);
+        if ($banned_marks) {
+            // the chip after the last name, in the same cell
+            $columns['last_name']['value'] = static fn (array $r): string => rpos_e((string) ($r['last_name'] ?? '')) . (!empty($r['_banned']) ? ' ' . self::ban_chip() : '');
+        }
+
+        return $this->define_list($query, $columns, static fn (array $r): string => self::card_parts([$r['first_name'], $r['phone_number']], (int) $r['person_id']), $prepare);
+    }
+
+    /**
+     * The read-only mark on a person the owner banned in Radiance ID (IAM Ban, §API (Ban) 7 "Employees"): the Ban icon first, then the words, on a
+     * soft rounded chip (public/css/rpos-iam-ban.css). Never the reason, who or when; nothing acts on it. Needs the rpos_iam words loaded
+     */
+    public static function ban_chip(): string
+    {
+        return '<span class="rpos-iam-ban" data-rpos-iam-banned><span class="glyphicon glyphicon-ban" aria-hidden="true"></span><span>' . rpos_e(\Radiance\Lang::line('rpos_iam_banned_mark')) . '</span></span>';
     }
 
     // ------------------------------------------------------------------ the form
@@ -318,7 +342,15 @@ class Employees extends Persons
             $at = min(array_map(static fn ($field, $error): int => (int) array_search(self::error_step((string) $field, $error, $steps), $steps, true), array_keys($errors), $errors));
         }
 
+        // IAM Ban (#368): the person's page shows the same read-only mark when they are on the shop's list
+        $banned = '';
+        if ($id !== null && \Radiance\RadianceIdBans::has($this->db(), $id)) {
+            \Radiance\Lang::load('rpos_iam');
+            $banned = self::ban_chip();
+        }
+
         return $this->render('form', [
+            'banned' => $banned,
             'person_id' => $id,
             'errors' => $errors,
             'error_box' => $this->error_box($errors),

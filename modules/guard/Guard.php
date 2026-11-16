@@ -22,6 +22,8 @@
  * - an access key's session (#213, core/AccessKey): checked against the admin's keys file on every request (gone,
  *   revoked or past its end: signed out at once, the reason on the next page); its holder works on through a ban, while
  *   maintenance stops them as everyone.
+ * - IAM Ban (#368, core/RadianceIdBans): a person on the shop's list of banned people (the owner banned them in Radiance ID) has their
+ *   open session ended at their next request, the activity line iam.session_ended, and the sign-in page says why once.
  * - a feature the admin has off for the shop (#326, core/Features): its addresses answer "This shop's POS v3 doesn't
  *   have …" (403) to whoever is signed in, before its module runs; nothing of it is touched.
  * - a shop's admin still on the password the shop was made with (core/NewPassword) is never held here: every page opens,
@@ -176,6 +178,13 @@ class Guard extends Trongate
             \Radiance\Activity::log($db, 'google.session_ended', 'employees', (string) $was, $google, null, null, $was);
             \Radiance\Lang::load('rpos_google');
             $_SESSION = ['rpos_csrf' => bin2hex(random_bytes(32)), 'rpos_login_error' => \Radiance\Lang::line('rpos_google_ended_' . $google)];
+            session_regenerate_id(true);
+        }
+
+        // IAM Ban (#368, core/RadianceIdBans): a person the owner banned in Radiance ID has their open session ended at their next request,
+        // whatever way they signed in; the sign-in page shows the plain refusal once. Never Radiance support, support viewing as someone or an
+        // access key's session; one primary-key read, only while the shop's list counts
+        if (!empty($_SESSION['rpos_person_id']) && \Radiance\RadianceIdBans::end_session($db, $_SESSION)) {
             session_regenerate_id(true);
         }
 

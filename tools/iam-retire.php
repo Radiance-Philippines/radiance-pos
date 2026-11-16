@@ -237,7 +237,7 @@ function rpos_iam_retire_run(string $root, string $slug, bool $new_key, $out, $e
         // ---- step 2: the re-copy for retirement
         try {
             [$export, $counts] = rpos_iam_export($root, $slug, $now, 'retire');
-            $json = json_encode($export, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+            $json = json_encode($export + ['knows' => \Radiance\RadianceId::KNOWS], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
             $export = null;
         } catch (Throwable $e) {
             return $refuse('the re-copy could not be made: ' . ($e instanceof RuntimeException ? $e->getMessage() : 'the shop file could not be read'));
@@ -438,6 +438,7 @@ function rpos_iam_retire_back_locked(string $root, string $slug, $out, $err, int
     $result = $db->transaction(static function (Db $db) use ($key, $slug, $reached, $now): array {
         $plan = [];
         $paused = [];
+        $banned = [];
         $damaged = 0;
         foreach ($db->select('SELECT person_id FROM {employees} WHERE deleted = 0 AND password = :m', ['m' => \Radiance\RadianceIdCache::MARKER]) as $employee) {
             $row = \Radiance\RadianceIdCache::row($db, (int) $employee['person_id']);
@@ -449,6 +450,12 @@ function rpos_iam_retire_back_locked(string $root, string $slug, $out, $err, int
                 $damaged++;
                 continue;
             }
+            if ((int) ($row['banned'] ?? 0) === 1) {
+                // IAM Ban: a banned person gets no hash back either (the marker stays; after the owner lifts the ban, the shop admin sets a new password)
+                $banned[] = (int) $employee['person_id'];
+                $secrets = ['hash' => null, 'totp' => null];
+                continue;
+            }
             if ((int) $row['paused'] === 1) {
                 $paused[] = (int) $employee['person_id'];
                 $secrets = ['hash' => null, 'totp' => null];
@@ -458,7 +465,7 @@ function rpos_iam_retire_back_locked(string $root, string $slug, $out, $err, int
             $secrets = ['hash' => null, 'totp' => null];
         }
         if ($damaged > 0 && !$reached) {
-            return ['stopped' => $damaged, 'given' => 0, 'paused' => []]; // nothing written
+            return ['stopped' => $damaged, 'given' => 0, 'paused' => [], 'banned' => []]; // nothing written
         }
         $given = 0;
         foreach ($plan as $id => [$hash, $version]) {
@@ -466,10 +473,10 @@ function rpos_iam_retire_back_locked(string $root, string $slug, $out, $err, int
         }
         \Radiance\RadianceIdCache::put($db, ['retired_at' => null, 'back_at' => $now, 'back_pending' => 1]);
         $db->exec('DELETE FROM {' . \Radiance\RadianceIdCache::TABLE . '}'); // emptied; the key stays for a later retirement
-        \Radiance\Activity::log($db, 'iam.unretired', 'employees', '', 'Radiance ID: the step back: ' . $given . ' people have their hash again, ' . count($paused) . ' paused (no hash back)', null, null, 0);
+        \Radiance\Activity::log($db, 'iam.unretired', 'employees', '', 'Radiance ID: the step back: ' . $given . ' people have their hash again, ' . count($paused) . ' paused (no hash back)' . ($banned !== [] ? ', ' . count($banned) . ' banned (no hash back)' : ''), null, null, 0);
         $plan = [];
 
-        return ['stopped' => 0, 'given' => $given, 'paused' => $paused];
+        return ['stopped' => 0, 'given' => $given, 'paused' => $paused, 'banned' => $banned];
     });
     if ($result['stopped'] > 0) {
         fwrite($err, 'iam-retire: Radiance ID could not be reached and ' . $result['stopped'] . " cache row(s) are damaged or the key is missing: the shop stays Retired (Radiance ID decides again as soon as it answers)\n");
@@ -479,6 +486,9 @@ function rpos_iam_retire_back_locked(string $root, string $slug, $out, $err, int
     rpos_iam_retire_say($out, sprintf('stepped back: %d people have their own hash again; the shop decides at Decides from the next request', $result['given']));
     if ($result['paused'] !== []) {
         rpos_iam_retire_say($out, sprintf('paused in Radiance ID: %d person(s) get no hash back (person ids %s): after the owner lifts the pause, the shop admin sets them a new password', count($result['paused']), implode(', ', array_slice($result['paused'], 0, 50))));
+    }
+    if ($result['banned'] !== []) {
+        rpos_iam_retire_say($out, sprintf('banned in Radiance ID: %d person(s) get no hash back (person ids %s): after the owner lifts the ban, the shop admin sets them a new password', count($result['banned']), implode(', ', array_slice($result['banned'], 0, 50))));
     }
     // 3: Radiance ID told, until acknowledged
     $told = \Radiance\RadianceIdPull::run($db, $slug, $root, 'back', $now);

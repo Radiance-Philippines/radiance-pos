@@ -117,6 +117,11 @@ trait Sync_passkey
         }
         $rp = Passkey::rp(BASE_URL);
         $check = Passkeys::sign_in($this->db, $person_id, $credential, $challenge, $rp['id'], Passkey::origins(BASE_URL), date('Y-m-d H:i:s', $now));
+        if (!empty($check['banned'])) {
+            // IAM Ban (#368): the assertion checked and the person is banned: 409 banned, the shop's words (not counted as a wrong try)
+            Lang::load('rpos_iam');
+            $this->refuse(409, 'banned', [], [], Auth::BANNED);
+        }
         if (!$check['ok']) {
             Devices::signin_failed($this->db, $this->device, $now);
             $this->refuse(401, 'passkey', [], [], 'rpos_passkey_signin_failed');
