@@ -30,18 +30,25 @@ final class RadianceIdCacheTest extends IamP3Case
         $key = str_repeat("\x2c", 32);
         $row = ['person_id' => 5, 'username' => 'maria', 'deleted' => 0, 'paused' => 0, 'kind' => 'bcrypt', 'new_password' => 'none', 'password_at' => 1794787200, 'mfa' => 0, 'seq' => 1204, 'fp' => str_repeat('0', 64)];
         $this->assertSame('367944b9446b712c', RadianceIdCache::key_id($key));
+        // IAM Ban (§API (Ban) 10): box version 2, `banned` the thirteenth line; the P3 contract's `c1.` box still opens while banned is 0
+        $box = RadianceIdCache::seal_box($key, 'lmt', $row + ['banned' => 1], ['hash' => 'not-a-real-hash', 'totp' => null], str_repeat("\x2d", 24));
+        $this->assertSame('c2.367944b9446b712c.LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tdSgqqfjhtStZT3fVn2nhwopT/6209ahcm+sHEnMAi32+40k+8I1X6slE769o7yHPlcum5HUo', $box);
+        $this->assertSame(['hash' => 'not-a-real-hash', 'totp' => null], RadianceIdCache::open_box($key, 'lmt', $row + ['banned' => 1], $box));
+        $this->assertNull(RadianceIdCache::open_box($key, 'lmt', $row + ['banned' => 0], $box), 'banned 0 in the associated data: it does not open');
+        $c1 = 'c1.367944b9446b712c.LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tdSgqqfjhtStZT3fVn2nhwopT/6209ahcm+sHEnMAi32+40k+8I0PabQd3lGA8wWBfPg+KBPH';
+        $this->assertSame(['hash' => 'not-a-real-hash', 'totp' => null], RadianceIdCache::open_box($key, 'lmt', $row + ['banned' => 0], $c1), 'the version-1 box still opens');
+        $this->assertNull(RadianceIdCache::open_box($key, 'lmt', $row + ['banned' => 1], $c1), 'a c1 row with banned 1 is damaged');
         $box = RadianceIdCache::seal_box($key, 'lmt', $row, ['hash' => 'not-a-real-hash', 'totp' => null], str_repeat("\x2d", 24));
-        $this->assertSame('c1.367944b9446b712c.LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tdSgqqfjhtStZT3fVn2nhwopT/6209ahcm+sHEnMAi32+40k+8I0PabQd3lGA8wWBfPg+KBPH', $box);
         $this->assertSame(['hash' => 'not-a-real-hash', 'totp' => null], RadianceIdCache::open_box($key, 'lmt', $row, $box));
         // every plain column is in the associated data: any one changed, and the box no longer opens
-        foreach (['person_id' => 6, 'username' => 'Maria', 'deleted' => 1, 'paused' => 1, 'kind' => 'argon2id', 'new_password' => 'due', 'password_at' => 1794787201, 'mfa' => 1, 'seq' => 1205, 'fp' => str_repeat('1', 64)] as $column => $value) {
+        foreach (['person_id' => 6, 'username' => 'Maria', 'deleted' => 1, 'paused' => 1, 'kind' => 'argon2id', 'new_password' => 'due', 'password_at' => 1794787201, 'mfa' => 1, 'seq' => 1205, 'fp' => str_repeat('1', 64), 'banned' => 1] as $column => $value) {
             $this->assertNull(RadianceIdCache::open_box($key, 'lmt', [$column => $value] + $row, $box), $column);
         }
         $this->assertNull(RadianceIdCache::open_box($key, 'lmt', ['kind' => null] + $row, $box), 'kind NULL');
         $this->assertNull(RadianceIdCache::open_box($key, 'other', $row, $box), 'another shop');
         $this->assertNull(RadianceIdCache::open_box(str_repeat("\x2b", 32), 'lmt', $row, $box), 'another key');
-        $this->assertNull(RadianceIdCache::open_box($key, 'lmt', $row, 'c1.367944b9446b712c.' . base64_encode(random_bytes(60))), 'a damaged box');
-        $this->assertNull(RadianceIdCache::open_box($key, 'lmt', $row, 'c1.0000000000000000.' . substr($box, 21)), 'another key id');
+        $this->assertNull(RadianceIdCache::open_box($key, 'lmt', $row, 'c2.367944b9446b712c.' . base64_encode(random_bytes(60))), 'a damaged box');
+        $this->assertNull(RadianceIdCache::open_box($key, 'lmt', $row, 'c2.0000000000000000.' . substr($box, 21)), 'another key id');
     }
 
     public function test_the_seal_keys_vector_and_the_seal_round_trip_with_the_admins_kind_of_seal(): void

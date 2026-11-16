@@ -58,6 +58,13 @@ final class RadianceId
      */
     public const TIMEOUTS = ['import' => 30, 'changes' => 30, 'compare' => 3, 'check' => 3, 'pull' => 10, 'account' => 5];
 
+    /**
+     * What POS v3 understands beyond the first contract, sent as `knows` on EVERY request body (§API (Ban) 4; at most 8 words of
+     * ^[a-z_]{1,16}$). `banned`: a banned person is answered `banned` (and a cache entry carries `banned`); a request without it is answered
+     * `paused`. Radiance ID ignores a word it doesn't know and never refuses a request for it
+     */
+    public const KNOWS = ['banned'];
+
     public const REQUEST = 'rid-request-v1';
     public const ANSWER = 'rid-answer-v1';
 

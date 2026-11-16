@@ -183,6 +183,12 @@ $ok = static function (array $reply, int $status = 200) use ($db, $call, $nonce,
     exit;
 };
 $step = fk_setting($db, 'step') ?? 'retired';
+// IAM Ban (docs/IAM.md §API (Ban)): the persons the owner banned (setting `banned`, a JSON list of person ids) and whether this request knows `banned`;
+// what `knows` each path was sent is kept as the setting `knows:<path>` for the tests
+$banned_ids = array_map('intval', (array) json_decode(fk_setting($db, 'banned') ?? '[]', true));
+sort($banned_ids);
+$knows_banned = is_array($data['knows'] ?? null) && in_array('banned', $data['knows'], true);
+$db->prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')->execute(['knows:' . $path, json_encode($data['knows'] ?? null)]);
 $shop = static function () use ($db, $slug): ?array {
     $row = $db->query('SELECT * FROM shops WHERE slug = ' . $db->quote($slug))->fetch();
 
@@ -297,7 +303,8 @@ if ($path === '/iam/shadow/changes') {
     }
     $db->prepare('UPDATE shops SET last = ? WHERE slug = ?')->execute([$last, $slug]);
     $db->exec('COMMIT');
-    $ok(['shop' => $slug, 'acked_through' => $last, 'applied' => $applied, 'repeated' => 0, 'skipped' => 0, 'step' => $step]);
+    $ok(['shop' => $slug, 'acked_through' => $last, 'applied' => $applied, 'repeated' => 0, 'skipped' => 0, 'step' => $step]
+        + (fk_setting($db, 'no_banned_list') === '1' ? [] : ['banned' => array_values(array_filter($banned_ids, static fn (int $id): bool => $person_row($id) !== null))]));
 }
 
 if ($path === '/iam/check') {
@@ -326,6 +333,16 @@ if ($path === '/iam/check') {
         default => password_verify($plain, $found['hash']),
     };
     $plain = '';
+    $is_banned = in_array((int) $found['person'], $banned_ids, true);
+    if ($is_banned && !$knows_banned) {
+        $ok($reply + ['answer' => 'paused']); // an older build: `paused`, before the password
+    }
+    if ($is_banned && $good) {
+        $ok($reply + ['answer' => 'banned', 'person' => (int) $found['person']]);
+    }
+    if ($is_banned) {
+        $ok($reply + ['answer' => 'no', 'reason' => 'password_differs']);
+    }
     if ((int) $found['paused'] === 1) {
         $ok($reply + ['answer' => 'paused']);
     }
@@ -399,7 +416,9 @@ if ($path === '/iam/cache/pull') {
         $rows = array_slice($rows, 0, $limit);
     }
     foreach ($rows as $p) {
-        $entries[] = fk_entry($slug, $p, $seal_public);
+        $entry = fk_entry($slug, $p, $seal_public);
+        $entry['banned'] = in_array((int) $p['person'], $banned_ids, true);
+        $entries[] = $entry;
     }
     $new_cursor = $entries === [] ? $cursor : (int) $entries[array_key_last($entries)]['seq'];
     $reply += ['cursor' => $new_cursor, 'more' => $more, 'full' => $full, 'cache_seq' => (int) $row['cache_seq'], 'entries' => $entries];

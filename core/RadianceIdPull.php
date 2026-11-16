@@ -68,6 +68,7 @@ final class RadianceIdPull
                 $body['check'] = $list;
             }
             $body['at'] = $now;
+            $body['knows'] = RadianceId::KNOWS;
             $reply = RadianceId::post('pull', json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $now);
             unset($body);
             $result['pages']++;
@@ -150,7 +151,7 @@ final class RadianceIdPull
                     'username' => (string) $row['username'], 'name' => $name !== '' ? mb_substr($name, 0, 160) : null, 'email' => $email !== '' ? mb_substr($email, 0, 254) : null,
                     'hash_version' => $row['kind'] === 'md5_wrapped' ? 3 : 2, 'hash_sealed' => $secrets['hash'] !== null ? RadianceId::seal($secrets['hash']) : null,
                     'password_at' => $row['password_at'] !== null ? (int) $row['password_at'] : null, 'new_password_due' => $row['new_password'] === 'due',
-                    'deleted' => (int) $row['deleted'] === 1, 'paused' => (int) $row['paused'] === 1,
+                    'deleted' => (int) $row['deleted'] === 1, 'paused' => (int) $row['paused'] === 1, 'banned' => (int) ($row['banned'] ?? 0) === 1,
                 ];
                 $secrets = ['hash' => null, 'totp' => null];
                 $entry = RadianceIdAccount::first($db, $person, [['made', $fields]], null, 'restore', $now);

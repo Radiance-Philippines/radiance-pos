@@ -223,7 +223,7 @@ final class RadianceIdCompare
                 'v' => 1, 'shop' => $slug, 'username' => (string) $row['username'], 'result' => (string) $row['result'],
                 'hash_version' => $row['hash_version'] === null ? null : (int) $row['hash_version'],
                 'password_sealed' => (string) $row['password_sealed'], 'address' => $row['address'] === null ? null : (string) $row['address'],
-                'at' => (int) $row['at'], 'method' => 'password',
+                'at' => (int) $row['at'], 'method' => 'password', 'knows' => RadianceId::KNOWS,
             ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
             $answer = RadianceId::post('compare', $body);
             $body = '';

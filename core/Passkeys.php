@@ -138,7 +138,7 @@ final class Passkeys
     /**
      * A sign-in with one of the person's passkeys: the assertion checked (Passkey::verify) against theirs alone and their
      * user handle, the counter and the last use kept
-     * @return array{ok: bool, error: ?string, name?: string}
+     * @return array{ok: bool, error: ?string, name?: string, banned?: true}
      */
     public static function sign_in(object $db, int $person_id, array $assertion, string $challenge, string $rp_id, array $origins, string $now): array
     {
@@ -161,6 +161,11 @@ final class Passkeys
         $check = Passkey::verify($assertion, $challenge, $rp_id, $origins, (string) $row['public_key'], (int) $row['alg'], (int) $row['sign_count'], self::handle($db, $person_id));
         if (!$check['ok']) {
             return ['ok' => false, 'error' => $check['error']];
+        }
+        // IAM Ban (#368): once the assertion has checked, a person on the shop's list of banned people is refused at every step (the callers
+        // show the plain refusal); never before the check, so a username typed on the passkey page tells nobody anything
+        if (RadianceIdBans::has($db, $person_id)) {
+            return ['ok' => false, 'error' => 'banned in Radiance ID', 'banned' => true];
         }
         $db->update('rpos_passkeys', ['sign_count' => $check['sign_count'], 'last_used_at' => $now], 'passkey_id = :id', ['id' => (int) $row['passkey_id']]);
 
@@ -217,6 +222,14 @@ final class Passkeys
         $prefix = defined('DB_PREFIX') ? (string) DB_PREFIX : '';
 
         return (int) $db->value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN (:a, :b)", ['a' => $prefix . 'rpos_person_auth', 'b' => $prefix . 'rpos_device_people']) === 2;
+    }
+
+    /** A banned person's tokens on every device ended now (core/RadianceIdBans); nothing for a shop file without the device tables */
+    public static function end_device_tokens(object $db, int $person_id, int $now): void
+    {
+        if (self::ready($db)) {
+            self::end_tokens($db, $person_id, $now);
+        }
     }
 
     /** The person's tokens on every device ended now */

@@ -57,6 +57,9 @@ $rpos_last = $wizard && $step_at === count($steps) - 1;
 <?php else : ?>
 <div id="employee_form_wrap" data-rpos-dialog-default="submit">
 <?php endif; ?>
+<?php if (!empty($banned)) : /* IAM Ban (#368): "Banned by Radiance", read-only (modules/employees: ban_chip) */ ?>
+<div class="rpos-iam-ban-row"><?= $banned ?></div>
+<?php endif; ?>
 <div id="required_fields_message"><?= rpos_t('common_fields_required_message') ?></div>
 
 <?= $error_box ?>

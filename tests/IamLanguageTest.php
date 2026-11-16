@@ -25,7 +25,7 @@ final class IamLanguageTest extends TestCase
     {
         $en = self::pairs('en-US');
         $tl = self::pairs('tl-PH');
-        $this->assertCount(4, $en);
+        $this->assertCount(6, $en);
         $this->assertSame(array_column($en, 0), array_column($tl, 0));
         foreach ($en as $i => [$key, $value]) {
             preg_match_all('/%[0-9]/', $value, $a);
@@ -39,6 +39,10 @@ final class IamLanguageTest extends TestCase
         $this->assertSame('Hindi pa po makapag-log in ngayon. Subukan ulit pagkalipas ng ilang minuto.', $fil['rpos_iam_signin_later']);
         $this->assertSame('Too many tries. Try again in %1 minutes.', $by['rpos_iam_limited']);
         $this->assertSame('Masyado pong maraming subok. Subukan ulit pagkalipas ng %1 minuto.', $fil['rpos_iam_limited']);
+        $this->assertSame("This account can no longer sign in. Please talk to the shop's owner.", $by['rpos_iam_banned']);
+        $this->assertSame('Hindi na po puwedeng mag-log in ang account na ito. Kausapin ang may-ari ng shop.', $fil['rpos_iam_banned']);
+        $this->assertSame('Banned by Radiance', $by['rpos_iam_banned_mark']);
+        $this->assertSame('Na-ban ng Radiance', $fil['rpos_iam_banned_mark']);
         $this->assertSame("The account change can't be saved right now. Nothing was changed. Try again in a minute.", $by['rpos_iam_account_later']);
         $this->assertSame('Hindi pa po mai-save ang pagbabago sa account. Walang nabago. Subukan ulit pagkalipas ng isang minuto.', $fil['rpos_iam_account_later']);
     }

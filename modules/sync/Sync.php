@@ -217,6 +217,11 @@ class Sync extends Trongate
             if ($result === Auth::LIMITED) {
                 $this->refuse(429, 'wait', [(string) Auth::wait()], [], Auth::LIMITED);
             }
+            // IAM Ban (#368): the owner banned them in Radiance ID and the password was right: 409 banned, the shop's words in `message`;
+            // never counted as a wrong try (a wrong password stays 401 login). The app drops the person
+            if ($result === Auth::BANNED) {
+                $this->refuse(409, 'banned', [], [], Auth::BANNED);
+            }
             [$status, $word] = match ($result) {
                 Auth::UNPAID => [402, 'unpaid'],
                 Auth::STOPPED => [503, 'stopped'],
@@ -346,6 +351,8 @@ class Sync extends Trongate
         // Settings tabs the person may save from here (POST sync/office/settings; core/SettingsTabs, #320): [] for none;
         // and the features the admin has off for the shop (#326, core/Features), for the app to hide as the web does
         $this->answer($page + ['device' => ['platform_unlock' => (int) ($this->device['platform_unlock'] ?? 0) === 1],
+            // IAM Ban (#368, §API (Ban) 8): the shop's banned people while the list counts, [] otherwise; the apps take them off their vault
+            'banned' => \Radiance\RadianceIdBans::ids($this->db),
             'settings' => ['editable' => \Radiance\SettingsTabs::editable($this->db, $me, true)],
             'features' => ['off' => \Radiance\Features::off_list()]]);
     }
