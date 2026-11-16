@@ -252,4 +252,4 @@ The owner (2026-11-16: "Bagong Ban, permanente", "Isang account lang", "Ipakita 
 - **Passkeys, Google, web passes**: refused after their own check (`Passkeys::sign_in` after the assertion, `login/google_return`, `login/pass`); a username alone tells nothing.
 - **Open sessions** end at the next request (`modules/guard`, `RadianceIdBans::end_session`): the sign-in page shows the plain refusal once. **Devices**: `sync/pull` carries `banned` (the list while it counts, `[]` otherwise).
 - **Cache box version 2** (`c2.`, `rpos-iam-cache-v2`, `banned` the thirteenth line); a `c1.` row opens only while its `banned` is 0. `--back` gives a banned row no hash; a restore sends `banned`.
-- **Office > Employees** shows a read-only "Banned by Radiance" / "Na-ban ng Radiance" chip (the Ban icon first) in the list (its own column, drawn only while someone is on the list) and on the person's page. Never the reason.
+- **Office > Employees** shows a read-only "Banned by Radiance" / "Na-ban ng Radiance" chip (the Ban icon first) in the list (inside the last name's cell, after the name) and on the person's page. Never the reason.

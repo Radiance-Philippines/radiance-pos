@@ -226,17 +226,17 @@ class Employees extends Persons
         // Certified Radiance (#162): each person's badges, and how far along a role they have not earned yet
         \Radiance\Lang::load('rpos_cert');
         $certified = ['certified' => ['title' => \Radiance\Lang::line('rpos_cert_team'), 'value' => static fn (array $r): string => (string) ($r['_cert'] ?? '')]];
-        // IAM Ban (#368; owner, 2026-11-16: "Ipakita sa Employees"): the read-only "Banned by Radiance" mark. Its column exists only while someone is on
-        // the shop's list (so every other shop's list is exactly as it was); the people shown are looked up once for the page, never per row
-        $banned_column = [];
-        if (\Radiance\RadianceIdBans::any($this->db())) {
+        // IAM Ban (#368; owner, 2026-11-16: "Ipakita sa Employees"): the read-only "Banned by Radiance" mark, drawn inside the last name's cell after the
+        // name (no column of its own: nothing else moves, and a phone card shows it with the headline). Only while someone is on the shop's list; the
+        // people shown are looked up once for the page, never per row
+        $banned_marks = \Radiance\RadianceIdBans::any($this->db());
+        if ($banned_marks) {
             \Radiance\Lang::load('rpos_iam');
-            $banned_column = ['iam_banned' => ['title' => \Radiance\Lang::line('rpos_iam_banned_mark'), 'sortable' => false, 'value' => static fn (array $r): string => !empty($r['_banned']) ? self::ban_chip() : '']];
         }
-        $prepare = function (array $rows) use ($banned_column): array {
+        $prepare = function (array $rows) use ($banned_marks): array {
             $db = $this->db();
             $now = date('Y-m-d H:i:s');
-            $banned = $banned_column !== [] ? \Radiance\RadianceIdBans::among($db, array_column($rows, 'person_id')) : [];
+            $banned = $banned_marks ? \Radiance\RadianceIdBans::among($db, array_column($rows, 'person_id')) : [];
             // the Referrer badges (#171), the whole shop's at once
             // (none while the admin has Refer & earn off for the shop, #326)
             $referrers = defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') && \Radiance\Features::on('refer') ? \Radiance\Referrals::levels(\Radiance\ShopMode::home(RPOS_TENANT_DIR), RPOS_TENANT) : [];
@@ -272,7 +272,13 @@ class Employees extends Persons
             return $rows;
         };
 
-        return $this->define_list($query, $this->people_columns([], $banned_column + $certified + $nte), static fn (array $r): string => self::card_parts([$r['first_name'], $r['phone_number']], (int) $r['person_id']), $prepare);
+        $columns = $this->people_columns([], $certified + $nte);
+        if ($banned_marks) {
+            // the chip after the last name, in the same cell
+            $columns['last_name']['value'] = static fn (array $r): string => rpos_e((string) ($r['last_name'] ?? '')) . (!empty($r['_banned']) ? ' ' . self::ban_chip() : '');
+        }
+
+        return $this->define_list($query, $columns, static fn (array $r): string => self::card_parts([$r['first_name'], $r['phone_number']], (int) $r['person_id']), $prepare);
     }
 
     /**

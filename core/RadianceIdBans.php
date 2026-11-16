@@ -144,21 +144,29 @@ final class RadianceIdBans
 
     /**
      * The list becomes exactly $ids (a present `banned` of a changes answer): the new ones added (`list`), the ones not in it removed
+     * $sent_at: when the batch that brought this list was SENT (Unix seconds). A person a signed `banned` answer (`check`) put on the list at or
+     * after that moment is newer than the list (computed before it) and stays, so a fresh check's ban is never wiped by a list that was already
+     * on its way; the next list carries them. null: no such protection (the caller has no send time)
      * @param list<int> $ids
      */
-    public static function replace(object $db, array $ids, ?int $now = null): void
+    public static function replace(object $db, array $ids, ?int $now = null, ?int $sent_at = null): void
     {
         if (!self::table($db)) {
             return;
         }
         $now ??= time();
-        $db->transaction(static function (object $db) use ($ids, $now): void {
-            $have = array_map('intval', array_column($db->select('SELECT person_id FROM {' . self::TABLE . '}'), 'person_id'));
-            foreach (array_diff($ids, $have) as $id) {
+        $db->transaction(static function (object $db) use ($ids, $now, $sent_at): void {
+            $have = [];
+            foreach ($db->select('SELECT person_id, since, how FROM {' . self::TABLE . '}') as $row) {
+                $have[(int) $row['person_id']] = $sent_at !== null && $row['how'] === 'check' && (int) $row['since'] >= $sent_at;
+            }
+            foreach (array_diff($ids, array_keys($have)) as $id) {
                 self::put($db, (int) $id, 'list', $now);
             }
-            foreach (array_diff($have, $ids) as $id) {
-                self::take($db, (int) $id, $now);
+            foreach ($have as $id => $newer) {
+                if (!$newer && !in_array($id, $ids, true)) {
+                    self::take($db, $id, $now);
+                }
             }
         });
     }

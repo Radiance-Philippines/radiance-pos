@@ -217,6 +217,7 @@ function rpos_iam_send_shop(string $slug, string $file, ?string $root = null): a
             $body = rpos_iam_send_body($slug, $epoch, [], $extra);
         }
         $probe = false;
+        $sent_at = time(); // IAM Ban: a ban heard by a check from now on is newer than this batch's list
         $answer = \Radiance\RadianceId::post('changes', $body);
         $body = '';
         $result['calls']++;
@@ -246,7 +247,7 @@ function rpos_iam_send_shop(string $slug, string $file, ?string $root = null): a
             $taken();
             // IAM Ban (#368, §API (Ban) 5): an accepted batch's `banned` list, a heartbeat's too: present, the shop's list becomes exactly it;
             // absent (a Radiance ID before the Ban) or malformed, the list is left as it is
-            rpos_iam_send_bans($file, \Radiance\RadianceIdBans::list_of($answer['answer']['banned'] ?? null));
+            rpos_iam_send_bans($file, \Radiance\RadianceIdBans::list_of($answer['answer']['banned'] ?? null), $sent_at);
             if (isset($extra['fallbacks'])) {
                 \Radiance\RadianceIdDecide::reported($pdo, '', $extra['fallbacks']); // Radiance ID has these counts now
             }
@@ -320,15 +321,16 @@ function rpos_iam_send_shop(string $slug, string $file, ?string $root = null): a
  * The shop's list of banned people made exactly $ids (core/RadianceIdBans::replace): null leaves it as it is. A failure here never stops
  * the batch (the next accepted batch brings the list again)
  * @param list<int>|null $ids
+ * @param int|null $sent_at when the batch was sent: a `check` ban newer than it stays
  */
-function rpos_iam_send_bans(string $file, ?array $ids): void
+function rpos_iam_send_bans(string $file, ?array $ids, ?int $sent_at = null): void
 {
     if ($ids === null) {
         return;
     }
     try {
         $db = Db::connect('iam_bans_' . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $file]);
-        \Radiance\RadianceIdBans::replace($db, $ids);
+        \Radiance\RadianceIdBans::replace($db, $ids, null, $sent_at);
     } catch (Throwable $e) {
         error_log('radiance-pos: the list of banned people could not be written (' . get_class($e) . ')');
     }

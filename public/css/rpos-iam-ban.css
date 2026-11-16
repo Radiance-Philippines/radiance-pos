@@ -8,9 +8,8 @@
 .rpos-iam-ban .glyphicon { flex: none; width: 14px; height: 14px; margin: 0; }
 /* on the person's page, above the form: a row of its own */
 .rpos-iam-ban-row { display: flex; margin: 0 0 12px; }
-/* the list's column on a phone card: the chip alone, the column's title is the chip's own text */
-#rpos .rpos-table td[data-col="iam_banned"] .rpos-iam-ban { margin: 0; }
-#rpos .card-view[data-col="iam_banned"] .card-view-title { display: none; }
+/* in the list the chip sits after the last name, in the same cell (no column of its own): it may wrap under a long name */
+td .rpos-iam-ban { margin: 2px 0 0 6px; vertical-align: middle; }
 #rpos[data-mode=dark] .rpos-iam-ban { color: #fecdd3; background: rgba(225, 29, 72, .16); border-color: rgba(225, 29, 72, .45); }
 @media (prefers-reduced-motion: no-preference) { .rpos-iam-ban { animation: rpos-iam-ban-in .2s ease-out; } }
 @keyframes rpos-iam-ban-in { from { opacity: 0; } to { opacity: 1; } }

@@ -348,6 +348,14 @@ class Login extends Trongate
         $person = is_array($reset) ? (int) ($reset['person_id'] ?? 0) : 0;
         $link = $person > 0 ? \Radiance\GoogleLinks::by_id($db, (int) ($reset['link_id'] ?? 0)) : null;
         $username = $person > 0 ? \Radiance\GoogleLinks::username($db, $person) : '';
+        // IAM Ban (#368): a reset made before the ban (Google had proved who it is) can no longer set a password or sign in: the plain refusal
+        if (is_array($reset) && $person > 0 && \Radiance\RadianceIdBans::has($db, $person)) {
+            unset($_SESSION[self::GOOGLE_RESET]);
+            \Radiance\Lang::load('rpos_iam');
+            \Radiance\Activity::log($db, 'auth.failed', 'employees', '', mb_substr($username, 0, 64) . ' · Google, a new password · ' . \Radiance\RadianceIdDecide::HOW_BANNED, null, null, 0);
+            $_SESSION[self::FLASH] = \Radiance\Lang::line(\Radiance\Auth::BANNED);
+            redirect(BASE_URL . 'login');
+        }
         // still the same person, still linked, still allowed in, still in time
         if (!is_array($reset) || (int) ($reset['until'] ?? 0) < $now || $link === null || $link['person_id'] !== $person || !\Radiance\Google::on($db)
             || \Radiance\Auth::gate() !== null || \Radiance\Auth::person($db, $username) !== $person) {

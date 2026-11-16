@@ -202,6 +202,44 @@ final class RadianceIdBansTest extends IamP3Case
         $this->assertSame([], self::list_ids($db));
     }
 
+    public function test_a_list_computed_before_a_fresh_check_ban_does_not_remove_that_person(): void
+    {
+        $db = $this->decides();
+        // carla was banned by a check at 1005 (after the batch was sent at 1000); olivia by an older check; person 5 by an earlier list
+        $db->exec("INSERT INTO {rpos_iam_banned} (person_id, since, how) VALUES (3, 1005, 'check'), (2, 999, 'check'), (5, 900, 'list')");
+        RadianceIdBans::replace($db, [], 1010, 1000);
+        $this->assertSame([3], self::list_ids($db), 'only the check ban newer than the batch stays; the others follow the list');
+        // a later list that carries them keeps them; a later one without them lifts the ban
+        RadianceIdBans::replace($db, [3], 1020, 1015);
+        $this->assertSame([3], self::list_ids($db));
+        RadianceIdBans::replace($db, [], 1030, 1025);
+        $this->assertSame([], self::list_ids($db), 'a later list without them lifts it');
+        // no send time: exactly the list, as before
+        $db->exec("INSERT INTO {rpos_iam_banned} (person_id, since, how) VALUES (3, 5000, 'check')");
+        RadianceIdBans::replace($db, []);
+        $this->assertSame([], self::list_ids($db));
+        // through the sender's own function: the check ban lands after the batch was sent
+        RadianceIdBans::add($db, 3, 'check', time() + 5);
+        rpos_iam_send_bans($this->files[0], [], time());
+        $this->assertSame([3], self::list_ids($db));
+    }
+
+    public function test_a_google_reset_made_before_the_ban_is_refused_before_any_password_is_read(): void
+    {
+        $db = $this->decides();
+        $source = (string) file_get_contents(dirname(__DIR__) . '/modules/login/Login.php');
+        $body = substr($source, (int) strpos($source, 'public function google_password()'), 5000);
+        $ban = (int) strpos($body, 'RadianceIdBans::has($db, $person)');
+        $this->assertGreaterThan(0, $ban);
+        $this->assertLessThan((int) strpos($body, "REQUEST_METHOD"), $ban, 'before any password is read');
+        $this->assertLessThan((int) strpos($body, 'GoogleLinks::reset_password'), $ban);
+        $this->assertLessThan((int) strpos($body, 'rpos_google_reset_expired'), $ban);
+        $this->assertStringContainsString('Auth::BANNED', $body);
+        RadianceIdBans::replace($db, [3]);
+        $this->assertTrue(RadianceIdBans::has($db, 3));
+        $this->assertFalse(RadianceIdBans::has($db, 2));
+    }
+
     // ---- the cache (T25) ------------------------------------------------------------------------------------------------------
 
     public function test_entries_with_and_without_banned_and_an_applied_entry_moves_the_person_on_and_off_the_list(): void
