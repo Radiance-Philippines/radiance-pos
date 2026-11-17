@@ -98,14 +98,43 @@ check('table: a first cell wraps in its own column', () => {
     assert.deepEqual(l, ['a'.repeat(14) + ' 9', 'a'.repeat(6), 'x' + ' '.repeat(14) + '12345678901234567']);
 });
 check('table: a first column under 10 characters stacks its cell above the others', () => {
-    const l = lines(enc([row(0, cell('Name'), cell('12345678901234', { align: 'r' }), cell('1234567890', { align: 'r' }))]));
+    const l = lines(enc([row(0, cell('Long name here'), cell('12345678901234', { align: 'r' }), cell('1234567890', { align: 'r' }))]));
     // 14 + 10 + 2 separators = 26 -> first 6 (< 10): the name on its own line, the rest on the next, flush right
     // (the two columns and the one space between them are 25 wide: 7 spaces lead)
-    assert.deepEqual(l, ['Name', ' '.repeat(7) + '12345678901234 1234567890']);
+    assert.deepEqual(l, ['Long name here', ' '.repeat(7) + '12345678901234 1234567890']);
 });
 check('table: a stacked row whose first cell is empty prints only the second line', () => {
-    const l = lines(enc([row(0, cell('Name'), cell('12345678901234'), cell('1234567890')), row(0, cell(''), cell('1'), cell('2'))]));
-    assert.deepEqual(l, ['Name', ' '.repeat(7) + '12345678901234 1234567890', ' '.repeat(7) + '1' + ' '.repeat(14) + '2']);
+    const l = lines(enc([row(0, cell('Long name here'), cell('12345678901234'), cell('1234567890')), row(0, cell(''), cell('1'), cell('2'))]));
+    assert.deepEqual(l, ['Long name here', ' '.repeat(7) + '12345678901234 1234567890', ' '.repeat(7) + '1' + ' '.repeat(14) + '2']);
+});
+check('table: a stacked row is one line when its first cell is one line that ends a space before the others start', () => {
+    // widths: price 7, qty 3, amount 10 -> first 9 (< 10): stacked; the others start at column 10 of 32
+    const c = (t, o = {}) => cell(t, o);
+    const l = lines(enc([
+        row(0, c('Item'), c('Price'), c('Qty'), c('Amount', { align: 'r' })),
+        row(0, c(''), c('P999.00'), c('1'), c('P999.00', { align: 'r' })),
+        row(0, c('Cash Payment'), c('', { span: 2 }), c('-P1,000.00', { align: 'r' })),
+        row(0, c('CHANGE'), c('', { span: 2 }), c('P465.47', { align: 'r' })),
+        row(0, c('TOTAL:', { bold: true }), c('4 Items', { span: 2 }), c('P1,034.53', { align: 'r' })),
+        row(0, c('A very long item name that wraps'), c('', { span: 2 }), c('P5.00', { align: 'r' }))
+    ]));
+    assert.deepEqual(l, [
+        'Item      Price   Qty     Amount',
+        '          P999.00 1      P999.00',
+        'Cash Payment          -P1,000.00',
+        'CHANGE                   P465.47',
+        'TOTAL:    4 Items      P1,034.53',
+        'A very long item name that wraps',
+        '                           P5.00'
+    ]);
+});
+check('table: a first cell with no space before the others (or that wraps) keeps its own line', () => {
+    const l = lines(enc([
+        row(0, cell('Discount 10%'), cell('12345678901234567890')),
+        row(0, cell('x'), cell('1234567890123456789012'))
+    ]));
+    // 20 and 22 wide: first = 9 (stacked), the others start at column 10: "Discount 10%" (12) does not fit before it, "x" does
+    assert.deepEqual(l, ['Discount 10%', ' '.repeat(10) + '12345678901234567890', 'x' + ' '.repeat(9) + '1234567890123456789012']);
 });
 check('table: a cell over several columns spans them; a table is the rows of one index', () => {
     const l = lines(enc([row(0, cell('a'), cell('b')), row(1, cell('c'), cell('d')), row(1, cell('e', { span: 2 }))]));

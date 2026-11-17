@@ -158,13 +158,33 @@ a `span` (at least 1). Steps:
       tallest cell; each line is the cells side by side, one space between neighbours, each placed in its width by its
       `align` and padded with spaces to that width; then the line is cut to `W` characters and its trailing spaces
       cut; printed as a normal line. Missing lines of a shorter cell are empty.
-   3. **Stacked** with more than one cell: first the first cell alone, wrapped to `W` and placed by its `align`
-      (**no line at all** when it has no text: an item's price row has an empty first cell), then the other cells laid
-      out as in 6.2 but starting at the column after the first cell's span, and moved right so that they end at the
-      paper's right edge: they get `W - (sum of their widths + gaps between them)` spaces of lead.
+   3. **Stacked** with more than one cell:
+      1. Lay the other cells out as in 6.2 (starting at the column after the first cell's span), moved right so they
+         end at the paper's right edge: they get `W - (sum of their widths + gaps between them)` spaces of lead. This
+         gives `others`, a list of lines (each with its trailing spaces cut but its leading spaces kept).
+      2. The first cell is wrapped to `W` (`head`; no lines at all when it has no text: an item's price row has an
+         empty first cell).
+      3. **One line**: when `head` is exactly one line and `others` has at least one line, let `p` be the index of the
+         first non-space character of `others[0]`. If `p` exists and `len(head[0]) + 1 <= p` (the first cell, a single
+         line, ends at least one space before where the others begin), print ONE line: `head[0]`, spaces up to column
+         `p`, then `others[0]` from column `p` on (the first cell is at column 0 whatever its `align`). Its trailing
+         spaces are cut; then print `others[1..]` as normal lines.
+      4. Otherwise (the first cell wraps, has a line break, or leaves no room): print `head` lines, each placed by the
+         first cell's `align` with trailing spaces cut, then every line of `others`.
 7. A table's rows are printed one after the other; the next block (or a different table index) ends the table.
 
-Worked example (58 mm, widths: Price 5, Qty 3, Amount 6, so `first = 15`):
+Worked example of the one-line rule (58 mm; Price 7, Qty 3, Amount 10, so `first = 9` and the table is stacked):
+
+```
+Item      Price   Qty     Amount
+          P999.00 1      P999.00
+Cash Payment          -P1,000.00
+TOTAL:    4 Items      P1,034.53
+A very long item name that wraps
+                           P5.00
+```
+
+Worked example (58 mm, widths: Price 5, Qty 3, Amount 6, so `first = 15`, not stacked):
 
 ```
 Item            Price Qty Amount

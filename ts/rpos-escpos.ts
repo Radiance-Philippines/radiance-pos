@@ -263,7 +263,8 @@
                 return Math.max(1, n);
             };
             // cells side by side from column `from`: `lines` printed lines, a space between neighbours
-            var sideBySide = function (cells: Cell[], texts: Ch[][], from: number, firstStart: number, lead: number) {
+            var sideBySide = function (cells: Cell[], texts: Ch[][], from: number, firstStart: number, lead: number): Ch[][] {
+                var made: Ch[][] = [];
                 var start = firstStart;
                 var parts: Ch[][][] = [];
                 var widthsOf: number[] = [];
@@ -284,8 +285,9 @@
                         if (i > 0) { row = row.concat(spaces(1)); }
                         row = row.concat(l, spaces(Math.max(0, widthsOf[i] - l.length)));
                     });
-                    normal(trimEnd(row).slice(0, W));
+                    made.push(trimEnd(row).slice(0, W));
                 }
+                return made;
             };
             rows.forEach(function (cells, r) {
                 var above = firstRule(cells, 4), below = firstRule(cells, 5);
@@ -294,17 +296,29 @@
                 if (stacked && cells.length > 1) {
                     var head = cells[0];
                     var width = W;
-                    // (a first cell with no words, as on an item's price row, prints no line of its own)
-                    if (texts[r][0].length > 0) {
-                        wrap(texts[r][0], width).forEach(function (l) { normal(trimEnd(place(l, width, head[2]))); });
-                    }
                     var others = cells.slice(1);
                     var used = 0;
                     for (var cc = firstSpan; cc < columns; cc++) { used += widths[cc]; }
                     used += Math.max(0, columns - firstSpan - 1);
-                    sideBySide(others, texts[r].slice(1), firstSpan, firstSpan, Math.max(0, W - used));
+                    var made = sideBySide(others, texts[r].slice(1), firstSpan, firstSpan, Math.max(0, W - used));
+                    // (a first cell with no words, as on an item's price row, prints no line of its own)
+                    var headLines = texts[r][0].length > 0 ? wrap(texts[r][0], width) : [];
+                    var begin = 0;
+                    if (headLines.length === 1 && made.length > 0) {
+                        // one line: a first cell that is a single line and ends at least one space before where the
+                        // others' first line starts (its first character) shares that line with it
+                        var at = 0;
+                        while (at < made[0].length && made[0][at].c === SPACE) { at++; }
+                        if (at < made[0].length && headLines[0].length + 1 <= at) {
+                            normal(headLines[0].concat(spaces(at - headLines[0].length), made[0].slice(at)));
+                            begin = 1;
+                            headLines = [];
+                        }
+                    }
+                    headLines.forEach(function (l) { normal(trimEnd(place(l, width, head[2]))); });
+                    made.slice(begin).forEach(normal);
                 } else {
-                    sideBySide(cells, texts[r], 0, 0, 0);
+                    sideBySide(cells, texts[r], 0, 0, 0).forEach(normal);
                 }
                 if (below !== '') { rule(below); }
             });
