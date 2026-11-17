@@ -49,14 +49,16 @@ final class RadianceId
 
     /** @var array<string, string> the endpoints */
     public const PATHS = ['import' => '/iam/shadow/import', 'changes' => '/iam/shadow/changes', 'compare' => '/iam/shadow/compare', 'check' => '/iam/check',
-        'pull' => '/iam/cache/pull', 'account' => '/iam/accounts/change'];
+        'pull' => '/iam/cache/pull', 'account' => '/iam/accounts/change',
+        // P5a (§P5.9 1, 2; radiance-pos #386): the shop's roles and grants, read only
+        'roles_import' => '/iam/roles/import', 'roles_compare' => '/iam/roles/compare'];
 
     /**
      * @var array<string, int> seconds per endpoint: a compare is forgotten after 3 (the shop has decided already); a check
      * (P2, radiance-pos #360: Radiance ID decides the password) is never waited for longer than 3, the HARD cap on what
      * Radiance ID being down or slow can add to a sign-in (the shop's own record then decides)
      */
-    public const TIMEOUTS = ['import' => 30, 'changes' => 30, 'compare' => 3, 'check' => 3, 'pull' => 10, 'account' => 5];
+    public const TIMEOUTS = ['import' => 30, 'changes' => 30, 'compare' => 3, 'check' => 3, 'pull' => 10, 'account' => 5, 'roles_import' => 30, 'roles_compare' => 3];
 
     /**
      * What POS v3 understands beyond the first contract, sent as `knows` on EVERY request body (§API (Ban) 4; at most 8 words of
@@ -134,6 +136,9 @@ final class RadianceId
         'closed' => [409, self::LATER],
         'cache_ahead' => [409, self::LATER],
         'seal_key' => [422, self::FIX],
+        // P5a (§P5.9 1): the import refused by name, never retried until a person has looked
+        'unmapped' => [409, self::FIX],
+        'inexact' => [409, self::FIX],
         'rate_limited' => [429, self::LATER],
         'not_set_up' => [503, self::LATER],
     ];
@@ -344,7 +349,7 @@ final class RadianceId
     /**
      * POST a body to one of Radiance ID's endpoints, signed, and its answer checked. Never logs, returns or throws the
      * body. `answer` is the trusted answer's JSON (counts, acked_through, expected, ...), [] otherwise
-     * @param string $endpoint import, changes, compare, check, pull or account
+     * @param string $endpoint import, changes, compare, check, pull, account, roles_import or roles_compare
      * @return array{ok: bool, status: int, error: ?string, next: string, answer: array<string, mixed>, retry_after?: ?int}
      */
     public static function post(string $endpoint, string $body, ?int $now = null): array

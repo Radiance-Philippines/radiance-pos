@@ -29,6 +29,8 @@
  * when the password typed is that one and no (reason password_differs) when not; current is true unless `check` says. Each
  * check is a row in `checks` (shop, username, device, epoch, outbox_seq, hash_version, pw_len, pw_sha). A changes batch
  * may carry outbox_seq and fallbacks (checked, kept in `beats`: shop, outbox_seq, fallbacks JSON, changes).
+ * P5a (radiance-pos #386): /iam/roles/import and /iam/roles/compare (§P5.9 1, 2) keep each body as it came in `roles_bodies` (the test
+ * creates it) and answer ok; the setting `roles_mismatch` (a JSON list of person ids) is the compare's `mismatch`.
  * Its state (FAKE_RID_DB, the test's own scratch file): shops (slug, imported, last, epoch), the nonces, what was
  * applied (seq, type, person, whether its seal opened: never a hash or a sealed value), the copies taken (imports:
  * batch, epoch, outbox_seq, people, seals opened, whether the epoch was new), each call, and the test's modes:
@@ -91,7 +93,7 @@ $refuse = static function (int $status, string $error, array $extra = []) use ($
     exit;
 };
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !in_array($path, ['/iam/shadow/changes', '/iam/shadow/import', '/iam/shadow/compare', '/iam/check'], true)) {
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !in_array($path, ['/iam/shadow/changes', '/iam/shadow/import', '/iam/shadow/compare', '/iam/check', '/iam/roles/import', '/iam/roles/compare'], true)) {
     http_response_code(404);
     exit;
 }
@@ -249,6 +251,32 @@ if ($path === '/iam/shadow/compare') {
     $plain = '';
     $db->prepare('UPDATE calls SET status = 200 WHERE id = ?')->execute([$call]);
     fake_rid_answer(200, ['ok' => true, 'recorded' => $recorded, 'outcome' => 'match'], $nonce, $answer_secret);
+    exit;
+}
+if ($path === '/iam/roles/import' || $path === '/iam/roles/compare') {
+    // P5a (radianceph docs/IAM.md §P5.9 1, 2; radiance-pos #386): the body is kept as it came, for the test to compare with its fixture
+    if (!is_array($data) || ($data['v'] ?? null) !== 1 || !is_string($data['shop'] ?? null) || preg_match('/^[a-z0-9_-]{1,64}$/D', $data['shop']) !== 1) {
+        $refuse(422, 'invalid', ['field' => 'shop']);
+    }
+    if ($data['shop'] === 'demo') {
+        $refuse(422, 'demo');
+    }
+    if (!is_string($data['epoch'] ?? null) || preg_match('/^[A-Za-z0-9_-]{16,64}$/D', $data['epoch']) !== 1) {
+        $refuse(422, 'invalid', ['field' => 'epoch']);
+    }
+    $db->exec('CREATE TABLE IF NOT EXISTS roles_bodies (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, shop TEXT, body TEXT)');
+    $db->prepare('INSERT INTO roles_bodies (path, shop, body) VALUES (?, ?, ?)')->execute([$path, $data['shop'], $body]);
+    $db->prepare('UPDATE calls SET status = 200 WHERE id = ?')->execute([$call]);
+    if ($path === '/iam/roles/compare') {
+        $mismatch = fake_rid_setting($db, 'roles_mismatch');
+        fake_rid_answer(200, ['ok' => true, 'mismatch' => $mismatch !== null ? (array) json_decode($mismatch, true) : []], $nonce, $answer_secret);
+        exit;
+    }
+    $people = [];
+    foreach ((array) ($data['people'] ?? []) as $p) {
+        $people[] = ['person' => (int) $p['person'], 'role' => 'cashier', 'plus' => [], 'minus' => [], 'exact' => true];
+    }
+    fake_rid_answer(200, ['ok' => true, 'mapped' => count((array) ($data['permissions'] ?? [])), 'unmapped' => [], 'matched' => count($people), 'people' => $people, 'counts' => $data['counts'] ?? []], $nonce, $answer_secret);
     exit;
 }
 // the shop file's epoch (§API 4, 5: the admin's ShadowImport::EPOCH), on a copy and on every batch
