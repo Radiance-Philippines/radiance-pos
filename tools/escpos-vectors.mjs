@@ -59,6 +59,51 @@ export function vectors(p310, escpos) {
     return { description: 'ESC/POS vectors of the reference encoder (ts/rpos-escpos.ts), docs/PRINTERS.md; cut on, no logo; bytes in hex', vectors: list };
 }
 
+/** A few of each kind of document printout: the readings and slips of pages.json (names as the harvest gives them) */
+export function documentPages(pages) {
+    const wanted = (p) => {
+        if (p.blocks.length < 5) { return false; }
+        return ['x_reading-2026-11-17', 'x_reading-2026-11-03', 'z_reading', 'z_reading-2', 'cashup-92', 'cashup-91', 'ewallet-106', 'ewallet-105'].includes(p.name);
+    };
+    return pages.filter(wanted);
+}
+
+export function documentVectors(pages, escpos) {
+    const names = { 'x_reading-2026-11-17': 'x_reading', 'x_reading-2026-11-03': 'x_reading', z_reading: 'z_reading', 'z_reading-2': 'z_reading' };
+    return {
+        description: 'ESC/POS vectors of document printouts (BIR X and Z readings, cash count slip, e-wallet slip) read from real rendered pages by ts/rpos-escpos.ts readFeed (data-rpos-escpos), docs/PRINTERS.md; cut on, no logo; bytes in hex',
+        vectors: documentPages(pages).map((p) => ({
+            name: p.name, kind: p.name.startsWith('x_') ? 'x_reading' : (names[p.name] || (p.name.startsWith('cashup') ? 'cashup_slip' : 'ewallet_slip')),
+            language: p.lang, blocks: p.blocks,
+            bytes: { 58: hex(escpos.encode(p.blocks, { paper: 58, cut: true })), 80: hex(escpos.encode(p.blocks, { paper: 80, cut: true })) }
+        }))
+    };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '--documents') {
+    const pages = JSON.parse(fs.readFileSync(process.argv[3], 'utf8')).pages;
+    const out = process.argv[4] || path.join(root, 'tests/escpos/escpos_document_vectors.json');
+    const v = documentVectors(pages, load());
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify(v));
+    console.log(`${out}: ${v.vectors.length} vectors, ${fs.statSync(out).size} bytes`);
+    process.exit(0);
+}
+if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '--documents-bin') {
+    const pages = JSON.parse(fs.readFileSync(process.argv[3], 'utf8')).pages.filter((p) => p.lang === 'en-US');
+    const dir = process.argv[4];
+    fs.mkdirSync(dir, { recursive: true });
+    const pick = { 'x-reading': 'x_reading-2026-11-17', 'z-reading': 'z_reading-2', 'cashup-slip': 'cashup-91', 'ewallet-slip': 'ewallet-106' };
+    const escpos = load();
+    for (const [file, name] of Object.entries(pick)) {
+        const p = pages.find((x) => x.name === name);
+        const target = path.join(dir, `${file}-58mm.bin`);
+        fs.writeFileSync(target, escpos.encode(p.blocks, { paper: 58, cut: true }));
+        console.log(target, `(${p.url})`);
+    }
+    process.exit(0);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const [, , input, second, third] = process.argv;
     if (!input) {

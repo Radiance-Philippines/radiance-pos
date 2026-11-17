@@ -21,6 +21,11 @@ declare global {
             encode: (blocks: RposBlock[], options: RposEscposOptions) => Uint8Array;
             readFeed: (feed: Element | null) => RposBlock[] | null;
             testBlocks: (shop: string, time: string, paper: 58 | 80) => RposBlock[];
+            /** The paper the bytes print: dots (8 to the mm), mm, and ms at `speed` mm a second (#388) */
+            paperDots: (bytes: Uint8Array) => number;
+            paperMm: (bytes: Uint8Array) => number;
+            feedMs: (bytes: Uint8Array) => number;
+            speed: number;
         };
     }
 }

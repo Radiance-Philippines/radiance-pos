@@ -42,7 +42,7 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
 </head>
 <body class="rpos-cashup-slip-page rpos-cashup-slip-<?php echo $paper === 'a4' ? 'a4' : '80'; ?>">
     <div class="rpos-cashup-slip-bar print_hide">
-        <button type="button" class="tw-btn tw-btn-primary tw-btn-sm" onclick="window.print()">
+        <button type="button" class="tw-btn tw-btn-primary tw-btn-sm" onclick="(window.RposPrinter ? window.RposPrinter.print(true) : window.print())">
             <span class="glyphicon glyphicon-print" aria-hidden="true"></span> <?php echo rpos_t('rpos_cashups_slip_print'); ?>
         </button>
         <a class="tw-btn tw-btn-sm" href="<?php echo rpos_e(rpos_url('cashups/slip/' . $rpos_id) . ($rpos_other === 'a4' ? '?paper=a4' : '')); ?>">
@@ -51,7 +51,7 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
         <a class="tw-btn tw-btn-sm" href="<?php echo rpos_e(rpos_url('cashups')); ?>"><?php echo rpos_icon('arrow-left'); ?><?php echo rpos_t('rpos_cashups_slip_back'); ?></a>
     </div>
 
-    <main class="rpos-cashup-slip" aria-labelledby="rpos-cashup-slip-title">
+    <main class="rpos-cashup-slip" data-rpos-escpos="slip" data-rpos-direct-failed="<?php echo rpos_t('common_direct_print_failed'); ?>" aria-labelledby="rpos-cashup-slip-title">
         <header class="rpos-cashup-slip-head">
             <?php if ($shop !== '') : ?><div class="rpos-cashup-slip-shop"><?php echo rpos_e($shop); ?></div><?php endif; ?>
             <?php if ($address !== '') : ?><div class="rpos-cashup-slip-address"><?php echo nl2br(rpos_e($address)); ?></div><?php endif; ?>
@@ -158,5 +158,7 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
         </div>
         <p class="rpos-cashup-slip-printed"><?php echo rpos_t('rpos_cashups_slip_printed', $printed); ?></p>
     </main>
+<script src="<?php echo rpos_e(rpos_asset('js/rpos-escpos.js')); ?>" defer></script>
+<script src="<?php echo rpos_e(rpos_asset('js/rpos-printer.js')); ?>" defer></script>
 </body>
 </html>

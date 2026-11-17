@@ -13,6 +13,7 @@ saved in the shop). With no printer set, or if sending fails, the page's `window
 | `tools/escpos-vectors.mjs` | p310.json -> `tests/escpos/escpos_vectors.json` (blocks and bytes per receipt, 58 and 80 mm); `--bin <dir>` writes sample `.bin` files |
 | `tests/escpos/escpos.test.mjs` | unit checks of every fixed rule below and the pinned vectors (`npm run test:escpos`) |
 | `tools/escpos-reader-check.mjs` | proof that the browser reader gives the same blocks as `gen_p310.php` (see Testing) |
+| `tools/escpos-documents-check.mjs`, `escpos-documents-prep.php` | the same for the readings and slips, on a seeded shop (section 3.1) |
 | `tools/linux/thermal-printer-setup.sh` | Ubuntu: the udev rule for WebUSB (and an optional raw CUPS queue) |
 
 The Rust core (radiance-pos-apps#36) ports `encode` **byte for byte**: everything it needs is on this page, and
@@ -66,6 +67,7 @@ Font A only. The whole job is:
    - U+0009 (tab) and U+00A0 (no-break space) become `20`;
    - U+0020 to U+007E: itself;
    - U+20B1 (peso sign) becomes `50` ("P");
+   - U+2022 (bullet) becomes `2A` ("*");
    - U+2010 to U+2015 and U+2212 (dashes, minus) become `2D`; U+2018, U+2019, U+201A, U+2032 become `27`;
      U+201C, U+201D, U+201E, U+2033 become `22`;
    - a character in the CP437 upper half (the table in `ts/rpos-escpos.ts`, `CP437_HIGH`: byte `80` is C-cedilla ... `FE`;
@@ -109,7 +111,8 @@ that half width. Below 150 (the receipts use 100 and 90) the cell is normal. In 
 ### 2.4 The blocks
 
 **`L`**: if `above` is not empty, the rule line; then the cell's lines (wrapped to its room, placed by its `align`,
-trailing spaces cut, printed as above); then the `below` rule.
+trailing spaces cut, printed as above); then the `below` rule. A cell with **no runs at all** and a rule (a reading's
+dividing line) prints only its rule(s), no blank line.
 
 **Rule lines** (a full-width line): `solid` and `thin`: `W` times `2D` ("-"); `dashed`: "-" at even positions,
 space at odd positions, `W` characters, trailing space cut (`- - - ... -`); the void mark's rule is `W` times `3D`
@@ -219,11 +222,30 @@ language, except when the person just closed the browser's chooser), `window.pri
 gesture that lets the browser ask for a printer again when it can't find the saved one without asking; the print at page
 load has no gesture, so a browser that needs a tap falls back to `window.print()` there.
 
-Wired: the sale's receipt (`sales/receipt`, all five templates), a void slip (`sales/void_slip`) and a receiving's
-receipt (`receivings/receipt`), because their pages have `.radiance-printer-feed`. Not wired, still `window.print()`:
-Daily Sales' list print (`data-rpos-print`: it prints the page's list, not a receipt), the cashup slip and e-wallet slip
-(`modules/cashups/views/slip.php`, `ewallet_slip.php`: their own markup, no `.radiance-printer-feed`), orders
-(`orders/show`), reports and readings, BIR forms, certificates, the document view (`sales/document`).
+Wired: the sale's receipt (`sales/receipt`, all five templates), a void slip (`sales/void_slip`), a receiving's
+receipt (`receivings/receipt`), the BIR **X-Reading and Z-Reading** print view (`reports/bir/x_reading|z_reading?format=print`),
+the **cash count slip** (`cashups/slip/<id>`) and the **e-wallet service slip** (`cashups/ewallet_slip/<id>`). Receipts
+have `.radiance-printer-feed`; the readings and slips carry `data-rpos-escpos` on their `<main>` (no style on it: the
+page looks the same on screen and in `window.print()`), their Print button calls `RposPrinter.print(true)` when the
+scripts are there, and `window.print()` otherwise. Not wired, still `window.print()`: Daily Sales' list print
+(`data-rpos-print`: it prints the page's list, not a receipt), orders (`orders/show`), the other reports, the other BIR
+forms (A4), certificates, the document view (`sales/document`).
+
+### 3.1 Document printouts (readings and slips)
+
+A feed with `data-rpos-escpos` is read in **document mode** (`readFeed`): the same functions as for receipts, plus:
+`header`, `main`, `section`, `article`, `dl`, `dt`, `hr` and `h1` to `h6` are blocks; `hr` is a block `["L", cell]` with no
+runs and `above = "dashed"`; headings, `strong`, and the classes `rpos-cashup-slip-shop|title|sub|deleted|shift|strong`,
+`rpos-bir-tape-heading|title|mark` are bold; `rpos-cashup-slip-head|verdict|printed|signs` and
+`rpos-bir-tape-head|title|mark|foot` are centred; a `th` is not bold by itself; in a table, a `td` after the first cell
+is right aligned (a `rpos-cashup-slip-note` stays left); `h2.rpos-cashup-slip-sub` has a dashed rule above; a signature
+line (`rpos-cashup-slip-sign-line`) is 24 underscores and a line break; a reading's line (`.rpos-bir-tape-line`: `dt` label,
+`dd` value) is one `R` row of its own table (label left, value right); an `article` (one reading) is followed by a blank
+line. U+2022 (the masked number's bullets) is a `*`. The reader was checked on real rendered pages
+(`tools/escpos-documents-check.mjs`): 32 pages (X readings of three days, the open Z and closed Zs, three cash count
+slips, one A4 slip, three e-wallet slips, en-US and tl-PH) read with every printed character present, in order.
+Vectors: `tests/escpos/escpos_document_vectors.json` (16: `name`, `kind` x_reading / z_reading / cashup_slip /
+ewallet_slip, `language`, `blocks`, `bytes` for 58 and 80 mm).
 
 ## 4. Setup per system
 

@@ -44,6 +44,9 @@ check('NFC: n + combining tilde is one n-tilde', () => {
 check('peso sign is P; U+00A0 a space; dashes and curly quotes ASCII; the rest ?', () => {
     assert.equal(body(enc([line('₱ –—‘’“”€😀')])), Buffer.from('P --\'\'""??').toString('hex') + '0a');
 });
+check('a bullet is a star', () => {
+    assert.equal(body(enc([line('09\u2022\u2022 8805')])), Buffer.from('09** 8805').toString('hex') + '0a');
+});
 check('bold runs: ESC E 1 ... ESC E 0', () => {
     assert.equal(body(enc([line([['a', 0], ['B', 1], ['c', 0]])])), '61' + '1b4501' + '42' + '1b4500' + '63' + '0a');
 });
@@ -170,6 +173,9 @@ check('logo prints nothing without a bitmap, and a centred raster with one', () 
     assert.equal(b[5 + 8 + 24], 0xf0);
     assert.equal(b[5 + 8 + 48 + 23], 0x08);
 });
+check('a line with no words but a rule prints only the rule (a reading\'s dividing line)', () => {
+    assert.deepEqual(lines(enc([line('a'), ['L', [[], 1, 'l', 100, 'dashed', '', '']], line('b')])), ['a', '- '.repeat(15) + '-', 'b']);
+});
 check('void mark: = rules, centred lines, the title at double size', () => {
     const b = enc([['V', [cell('VOID', { size: 200, bold: true }), cell('No. 7')]]]);
     assert.deepEqual(lines(b), ['='.repeat(32), ' '.repeat(6) + 'VOID', ' '.repeat(13) + 'No. 7', '='.repeat(32)]);
@@ -185,6 +191,18 @@ if (fs.existsSync(file)) {
         for (const x of v.vectors) {
             for (const paper of [58, 80]) {
                 assert.equal(hex(escpos.encode(x.blocks, { paper, cut: true })), x.bytes[paper], `${x.case} ${x.language} #${x.index} ${paper} mm`);
+            }
+        }
+    });
+}
+const documents = path.join(dir, 'escpos_document_vectors.json');
+if (fs.existsSync(documents)) {
+    const v = JSON.parse(fs.readFileSync(documents, 'utf8'));
+    check('document vectors: ' + v.vectors.length + ' readings and slips match the encoder', () => {
+        assert.ok(v.vectors.length > 0);
+        for (const x of v.vectors) {
+            for (const paper of [58, 80]) {
+                assert.equal(hex(escpos.encode(x.blocks, { paper, cut: true })), x.bytes[paper], `${x.name} ${x.language} ${paper} mm`);
             }
         }
     });

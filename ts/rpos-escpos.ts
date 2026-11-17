@@ -40,6 +40,7 @@
     });
     var PUNCTUATION: Record<number, number> = {
         0x20b1: 0x50, // ₱ -> P
+        0x2022: 0x2a, // • (a masked number's dots) -> *
         0x2010: 0x2d, 0x2011: 0x2d, 0x2012: 0x2d, 0x2013: 0x2d, 0x2014: 0x2d, 0x2015: 0x2d, 0x2212: 0x2d, // dashes, minus -> -
         0x2018: 0x27, 0x2019: 0x27, 0x201a: 0x27, 0x2032: 0x27, // single curly quotes -> '
         0x201c: 0x22, 0x201d: 0x22, 0x201e: 0x22, 0x2033: 0x22 // double curly quotes -> "
@@ -343,7 +344,8 @@
             if (block[0] === 'L') {
                 var cell = block[1];
                 if (cell[4] !== '') { rule(cell[4]); }
-                cellLines(cell, cell[2]);
+                // (a line with no words but a rule, as a reading's <hr>, prints only its rules)
+                if (cell[0].length > 0 || (cell[4] === '' && cell[5] === '')) { cellLines(cell, cell[2]); }
                 if (cell[5] !== '') { rule(cell[5]); }
             } else if (block[0] === 'B') {
                 barcode(block);
@@ -367,6 +369,12 @@
     interface Own { align: string | null; bold: boolean; size: number | null }
     type Pair = [string, boolean];
 
+    /** Reading a document printout (data-rpos-escpos: a BIR reading, a cash count slip) rather than a receipt: its own rules */
+    var ext = false;
+    var EXT_CENTRE = ['rpos-cashup-slip-head', 'rpos-cashup-slip-verdict', 'rpos-cashup-slip-printed', 'rpos-cashup-slip-signs',
+        'rpos-bir-tape-head', 'rpos-bir-tape-title', 'rpos-bir-tape-mark', 'rpos-bir-tape-foot'];
+    var EXT_BOLD = ['rpos-cashup-slip-shop', 'rpos-cashup-slip-title', 'rpos-cashup-slip-sub', 'rpos-cashup-slip-deleted',
+        'rpos-cashup-slip-shift', 'rpos-cashup-slip-strong', 'rpos-bir-tape-heading', 'rpos-bir-tape-title', 'rpos-bir-tape-mark'];
     var classes = function (e: Element): string[] { return (e.getAttribute('class') || '').split(/\s+/).filter(Boolean); };
     var styleOf = function (e: Element): Record<string, string> {
         var out: Record<string, string> = {};
@@ -389,7 +397,12 @@
             var named: Record<string, string> = { left: 'l', center: 'c', right: 'r' };
             align = named[style['text-align']] || align;
         }
-        var bold = tag === 'th' || tag === 'b' || tag === 'strong' || id === 'company_name' || cls.indexOf('discount') >= 0
+        if (ext) {
+            if (EXT_CENTRE.some(function (c) { return cls.indexOf(c) >= 0; })) { align = 'c'; }
+            if (style['text-align'] !== undefined) { align = { left: 'l', center: 'c', right: 'r' }[style['text-align']] || align; }
+        }
+        var extBold = ext && (/^h[1-6]$/.test(tag) || EXT_BOLD.some(function (c) { return cls.indexOf(c) >= 0; }));
+        var bold = extBold || (tag === 'th' && !ext) || tag === 'b' || tag === 'strong' || id === 'company_name' || cls.indexOf('discount') >= 0
             || cls.indexOf('rpos-void-mark') >= 0 || cls.indexOf('rpos-void-mark-title') >= 0
             || ['bold', '700', '800', '900'].indexOf(style['font-weight'] || '') >= 0;
         var size: number | null = null;
@@ -443,6 +456,9 @@
                 var el = child as Element;
                 if (tagOf(el) === 'br') {
                     out.push(['\n', bold]);
+                } else if (ext && classes(el).indexOf('rpos-cashup-slip-sign-line') >= 0) {
+                    // a line to sign on: 24 underscores, its label on the next line
+                    out = out.concat(textPairs('________________________', false), [['\n', false] as Pair]);
                 } else if (classes(el).indexOf('print_hide') < 0) {
                     out = out.concat(inlineChars(el, bold || own(el).bold));
                 }
@@ -459,9 +475,11 @@
     var cellOf = function (pairs: Pair[], span: number, ctx: Ctx, above: string, below: string, id: string): Cell {
         return [runsOf(pairs), span, ctx.align, ctx.size, above, below, id];
     };
-    var BLOCK_TAGS = ['div', 'p', 'table'];
+    var RECEIPT_BLOCKS = ['div', 'p', 'table'];
+    var EXT_BLOCKS = RECEIPT_BLOCKS.concat(['header', 'main', 'section', 'article', 'dl', 'dt', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+    var blockTags = function (): string[] { return ext ? EXT_BLOCKS : RECEIPT_BLOCKS; };
     var hasBlocks = function (e: Element): boolean {
-        return Array.from(e.children).some(function (c) { return BLOCK_TAGS.indexOf(tagOf(c)) >= 0 || tagOf(c) === 'img' || tagOf(c) === 'svg'; });
+        return Array.from(e.children).some(function (c) { return blockTags().indexOf(tagOf(c)) >= 0 || tagOf(c) === 'img' || tagOf(c) === 'svg'; });
     };
     var basename = function (src: string): string {
         var clean = src.split('?')[0].split('#')[0];
@@ -489,14 +507,27 @@
                 replaced = false;
                 return;
             }
-            if (BLOCK_TAGS.indexOf(tag) < 0 && tag !== 'img' && tag !== 'svg') {
+            if (blockTags().indexOf(tag) < 0 && tag !== 'img' && tag !== 'svg') {
                 pending = pending.concat(inlineChars(el, ctx.bold || own(el).bold));
                 return;
             }
             flush();
             replaced = tag === 'img' || tag === 'svg';
             var inner = inherit(ctx, el);
-            if (tag === 'img') {
+            if (ext && tag === 'hr') {
+                paper.blocks.push(['L', [[], 1, 'l', 100, 'dashed', '', '']]);
+            } else if (ext && cls.indexOf('rpos-bir-tape-line') >= 0) {
+                // a reading's line: its label (dt) left and its value (dd) right, a table of its own so that the value
+                // takes only what it needs and a long label wraps in the rest
+                var parts = Array.from(el.children);
+                var cells0: Cell[] = parts.map(function (part, n) {
+                    var c = inherit(inner, part);
+                    return cellOf(inlineChars(part, c.bold), 1, { align: n === 0 ? 'l' : 'r', bold: c.bold, size: c.size }, '', '', part.getAttribute('id') || '');
+                });
+                paper.table = paper.tables.length;
+                paper.tables.push('');
+                paper.blocks.push(['R', paper.table, cells0, '']);
+            } else if (tag === 'img') {
                 paper.blocks.push(['G', basename(el.getAttribute('src') || '')]);
             } else if (tag === 'svg') {
                 var bars: number[] = [];
@@ -532,22 +563,28 @@
                     var rowCtx = inherit(inner, tr);
                     var rowStyle = styleOf(tr);
                     var cells: Cell[] = [];
+                    var column = 0;
                     Array.from(tr.children).forEach(function (td) {
                         var tt = tagOf(td);
                         if (tt !== 'td' && tt !== 'th') { return; }
                         var c = inherit(rowCtx, td);
+                        // a document's table: its values (the cells after the first) sit at the right, a note at the left
+                        if (ext && tt === 'td' && column > 0 && classes(td).indexOf('rpos-cashup-slip-note') < 0 && styleOf(td)['text-align'] === undefined) { c.align = 'r'; }
                         var style = styleOf(td);
                         var above = ruleOf(style, 'top') || ruleOf(rowStyle, 'top');
                         var below = ruleOf(style, 'bottom') || ruleOf(rowStyle, 'bottom');
                         var span = Math.max(1, parseInt(td.getAttribute('colspan') || '1', 10) || 1);
                         cells.push(cellOf(inlineChars(td, c.bold), span, c, above, below, td.getAttribute('id') || ''));
+                        column += span;
                     });
                     if (cells.length > 0) { paper.blocks.push(['R', paper.table, cells, tr.getAttribute('id') || '']); }
                 });
             } else if (hasBlocks(el)) {
                 walk(el, inner, paper);
+                // (a document of several readings: a blank line between them)
+                if (ext && tag === 'article') { paper.blocks.push(['L', [[['', 0]], 1, 'l', 100, '', '', '']]); }
             } else {
-                var cell = cellOf(inlineChars(el, inner.bold), 1, inner, '', '', el.getAttribute('id') || '');
+                var cell = cellOf(inlineChars(el, inner.bold), 1, inner, ext && cls.indexOf('rpos-cashup-slip-sub') >= 0 ? 'dashed' : '', '', el.getAttribute('id') || '');
                 if (cell[0].length > 0) { paper.blocks.push(['L', cell]); }
             }
         });
@@ -557,9 +594,10 @@
     /** The receipt on the page (its .radiance-printer-feed, from #receipt_wrapper) as blocks; null where there is none */
     var readFeed = function (feed: Element | null): Block[] | null {
         var wrapper = feed ? (feed.querySelector('#receipt_wrapper') || feed) : null;
-        if (!wrapper) { return null; }
+        if (!wrapper || !feed) { return null; }
         var paper: Paper = { tables: [], blocks: [], table: -1 };
-        walk(wrapper, { align: 'l', bold: false, size: 100 }, paper);
+        ext = !!feed.getAttribute('data-rpos-escpos');
+        try { walk(wrapper, { align: 'l', bold: false, size: 100 }, paper); } finally { ext = false; }
         return paper.blocks;
     };
 
@@ -581,5 +619,42 @@
         ];
     };
 
-    window.RposEscpos = { encode: encode, readFeed: readFeed, testBlocks: testBlocks };
+    // ----------------------------------------------------------------- how long the paper takes (#388)
+    /** The printer's speed for the on-screen feed to keep up with: 60 mm of paper a second (docs/PRINTERS.md) */
+    var PAPER_MM_PER_S = 60;
+    var DOTS_PER_MM = 8;
+    /** A text line's pitch: Font A is 24 dots high, plus the printer's default line spacing (30 dots in all, ESC 2) */
+    var LINE_DOTS = 30;
+
+    /**
+     * The length of paper the bytes print, in dots (8 to the mm): every line feed is one line (30 dots; GS ! n makes it
+     * (n & 15) + 1 times as tall, so a double size line is 60), every GS v 0 raster is its row count, ESC d n is n lines.
+     * Reads the commands encode() writes: ESC @ / ESC t n / ESC E n (2 or 3 bytes), GS ! n, GS V m, GS v 0 m xL xH yL yH + data.
+     */
+    var paperDots = function (bytes: Uint8Array): number {
+        var dots = 0, height = 1, i = 0;
+        while (i < bytes.length) {
+            var b = bytes[i];
+            if (b === 0x1b) {
+                var c = bytes[i + 1];
+                if (c === 0x40) { i += 2; height = 1; } else if (c === 0x74 || c === 0x45) { i += 3; } else if (c === 0x64) { dots += bytes[i + 2] * LINE_DOTS; i += 3; } else { i += 2; }
+            } else if (b === 0x1d) {
+                var d = bytes[i + 1];
+                if (d === 0x21) { height = (bytes[i + 2] & 15) + 1; i += 3; } else if (d === 0x56) { i += 3; } else if (d === 0x76 && bytes[i + 2] === 0x30) {
+                    var width = bytes[i + 4] + bytes[i + 5] * 256, rows = bytes[i + 6] + bytes[i + 7] * 256;
+                    dots += rows;
+                    i += 8 + width * rows;
+                } else { i += 2; }
+            } else {
+                if (b === LF) { dots += LINE_DOTS * height; }
+                i++;
+            }
+        }
+        return dots;
+    };
+    var paperMm = function (bytes: Uint8Array): number { return paperDots(bytes) / DOTS_PER_MM; };
+    /** How long the paper takes to come out, in ms */
+    var feedMs = function (bytes: Uint8Array): number { return Math.round(paperMm(bytes) / PAPER_MM_PER_S * 1000); };
+
+    window.RposEscpos = { encode: encode, readFeed: readFeed, testBlocks: testBlocks, paperDots: paperDots, paperMm: paperMm, feedMs: feedMs, speed: PAPER_MM_PER_S };
 })();

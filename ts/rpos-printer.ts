@@ -214,10 +214,10 @@
 
     // the page's own words for a failed print (data-rpos-direct-failed on #rpos-receipt-page), then the reason
     var failed = function (e: Any) {
-        var page = document.getElementById('rpos-receipt-page');
+        var page = document.querySelector('[data-rpos-direct-failed]');
         var words = (page && page.getAttribute('data-rpos-direct-failed')) || 'Could not print straight to the printer.';
         var text = words + ' (' + message(e) + ')';
-        if (window.rposToast) { window.rposToast(text, 'danger'); } else { console.error(text); }
+        if (window.rposToast) { window.rposToast(text, 'danger'); } else { console.error(text); alert(text); }
     };
 
     /** Sends bytes to the chosen printer; `prompt`: a tap is behind this call (the browser may ask which printer) */
@@ -298,7 +298,7 @@
          */
         printFeed: async function (feedOrNull?: Element | null, prompt?: boolean) {
             if (!read() || !window.RposEscpos) { return false; }
-            var feed = feedOrNull || document.querySelector('.radiance-printer-feed');
+            var feed = feedOrNull || document.querySelector('.radiance-printer-feed, [data-rpos-escpos]');
             var blocks = window.RposEscpos.readFeed(feed);
             if (!feed || !blocks || blocks.length === 0) { return false; }
             try {
