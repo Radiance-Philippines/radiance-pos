@@ -708,7 +708,7 @@ class Login extends Trongate
     /** reCAPTCHA v2; private, so no URL reaches it */
     private function recaptcha(string $response): bool
     {
-        if ($response === '' || !function_exists('curl_init')) {
+        if ($response === '' || \Radiance\Staging::refuse('recaptcha') || !function_exists('curl_init')) {
             return false;
         }
         $ch = curl_init('https://www.google.com/recaptcha/api/siteverify');

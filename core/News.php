@@ -24,7 +24,8 @@ final class News
     {
         $fetch ??= [self::class, 'fetch'];
         $file = rtrim($cache_dir, '/') . '/radiance-news.json';
-        if (!is_file($file) || time() - (int) @filemtime($file) > self::TTL) {
+        // staging (RPOS_STAGING=1): no fetch at all, the kept copy or the built-in post below
+        if (!Staging::on() && (!is_file($file) || time() - (int) @filemtime($file) > self::TTL)) {
             $since = is_file($file . '.modified') ? (int) @file_get_contents($file . '.modified') : 0;
             $source = is_file($file . '.source') ? trim((string) @file_get_contents($file . '.source')) : self::URLS[1];
             $kept = false;
@@ -64,7 +65,7 @@ final class News
     /** @return array{body: string, modified: int}|string|null the feed, 'unchanged' (304), or null (no answer) */
     public static function fetch(string $url, int $since = 0): array|string|null
     {
-        if (!function_exists('curl_init')) {
+        if (Staging::refuse('news ' . $url) || !function_exists('curl_init')) {
             return null;
         }
         $modified = 0;

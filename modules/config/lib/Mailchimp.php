@@ -32,7 +32,7 @@ final class Mailchimp
 
     private static function get(string $url, string $api_key): ?string
     {
-        if (!function_exists('curl_init')) {
+        if (\Radiance\Staging::refuse('mailchimp') || !function_exists('curl_init')) {
             return null;
         }
         $ch = curl_init($url);

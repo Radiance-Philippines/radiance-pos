@@ -124,6 +124,10 @@ function rpos_shop_write(string $file, string $text, int $mode): bool
 /** The shop's sign-in page asked: [status, X-Rpos-Release] (a cookie jar, redirects followed, as deploy/activate.sh) */
 function rpos_shop_ask(string $url): array
 {
+    require_once dirname(__DIR__) . '/core/Staging.php';
+    if (\Radiance\Staging::refuse('shop-index ' . $url)) { // fail closed: the STAGING marker file counts, no env needed
+        return [0, null];
+    }
     $jar = tempnam(sys_get_temp_dir(), 'rpos-shop-index-');
     $release = null;
     $ch = curl_init($url);

@@ -109,6 +109,9 @@ final class Client
     /** @return array{0: int, 1: string|false} */
     public static function send(string $url, string $body, array $headers, int $timeout): array
     {
+        if (\Radiance\Staging::refuse('flow ' . $url)) {
+            return [0, false];
+        }
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
             curl_setopt_array($ch, [

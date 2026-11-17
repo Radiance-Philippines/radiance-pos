@@ -54,6 +54,9 @@ final class RadianceIdOutbox
             return self::$switch;
         }
         $env ??= $GLOBALS['rpos_env'] ?? [];
+        if (Staging::on($env)) {
+            return false; // RPOS_STAGING=1: Radiance ID is off, whatever the copied .env says
+        }
 
         return in_array(strtolower(trim((string) ($env[self::ENV] ?? ''))), [self::SHADOW, self::DECIDE, self::RETIRED], true);
     }

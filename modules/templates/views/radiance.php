@@ -83,6 +83,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <script src="<?php echo rpos_asset('js/rpos-update.js'); ?>" defer></script>
 </head>
 <body hx-headers='<?php echo rpos_e(json_encode(['X-CSRF-Token' => rpos_csrf_token()])); ?>'>
+    <?php require __DIR__ . '/staging_ribbon.php'; ?>
     <?php if (!empty($rpos_page_toast['message'])) : /* once, after a round away (Google linked, a new password: modules/login) */ ?>
     <script>
     document.addEventListener('DOMContentLoaded', function () {
