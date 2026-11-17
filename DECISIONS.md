@@ -723,8 +723,10 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   with `ENCRYPTION_KEY` are `smtp_pass`, `mailchimp_api_key` and `mailchimp_list_id` in `app_config`, all in that list; the time clock
   and BIR keys are derived, not stored), `gcaptcha_enable=0`, `company` prefixed "STAGING · " once; people's email, phone,
   addresses, zip and comments masked; push tokens, push queue, passkeys, Google links cleared.
-- **Scripts** (`deploy/staging-refresh.sh`, `staging-deploy.sh`, `staging-check.sh`, header of each says the env they read): the refresh
+- **Scripts** (`deploy/staging-deploy.sh`, `deploy/staging-check.sh`, header of each says the env they read; the refresh is
+  `staging/posv3/staging-refresh.sh` in ribs02-base, installed root-owned, because it runs as root and the staging user can edit
+  anything under `core/current`; as root it only reads the backups and writes nothing in the staging tree): the refresh
   only READS `/srv/data/backups` (never deletes, moves or writes there), fails loudly when a shop's newest copy is not from today
-  (Manila), and replaces only staging files. The deploy runs the real `activate.sh`; `RPOS_STAGING_DEPLOY=1` skips its shops-closed
+  (Manila), and replaces only staging files. The deploy unit runs as the staging user, never root. The deploy runs the real `activate.sh`; `RPOS_STAGING_DEPLOY=1` skips its shops-closed
   guard only where `<RPOS_HOME>/STAGING` exists (production has none), and `activate.sh` now writes `core/<line>.previous`
   (the release it switched away from; that release is kept from the clean-up) for a Rollback job.

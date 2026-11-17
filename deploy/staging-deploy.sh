@@ -36,12 +36,15 @@ if [ ! -f "$releases/$REL/public/boot.php" ]; then
 	trap 'rm -rf "$tmp" "$tmp.top"' EXIT
 	tar -xzf "$tgz" -C "$tmp"
 	if [ ! -f "$tmp/public/boot.php" ]; then
-		[ "$(find "$tmp" -mindepth 1 -maxdepth 1 | wc -l)" = 1 ] && [ -f "$tmp"/*/public/boot.php ] || { echo "staging-deploy: no public/boot.php in $tgz" >&2; exit 1; }
-		mv "$tmp"/* "$tmp.top"
+		top=$(find "$tmp" -mindepth 1 -maxdepth 1)
+		if [ "$(printf '%s\n' "$top" | wc -l)" != 1 ] || [ ! -f "$top/public/boot.php" ]; then
+			echo "staging-deploy: no public/boot.php in $tgz" >&2; exit 1
+		fi
+		mv "$top" "$tmp.top"
 		rm -rf "$tmp"
 		tmp=$tmp.top
 	fi
-	rm -rf "$releases/$REL"
+	rm -rf "${releases:?}/${REL:?}"
 	mv "$tmp" "$releases/$REL"
 	trap - EXIT
 fi

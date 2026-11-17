@@ -9,7 +9,7 @@ declare(strict_types=1);
  *
  *   RPOS_STAGING_PASSWORD_HASH='<bcrypt>' php tools/staging-sanitize.php <tenant dir> [<db file>]
  *
- * The db file is <tenant dir>/pos.sqlite unless given (deploy/staging-refresh.sh passes pos.sqlite.new).
+ * The db file is <tenant dir>/pos.sqlite unless given (the ribs02 refresh, ribs02-base staging/posv3/staging-refresh.sh, passes pos.sqlite.new).
  * - employees: every password except `super` becomes the bcrypt hash in RPOS_STAGING_PASSWORD_HASH (hash_version 2;
  *   the plain password is never seen here); `super` keeps its own
  * - Radiance ID cache: not retired, the back-step marker cleared, and its tables emptied (cache, outbox, compare, decide,
