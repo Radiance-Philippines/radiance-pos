@@ -1,7 +1,7 @@
 <?php
 // radiance-pos tools/asset-hashes.php (#330): each file in public/ => its content's hash, for rpos_asset(); made at release
 return array (
-  'build.txt' => '4af5566237ca',
+  'build.txt' => '3a938b24fd20',
   'css/lib/bootstrap-select.min.css' => 'a58e1dc9c68f',
   'css/lib/daterangepicker.css' => '35d0fe24127e',
   'css/login.min.css' => '27a14c17f4b7',

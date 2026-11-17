@@ -25,7 +25,8 @@ declare(strict_types=1);
  *   php tools/shop-views.php --all [--stale <seconds>]   every shop (one PHP process each), skipping one done within
  *                                                     <seconds> unless run/shop-views/refresh is there (the admin's
  *                                                     Refresh button), which this then removes
- *   php tools/shop-views.php --shop <slug>             one shop; prints its index line (JSON)
+ *   php tools/shop-views.php --shop <slug> [--index]   one shop; prints its index line (JSON); --index also merges
+ *                                                     that line into index.json
  * RPOS_HOME (default ~/radiance-pos): where tenants/ and run/ are. Exit 0 done, 1 an error.
  */
 
@@ -54,6 +55,31 @@ function rpos_views_put(string $file, string $body): void
         @unlink($tmp);
         throw new RuntimeException('could not write ' . basename($file));
     }
+}
+
+/**
+ * --shop <slug> --index: the shop's line goes into index.json (the list the admin reads) as well, under a lock of its own,
+ * so Flow can refresh one shop when its people change (POS tells Flow) without walking every shop
+ * @param array<string, mixed> $line
+ */
+function rpos_views_merge(string $out, string $slug, array $line): void
+{
+    $lock = fopen($out . '/.index.lock', 'c');
+    if ($lock === false || !flock($lock, LOCK_EX)) {
+        throw new RuntimeException('could not lock the index');
+    }
+    $old = json_decode((string) @file_get_contents($out . '/index.json'), true);
+    $index = [];
+    foreach (is_array($old['shops'] ?? null) ? $old['shops'] : [] as $one) {
+        if (is_array($one) && isset($one['slug'])) {
+            $index[(string) $one['slug']] = $one;
+        }
+    }
+    $index[$slug] = $line;
+    ksort($index);
+    rpos_views_put($out . '/index.json', (string) json_encode(['at' => gmdate('c'), 'shops' => array_values($index)], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    flock($lock, LOCK_UN);
+    fclose($lock);
 }
 
 /**
@@ -212,7 +238,11 @@ function rpos_views_main(array $argv): int
 
             return 1;
         }
-        echo json_encode(rpos_views_shop($root, $home, $slug, $out), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";
+        $line = rpos_views_shop($root, $home, $slug, $out);
+        if (in_array('--index', $argv, true)) {
+            rpos_views_merge($out, $slug, $line);
+        }
+        echo json_encode($line, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";
 
         return 0;
     }
