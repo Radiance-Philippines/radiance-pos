@@ -4,7 +4,8 @@
   "description": "POS v3's browser code: TypeScript in ts/, checked by tsc (strict) and compiled to public/js by esbuild (tools/build-js.sh; the release minifies). Run it on ribs02, never the laptop.",
   "scripts": {
     "check": "tsc -p tsconfig.json",
-    "build": "tools/build-js.sh"
+    "build": "tools/build-js.sh",
+    "test:escpos": "tools/build-js.sh && node tests/escpos/escpos.test.mjs"
   },
   "devDependencies": {
     "@types/leaflet": "1.9.22",

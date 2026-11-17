@@ -17,7 +17,7 @@ $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm phone:tw-block phone:tw-w-full'; //
 ?>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-receivings.css'); ?>">
 
-<div class="rpos-receipt-page rpos-recv-receipt" id="rpos-receipt-page" data-print-after-sale="<?php echo $r['print_after_sale'] ? '1' : '0'; ?>"
+<div class="rpos-receipt-page rpos-recv-receipt" id="rpos-receipt-page" data-rpos-direct-failed="<?php echo rpos_t('common_direct_print_failed'); ?>" data-print-after-sale="<?php echo $r['print_after_sale'] ? '1' : '0'; ?>"
      data-autoreturn="<?php echo (int) $r['autoreturn']; ?>" data-receivings-url="<?php echo rpos_e(rpos_url('receivings')); ?>" data-receiving-id="<?php echo (int) $r['receiving_id']; ?>">
     <div class="print_hide phone:tw-mx-2 phone:tw-mb-3 phone:tw-flex phone:tw-flex-wrap phone:tw-gap-2 phone:[&>a]:tw-flex-[1_1_40%]" id="control_buttons" style="text-align:right">
         <a href="#" data-print><div class="<?php echo $receipt_btn; ?>" id="show_print_button"><span class="glyphicon glyphicon-print">&nbsp;</span><?php echo rpos_t('common_print'); ?></div></a>
@@ -123,4 +123,8 @@ $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm phone:tw-block phone:tw-w-full'; //
 
 <?php echo $dialog_html ?? ''; ?>
 
+<?php /* a print after the sale that goes to this device's thermal printer: the feed waits (public/css/rpos-sales.css, #388) */ ?>
+<script>try{var p=document.getElementById('rpos-receipt-page');if(p&&p.dataset.printAfterSale==='1'&&localStorage.getItem('rpos_direct_printer')){document.querySelector('.radiance-printer').classList.add('rpos-sync-wait')}}catch(e){}</script>
+<script src="<?php echo rpos_asset('js/rpos-escpos.js'); ?>" defer></script>
+<script src="<?php echo rpos_asset('js/rpos-printer.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-receivings.js'); ?>" defer></script>

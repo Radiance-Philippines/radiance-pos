@@ -1864,6 +1864,7 @@ final class Bir_page
             'certificates' => [$this->certificates_print($in), false],
             'inventory_list' => [$this->inventory_print($in), true],
         };
+        $reading = in_array($this->page, ['x_reading', 'z_reading'], true);
         $theme = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/views/theme_boot.php');
         $theme = (string) preg_replace('/<\?php.*?\?>/s', '', $theme);
 
@@ -1877,9 +1878,12 @@ final class Bir_page
             . '<style>@page { size: A4 ' . ($landscape ? 'landscape' : 'portrait') . '; margin: 10mm; }</style>'
             . '</head><body class="rpos-bir-print' . ($landscape ? ' rpos-bir-print-wide' : '') . '" data-rpos-bir-print="' . rpos_e($this->page) . '">'
             . '<div class="rpos-bir-print-bar print_hide"><a class="btn btn-default btn-sm" href="' . rpos_e($this->url($in)) . '">' . rpos_icon('arrow-left') . rpos_t('rpos_bir_back') . '</a>'
-            . '<button type="button" class="tw-btn tw-btn-primary tw-btn-sm rpos-bir-print-now" onclick="window.print()">'
+            . '<button type="button" class="tw-btn tw-btn-primary tw-btn-sm rpos-bir-print-now" onclick="' . ($reading ? '(window.RposPrinter ? window.RposPrinter.print(true) : window.print())' : 'window.print()') . '">'
             . '<span class="glyphicon glyphicon-print" aria-hidden="true"></span> ' . rpos_t('rpos_bir_print') . '</button></div>'
-            . '<main class="rpos-bir-paper">' . $body . '</main></body></html>';
+            // an X or Z reading goes to a thermal printer too, when this device has one (#383, ts/rpos-printer.ts)
+            . '<main class="rpos-bir-paper"' . ($reading ? ' data-rpos-escpos="reading" data-rpos-direct-failed="' . rpos_t('common_direct_print_failed') . '"' : '') . '>' . $body . '</main>'
+            . ($reading ? '<script src="' . rpos_asset('js/rpos-escpos.js') . '" defer></script><script src="' . rpos_asset('js/rpos-printer.js') . '" defer></script>' : '')
+            . '</body></html>';
     }
 
     /** The header's machine lines: [Serial No., MIN, POS Terminal No.], a machine's own or the shop's settings */
