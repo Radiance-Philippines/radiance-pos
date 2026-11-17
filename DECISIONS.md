@@ -705,7 +705,7 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
 ## Staging on ribs02: RPOS_STAGING=1, the sanitizer, the staging scripts (owner, 2026-11-17 dialogs; radiance-flow#16)
 - **What it is**: a copy of all 24 shops on ribs02 (`/srv/data/staging/posv3`, tailnet only), refreshed every night from the
   newest daily backup, to try a release on real data before the paying shops get it. Owner: staging on ribs02, tailnet only, a nightly
-  copy of every shop; every employee password except `super` reset to ONE staging password; contact fields masked, names and sales
+  copy of every shop; every employee password, `super` too, reset to ONE staging password; contact fields masked, names and sales
   kept; no outbound traffic of any kind.
 - **`RPOS_STAGING=1` in the shop's `.env`** (`core/Staging`): `config/config.php` forces `RPOS_MAIL_CAPTURE` to `<tenant>/mail-capture`
   (a different folder in the .env is replaced: fail closed); `News` makes no fetch; every page and the sign-in page show a soft
@@ -717,12 +717,31 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   `RadianceIdCache::is_retired()` is false, whatever the copied `.env` (a retired shop's `RADIANCE_ID=retired`) or file (`retired_at`)
   say. The staging `.env` also says `RADIANCE_ID=off`.
 - **`tools/staging-sanitize.php <tenant dir> [<db file>]`** (refuses a folder whose `.env` lacks `RPOS_STAGING=1`; one transaction; each
-  step skipped when its table or column is missing; safe to run twice): employees but `super` get `RPOS_STAGING_PASSWORD_HASH`
-  (bcrypt, hash_version 2; never the plain password; a `!radiance-id` marker is replaced even for `super`, it is not a password);
+  step skipped when its table or column is missing; safe to run twice): every employee, `super` included (PM review of 56eff93: a
+  production hash must not survive), gets `RPOS_STAGING_PASSWORD_HASH` (bcrypt, hash_version 2; never the plain password);
   Radiance ID tables emptied and `retired_at`/back-step marker cleared; the `SECRET_CONFIG_KEYS` blanked (the only things sealed
   with `ENCRYPTION_KEY` are `smtp_pass`, `mailchimp_api_key` and `mailchimp_list_id` in `app_config`, all in that list; the time clock
-  and BIR keys are derived, not stored), `gcaptcha_enable=0`, `company` prefixed "STAGING · " once; people's email, phone,
-  addresses, zip and comments masked; push tokens, push queue, passkeys, Google links cleared.
+  and BIR keys are derived, not stored; every caller of `Crypt::encrypt` is `Rules::secret`, and RadianceId's `seal` is a sodium box
+  to the hub's key, kept only in the Radiance ID outbox, which is emptied), `gcaptcha_enable=0`, `company` prefixed "STAGING · " once.
+- **"Itago ang contacts" (owner 2026-11-17; PM review of 56eff93 found the first pass partial)**: people's email, phone, address_1/2,
+  city, state, zip, country, comments; customers' and suppliers' `tax_id` (a TIN-shaped `000-000-<id>` where one was typed:
+  `Bir_shop::tin_parts` needs 9 digits for the 2307) and `account_number` (`STG-<id>`; the column is UNIQUE); the SC/PWD/NAAC/SP buyers
+  of a sale and of a customer (`id_number` `STG-<id>`, the DB demands non-empty; `tin` as above; `child_name` `Child STG-<sale>`;
+  `child_birth_date` kept to the year, 1 January, `Bir_page::age` reads it); `rpos_bir_suppliers` address and zip (blank: the 2307 then
+  falls back to the blanked people address); free-text notes blank (`sales`, `receivings`, `inventory`, `rpos_orders` comments,
+  `rpos_cash_moves.note`, `rpos_supplier_papers.note`, `rpos_wallet_counts.remark`; an order's `sent_to` becomes
+  `order-<id>@staging.invalid`); sessions, Wi-Fi sightings and live events deleted; the activity log's `ip` and before/after JSON blank
+  (item.price rows keep theirs, the investigation reads them); the sync log's `data`/`cols`/`delta` and the sync conflicts' `lost_value`
+  emptied, last, because they hold row JSON with the old phones. Names (people, company, agency, registered name, a buyer's name)
+  stay until the owner rules; chat messages, notices and item texts are not touched. The Annex B locks (a completed sale, its buyer,
+  the activity log) are dropped and recreated from their own SQL inside the sanitizer's one transaction; a failed run keeps nothing.
+- **Device secrets**: nothing paired with the real shop works on staging. Deleted: phones, phone links and signatures, the push queue,
+  devices, their people tokens, links, signatures and copies, clock devices, web passes, passkeys and their challenges, Google links;
+  cleared: the BIR machine's `device_token`, `rpos_person_auth.user_handle`. The staging `.env` gets a NEW `ENCRYPTION_KEY`.
+- **Fail closed**: `Staging::on()` is also true when the marker file `<RPOS_HOME>/STAGING` exists (RPOS_TENANT_DIR's home, `RPOS_HOME`,
+  `~/radiance-pos`; `deploy/staging-deploy.sh` makes it, production never has it), whatever `$GLOBALS['rpos_env']` holds, so
+  `tools/live-forward.php` (HTTP) and `tools/shop-index.php` (curl), which load no env, ask `Staging::refuse()` and make no call.
+  The ribs02 units also block the network; the code does not rely on that.
 - **Scripts** (`deploy/staging-deploy.sh`, `deploy/staging-check.sh`, header of each says the env they read; the refresh is
   `staging/posv3/staging-refresh.sh` in ribs02-base, installed root-owned, because it runs as root and the staging user can edit
   anything under `core/current`; as root it only reads the backups and writes nothing in the staging tree): the refresh

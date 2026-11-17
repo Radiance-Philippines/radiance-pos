@@ -157,4 +157,51 @@ final class StagingTest extends TestCase
             $this->assertStringContainsString('staging_ribbon.php', (string) file_get_contents(dirname(__DIR__) . '/modules/' . $view));
         }
     }
+
+    public function test_the_marker_file_means_staging_with_no_env_loaded(): void
+    {
+        $home = sys_get_temp_dir() . '/rpos-staging-home-' . bin2hex(random_bytes(4));
+        mkdir($home);
+        $before = getenv('RPOS_HOME');
+        try {
+            $this->assertFalse(Staging::on([], $home));
+            $this->assertFalse(Staging::marked($home));
+            touch($home . '/STAGING');
+            $this->assertTrue(Staging::marked($home));
+            $this->assertTrue(Staging::on([], $home), 'fails closed: no RPOS_STAGING in any env, the marker is enough');
+            $this->assertTrue(Staging::on(['RPOS_STAGING' => '0'], $home), 'a copied .env cannot switch it off');
+            // the way the tools find the home: RPOS_HOME
+            putenv('RPOS_HOME=' . $home);
+            $this->assertTrue(Staging::on([]));
+            $this->assertTrue(Staging::refuse('x'));
+            unlink($home . '/STAGING');
+            $this->assertFalse(Staging::on([]));
+        } finally {
+            $before === false ? putenv('RPOS_HOME') : putenv('RPOS_HOME=' . $before);
+            @unlink($home . '/STAGING');
+            @rmdir($home);
+        }
+    }
+
+    public function test_live_forward_and_shop_index_make_no_call_where_the_marker_is(): void
+    {
+        require_once dirname(__DIR__) . '/tools/live-forward.php';
+        require_once dirname(__DIR__) . '/tools/shop-index.php';
+        $home = sys_get_temp_dir() . '/rpos-staging-home-' . bin2hex(random_bytes(4));
+        mkdir($home);
+        touch($home . '/STAGING');
+        $before = getenv('RPOS_HOME');
+        putenv('RPOS_HOME=' . $home);
+        try {
+            $this->staging(false); // no env says staging: only the marker
+            $this->assertSame([0, false], rpos_forward_http('POST', 'http://127.0.0.1:9/push', '{}', [], 1));
+            $this->assertSame([0, null], rpos_shop_ask('http://127.0.0.1:9/'));
+            $this->assertStringContainsString('refused outbound live-forward http://127.0.0.1:9/push', $this->logged());
+            $this->assertStringContainsString('refused outbound shop-index http://127.0.0.1:9/', $this->logged());
+        } finally {
+            $before === false ? putenv('RPOS_HOME') : putenv('RPOS_HOME=' . $before);
+            @unlink($home . '/STAGING');
+            @rmdir($home);
+        }
+    }
 }

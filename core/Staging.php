@@ -8,11 +8,56 @@ namespace Radiance;
  */
 final class Staging
 {
-    public static function on(?array $env = null): bool
+    /**
+     * Staging when the shop's .env says RPOS_STAGING=1, or (fail closed, for a tool that has no env loaded) when the
+     * marker file <RPOS_HOME>/STAGING exists: deploy/staging-deploy.sh makes it, a paying shop's home never has it
+     */
+    public static function on(?array $env = null, ?string $home = null): bool
     {
         $env ??= (array) ($GLOBALS['rpos_env'] ?? []);
+        if (in_array(strtolower(trim((string) ($env['RPOS_STAGING'] ?? ''))), ['1', 'true', 'yes', 'on'], true)) {
+            return true;
+        }
 
-        return in_array(strtolower(trim((string) ($env['RPOS_STAGING'] ?? ''))), ['1', 'true', 'yes', 'on'], true);
+        return self::marked($home);
+    }
+
+    /** The marker file <home>/STAGING is there; $home null: every home this process could be in (see homes()) */
+    public static function marked(?string $home = null): bool
+    {
+        foreach (self::homes($home) as $dir) {
+            if (is_file(rtrim($dir, '/') . '/STAGING')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The radiance-pos homes to look in, as the rest of core names it (RadianceId::home): a shop's folder two levels up
+     * (RPOS_TENANT_DIR), RPOS_HOME, ~/radiance-pos
+     * @return list<string>
+     */
+    private static function homes(?string $home): array
+    {
+        if ($home !== null) {
+            return [$home];
+        }
+        $homes = [];
+        if (defined('RPOS_TENANT_DIR')) {
+            $homes[] = dirname((string) RPOS_TENANT_DIR, 2);
+        }
+        $given = getenv('RPOS_HOME');
+        if (is_string($given) && $given !== '') {
+            $homes[] = $given;
+        }
+        $user = getenv('HOME');
+        if (is_string($user) && $user !== '') {
+            $homes[] = rtrim($user, '/') . '/radiance-pos';
+        }
+
+        return $homes;
     }
 
     /** true (and a log line) when this is staging: the caller must not go out */
