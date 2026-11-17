@@ -17,6 +17,7 @@ $lang["common_dashboard"] = "";
 $lang["common_date"] = "Date";
 $lang["common_delete"] = "Delete";
 $lang["common_det"] = "details";
+$lang["common_direct_print_failed"] = "Could not print straight to the thermal printer, so the browser's print window opens instead.";
 $lang["common_download_import_template"] = "Download the CSV template";
 $lang["common_edit"] = "edit";
 $lang["common_email"] = "Email";

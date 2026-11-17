@@ -26,10 +26,10 @@ $rpos_void = $entry['voided_at'] !== null;
 </head>
 <body class="rpos-cashup-slip-page rpos-cashup-slip-80">
     <div class="rpos-cashup-slip-bar print_hide">
-        <button type="button" class="tw-btn tw-btn-primary tw-btn-sm" onclick="window.print()"><?php echo rpos_icon('print'); ?><?php echo rpos_t('rpos_ewallet_print_slip'); ?></button>
+        <button type="button" class="tw-btn tw-btn-primary tw-btn-sm" onclick="(window.RposPrinter ? window.RposPrinter.print(true) : window.print())"><?php echo rpos_icon('print'); ?><?php echo rpos_t('rpos_ewallet_print_slip'); ?></button>
         <button type="button" class="tw-btn tw-btn-sm" onclick="window.close()"><?php echo rpos_icon('remove'); ?><?php echo rpos_t('rpos_ewallet_close'); ?></button>
     </div>
-    <main class="rpos-cashup-slip" aria-labelledby="rpos-ew-slip-title">
+    <main class="rpos-cashup-slip" data-rpos-escpos="slip" data-rpos-direct-failed="<?php echo rpos_t('common_direct_print_failed'); ?>" aria-labelledby="rpos-ew-slip-title">
         <header class="rpos-cashup-slip-head">
             <?php if ($shop !== '') : ?><div class="rpos-cashup-slip-shop"><?php echo rpos_e($shop); ?></div><?php endif; ?>
             <?php if ($address !== '') : ?><div class="rpos-cashup-slip-address"><?php echo nl2br(rpos_e($address)); ?></div><?php endif; ?>
@@ -53,5 +53,7 @@ $rpos_void = $entry['voided_at'] !== null;
         <p class="rpos-cashup-slip-printed"><?php echo rpos_t($rpos_kind === 'cash_in' ? 'rpos_ewallet_slip_keep_in' : 'rpos_ewallet_slip_keep_out', $rpos_type); ?></p>
         <p class="rpos-cashup-slip-verdict"><b>THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX</b></p>
     </main>
+<script src="<?php echo rpos_e(rpos_asset('js/rpos-escpos.js')); ?>" defer></script>
+<script src="<?php echo rpos_e(rpos_asset('js/rpos-printer.js')); ?>" defer></script>
 </body>
 </html>
