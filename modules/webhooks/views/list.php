@@ -17,6 +17,7 @@ $rpos_target = 'hx-target="#rpos-webhooks-body" hx-swap="innerHTML" hx-indicator
 <?php if (empty($key_ok)) : ?>
 <p class="rpos-note" role="alert" data-rpos-wh-nokey><?php echo rpos_icon('warning-sign'); ?><?php echo rpos_t('rpos_hooks_key_missing'); ?></p>
 <?php endif; ?>
+<p class="rpos-wh-privacy" data-rpos-wh-repeat><?php echo rpos_icon('shield-check'); ?><?php echo rpos_t('rpos_hooks_repeat_note'); ?></p>
 <?php if ($total === 0) : ?>
 <section class="rpos-wh-empty" data-rpos-wh-none>
     <h2><?php echo rpos_t('rpos_hooks_none_title'); ?></h2>

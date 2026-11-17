@@ -85,4 +85,19 @@ final class HooksPathTest extends TestCase
         $this->assertSame('Something older, as text', Actions::words('Something older, as text'), 'a text that is not a language line comes back as it is');
         $this->assertSame("a b", explode("\x1f", Actions::code('rpos_hooks_x', "a\x1fb"))[1], 'a separator inside a value cannot split it');
     }
+
+    public function test_the_activity_log_shows_a_webhook_by_its_name_and_a_result_in_its_proper_plural(): void
+    {
+        require_once dirname(__DIR__) . '/modules/table/Table_query.php';
+        require_once dirname(__DIR__) . '/modules/activity_log/lib/Activity_list.php';
+        \Radiance\Lang::use('en-US');
+        \Radiance\Lang::load('rpos_hooks');
+        $row = ['what_table' => 'rpos_hooks', 'what_id' => '0b2c20ccb8582f86114a5ff7', 'after_json' => '{"name":"Online store orders"}'];
+        $this->assertSame('Webhook: Online store orders', Activity_list::record_html($row));
+        $this->assertSame('Webhook: …4a5ff7', Activity_list::record_html(['after_json' => null] + $row), 'a row from before the name was kept: the end of the id, never the whole raw id');
+        $this->assertSame('Webhook message 7 (Online store orders)', Activity_list::record_html(['what_table' => 'rpos_hook_deliveries', 'what_id' => '7'] + $row));
+        $this->assertSame('1 line', \Radiance\Lang::line('rpos_hooks_lines_one'));
+        $this->assertSame('2 lines', \Radiance\Lang::line('rpos_hooks_lines_many', '2'));
+        $this->assertSame(['1 linya', '2 linya'], [\Radiance\Lang::in('tl-PH', 'rpos_hooks', 'rpos_hooks_lines_one'), \Radiance\Lang::in('tl-PH', 'rpos_hooks', 'rpos_hooks_lines_many', '2')]);
+    }
 }

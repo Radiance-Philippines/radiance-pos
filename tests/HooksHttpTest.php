@@ -514,7 +514,7 @@ final class HooksHttpTest extends TestCase
         [$status, , $html] = self::panel(self::$owner, 'POST', 'webhooks/test', $fields + ['sample' => '{"order":{"id":"T-1","lines":[{"sku":"IB200","qty":2}]},"customer":{"name":"Tess"}}']);
         $this->assertSame(200, $status);
         $this->assertStringContainsString('data-rpos-wh-test-state="ok"', $html);
-        $this->assertStringContainsString('It would hold a sale of 1 lines: Ibuprofen 200mg × 2', $html);
+        $this->assertStringContainsString('It would hold a sale of 1 line: Ibuprofen 200mg × 2', $html);
         $this->assertStringContainsString('Tess', $html);
         [, , $html] = self::panel(self::$owner, 'POST', 'webhooks/test', $fields + ['sample' => '{"order":{"lines":[{"sku":"NOPE","qty":1}]}}']);
         $this->assertStringContainsString('data-rpos-wh-test-state="failed"', $html);

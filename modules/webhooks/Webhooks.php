@@ -65,7 +65,7 @@ class Webhooks extends Trongate
             return;
         }
         $made = HookStore::create($this->db, $checked['values'], $this->me);
-        Activity::log($this->db, 'hook.created', 'rpos_hooks', $made['hook_id'], $checked['values']['name'] . ' · ' . $checked['values']['action']);
+        Activity::log($this->db, 'hook.created', 'rpos_hooks', $made['hook_id'], $checked['values']['name'] . ' · ' . Lang::line('rpos_hooks_action_' . $checked['values']['action']), null, ['name' => $checked['values']['name']]);
         // no toast: the panel that shows the address and the secret is the answer, and a toast would stay over the pages after it
         echo $this->render('secret', ['hook' => HookStore::find($this->db, $made['hook_id']), 'secret' => $made['secret'], 'why' => 'made']);
     }
@@ -88,9 +88,9 @@ class Webhooks extends Trongate
             return;
         }
         $secret = HookStore::change($this->db, $hook, $checked['values']);
-        Activity::log($this->db, 'hook.changed', 'rpos_hooks', (string) $hook['hook_id'], $checked['values']['name'] . ' · ' . $checked['values']['action']);
+        Activity::log($this->db, 'hook.changed', 'rpos_hooks', (string) $hook['hook_id'], $checked['values']['name'] . ' · ' . Lang::line('rpos_hooks_action_' . $checked['values']['action']), null, ['name' => $checked['values']['name']]);
         if ($secret !== null) {
-            Activity::log($this->db, 'hook.secret_rotated', 'rpos_hooks', (string) $hook['hook_id'], $checked['values']['name']);
+            Activity::log($this->db, 'hook.secret_rotated', 'rpos_hooks', (string) $hook['hook_id'], $checked['values']['name'], null, ['name' => $checked['values']['name']]);
             echo $this->render('secret', ['hook' => HookStore::find($this->db, (string) $hook['hook_id']), 'secret' => $secret, 'why' => 'mode']);
 
             return;
@@ -111,7 +111,7 @@ class Webhooks extends Trongate
             return;
         }
         $secret = HookStore::rotate($this->db, (string) $hook['hook_id']);
-        Activity::log($this->db, 'hook.secret_rotated', 'rpos_hooks', (string) $hook['hook_id'], (string) $hook['name']);
+        Activity::log($this->db, 'hook.secret_rotated', 'rpos_hooks', (string) $hook['hook_id'], (string) $hook['name'], null, ['name' => (string) $hook['name']]);
         echo $this->render('secret', ['hook' => HookStore::find($this->db, (string) $hook['hook_id']), 'secret' => $secret, 'why' => 'rotated']);
     }
 
@@ -121,7 +121,7 @@ class Webhooks extends Trongate
         $hook = $this->found();
         $on = (int) $hook['enabled'] !== 1;
         HookStore::set_enabled($this->db, (string) $hook['hook_id'], $on);
-        Activity::log($this->db, $on ? 'hook.turned_on' : 'hook.turned_off', 'rpos_hooks', (string) $hook['hook_id'], (string) $hook['name']);
+        Activity::log($this->db, $on ? 'hook.turned_on' : 'hook.turned_off', 'rpos_hooks', (string) $hook['hook_id'], (string) $hook['name'], null, ['name' => (string) $hook['name']]);
         $this->toast('success', Lang::line($on ? 'rpos_hooks_turned_on' : 'rpos_hooks_turned_off'));
         echo $this->render('list', $this->list_data());
     }
@@ -131,7 +131,7 @@ class Webhooks extends Trongate
         $this->open(true);
         $hook = $this->found();
         HookStore::delete($this->db, (string) $hook['hook_id']);
-        Activity::log($this->db, 'hook.deleted', 'rpos_hooks', (string) $hook['hook_id'], (string) $hook['name']);
+        Activity::log($this->db, 'hook.deleted', 'rpos_hooks', (string) $hook['hook_id'], (string) $hook['name'], null, ['name' => (string) $hook['name']]);
         $this->toast('success', Lang::line('rpos_hooks_removed'));
         echo $this->render('list', $this->list_data());
     }
@@ -170,7 +170,7 @@ class Webhooks extends Trongate
         }
         $headers = json_decode((string) $delivery['headers'], true);
         $status = Receiver::process($this->db, $hook, (int) $delivery['delivery_id'], (string) $delivery['body'], is_array($headers) ? (string) ($headers['content-type'] ?? '') : '', $this->me);
-        Activity::log($this->db, 'hook.replayed', 'rpos_hook_deliveries', (string) $delivery['delivery_id'], $hook['name'] . ' · ' . $status);
+        Activity::log($this->db, 'hook.replayed', 'rpos_hook_deliveries', (string) $delivery['delivery_id'], $hook['name'] . ' · ' . Lang::line('rpos_hooks_status_' . $status), null, ['name' => (string) $hook['name']]);
         $this->toast($status === 'done' ? 'success' : 'warning', Lang::line('rpos_hooks_replayed_' . $status));
         echo $this->render('delivery', ['hook' => $hook, 'delivery' => HookStore::delivery($this->db, (int) $delivery['delivery_id']), 'back' => (string) ($_GET['back'] ?? '')]);
     }

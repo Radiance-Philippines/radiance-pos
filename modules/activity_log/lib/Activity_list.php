@@ -313,6 +313,16 @@ final class Activity_list
         if ($table === 'sales' && ctype_digit($id)) {
             return '<a href="' . rpos_e(rpos_url('sales/receipt/' . $id)) . '" target="_blank" rel="noopener">POS ' . rpos_e($id) . '</a>';
         }
+        // a webhook (#382): by its name (kept with the row), never by the record's raw id
+        if ($table === 'rpos_hooks' || $table === 'rpos_hook_deliveries') {
+            \Radiance\Lang::load('rpos_hooks');
+            $after = json_decode((string) ($r['after_json'] ?? ''), true);
+            $name = is_array($after) && is_string($after['name'] ?? null) && $after['name'] !== '' ? $after['name'] : '';
+
+            return rpos_e($table === 'rpos_hooks'
+                ? \Radiance\Lang::line('rpos_hooks_record', $name !== '' ? $name : '…' . substr($id, -6))
+                : \Radiance\Lang::line('rpos_hooks_record_message', $id, $name));
+        }
         if ($table === 'receivings' && ctype_digit($id)) {
             return '<a href="' . rpos_e(rpos_url('receivings/receipt/' . $id)) . '" target="_blank" rel="noopener">RECV ' . rpos_e($id) . '</a>';
         }

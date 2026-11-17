@@ -4,6 +4,12 @@
  * Design tokens only, so dark mode follows; Chrome 99; rounded, nothing sharp; 44 px targets on phones.
  */
 #rpos .rpos-webhooks { padding-bottom: 24px; }
+#rpos .rpos-wh-refused { max-width: 640px; margin: 24px auto; padding: 0 20px; }
+#rpos .rpos-wh-refused .rpos-note { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 12px 16px; font-size: 15px; line-height: 1.5; color: var(--r-warning-ink); background: var(--r-warning-wash); border-radius: var(--r-radius-lg); }
+#rpos .rpos-wh-refused .rpos-note .rpos-icon { margin: 0; flex: none; }
+#rpos .rpos-wh-refused .tw-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
+#rpos .rpos-wh-refused .tw-btn .rpos-icon { margin: 0; font-size: 14px; }
+@media screen and (max-width: 767px), screen and (pointer: coarse) { #rpos .rpos-wh-refused .tw-btn { min-height: 44px; } }
 #rpos .rpos-wh-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 13px; color: var(--r-muted); }
 #rpos .rpos-wh-crumbs a { color: var(--r-muted); text-decoration: underline; text-underline-offset: 2px; }
 #rpos .rpos-wh-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }

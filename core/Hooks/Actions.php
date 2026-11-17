@@ -166,7 +166,7 @@ final class Actions
             $customer,
             $note,
         ], static fn (?string $part): bool => $part !== null && $part !== '')), 0, 250);
-        $summary = count($names) . ' ' . self::say('rpos_hooks_lines') . ': ' . implode(', ', array_slice($names, 0, 5)) . (count($names) > 5 ? ', …' : '');
+        $summary = (count($names) === 1 ? self::say('rpos_hooks_lines_one') : self::say('rpos_hooks_lines_many', (string) count($names))) . ': ' . implode(', ', array_slice($names, 0, 5)) . (count($names) > 5 ? ', …' : '');
         if ($dry) {
             return self::done('rpos_hooks_would_hold', '', $summary);
         }
@@ -293,7 +293,7 @@ final class Actions
             return self::done('rpos_hooks_would_note', '', (string) $sale['sale_id'], mb_substr($reference, 0, 80));
         }
         Activity::log($db, 'sale.payment_ref', 'sales', (string) $sale['sale_id'], $line, null,
-            ['reference' => mb_substr($reference, 0, 80), 'amount' => $amount, 'provider' => $provider, 'hook' => (string) $hook['hook_id']], 0);
+            ['reference' => mb_substr($reference, 0, 80), 'amount' => $amount, 'provider' => $provider, 'hook' => (string) $hook['hook_id'], 'name' => (string) ($hook['name'] ?? '')], 0);
 
         return self::done('rpos_hooks_noted', 'sale:' . $sale['sale_id'], (string) $sale['sale_id'], mb_substr($reference, 0, 80));
     }
