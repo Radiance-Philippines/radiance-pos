@@ -13,7 +13,7 @@ $template = in_array($r['template'], $templates, true) ? $r['template'] : 'recei
 ?>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sales.css'); ?>">
 
-<div class="rpos-receipt-page" id="rpos-receipt-page" data-print-after-sale="<?php echo $r['print_after_sale'] ? '1' : '0'; ?>"
+<div class="rpos-receipt-page" id="rpos-receipt-page" data-rpos-direct-failed="<?php echo rpos_t('common_direct_print_failed'); ?>" data-print-after-sale="<?php echo $r['print_after_sale'] ? '1' : '0'; ?>"
      data-autoreturn="<?php echo (int) \Radiance\AppConfig::get('print_delay_autoreturn', '0'); ?>" data-sales-url="<?php echo rpos_e(rpos_url('sales')); ?>">
     <div class="print_hide phone:tw-mx-2 phone:tw-mb-3 phone:tw-flex phone:tw-flex-wrap phone:tw-gap-2 phone:[&>a]:tw-flex-[1_1_30%] phone:[&>button]:tw-flex-[1_1_30%]" id="control_buttons" style="text-align:right">
         <a href="#" data-print><div class="<?php echo $receipt_btn; ?>" id="show_print_button"><span class="glyphicon glyphicon-print">&nbsp;</span><?php echo rpos_t('common_print'); ?></div></a>
@@ -44,4 +44,6 @@ $template = in_array($r['template'], $templates, true) ? $r['template'] : 'recei
 
 <?php echo $dialog_html ?? ''; ?>
 
+<script src="<?php echo rpos_asset('js/rpos-escpos.js'); ?>" defer></script>
+<script src="<?php echo rpos_asset('js/rpos-printer.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-sales.js'); ?>" defer></script>

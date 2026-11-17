@@ -26,7 +26,7 @@ $lines = [
 ?>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sales.css'); ?>">
 
-<div class="rpos-receipt-page" id="rpos-receipt-page" data-print-after-sale="0" data-autoreturn="0" data-sales-url="<?php echo rpos_e(rpos_url('sales')); ?>">
+<div class="rpos-receipt-page" id="rpos-receipt-page" data-rpos-direct-failed="<?php echo rpos_t('common_direct_print_failed'); ?>" data-print-after-sale="0" data-autoreturn="0" data-sales-url="<?php echo rpos_e(rpos_url('sales')); ?>">
     <div class="print_hide phone:tw-mx-2 phone:tw-mb-3 phone:tw-flex phone:tw-flex-wrap phone:tw-gap-2 phone:[&>a]:tw-flex-[1_1_30%]" id="control_buttons" style="text-align:right">
         <a href="#" data-print><div class="<?php echo $btn; ?>" id="show_print_button"><span class="glyphicon glyphicon-print">&nbsp;</span><?php echo rpos_t('common_print'); ?></div></a>
         <a href="<?php echo rpos_e(rpos_url('sales/receipt/' . (int) $s['sale']['sale_id'])); ?>" class="<?php echo $btn; ?>" id="show_receipt_button"><span class="glyphicon glyphicon-usd">&nbsp;</span><?php echo rpos_t('sales_show_receipt'); ?></a>
@@ -75,4 +75,6 @@ $lines = [
 
 <?php echo $dialog_html ?? ''; ?>
 
+<script src="<?php echo rpos_asset('js/rpos-escpos.js'); ?>" defer></script>
+<script src="<?php echo rpos_asset('js/rpos-printer.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-sales.js'); ?>" defer></script>

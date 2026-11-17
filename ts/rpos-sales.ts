@@ -443,10 +443,18 @@
 
     // ---------------------------------------------------------------- receipt
 
+    // straight to this device's thermal printer when one is set (ts/rpos-printer.ts, #383); else, or if that fails,
+    // the browser's print as it always was
+    var printReceipt = function (gesture: boolean, done?: () => void) {
+        if (window.RposPrinter) { window.RposPrinter.print(gesture, done); return; }
+        window.print();
+        if (done) { done(); }
+    };
+
     document.addEventListener('click', function (event) {
         if ((event.target as Element).closest && (event.target as Element).closest('[data-print]')) {
             event.preventDefault();
-            window.print();
+            printReceipt(true);
         }
     });
 
@@ -454,9 +462,10 @@
         var page = $('rpos-receipt-page');
         if (!page || page.dataset.printAfterSale !== '1') { return; }
         window.addEventListener('load', function () {
-            window.print();
             // after the print, back to the register (print_delay_autoreturn seconds)
-            setTimeout(function () { window.location.href = page!.dataset.salesUrl!; }, (parseInt(page!.dataset.autoreturn!, 10) || 0) * 1000);
+            printReceipt(false, function () {
+                setTimeout(function () { window.location.href = page!.dataset.salesUrl!; }, (parseInt(page!.dataset.autoreturn!, 10) || 0) * 1000);
+            });
         });
     };
 
