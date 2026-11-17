@@ -196,12 +196,11 @@ class Templates extends Trongate
     private static function live_hub(int $person_id): array
     {
         require_once dirname(__DIR__) . '/live/lib/Live_hub.php';
-        $config = Live_hub::enabled() ? Live_hub::config() : null;
-        if ($config === null || !defined('RPOS_TENANT')) {
+        if (!defined('RPOS_TENANT')) {
             return [];
         }
 
-        return ['hub' => Live_hub::stream_url($config, RPOS_TENANT, $person_id), 'ticket' => rpos_url('live/ticket')];
+        return Live_hub::page(RPOS_TENANT, $person_id, 'rpos_url', 'rpos_asset');
     }
 
     /**
