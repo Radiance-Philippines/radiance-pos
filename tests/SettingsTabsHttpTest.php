@@ -20,6 +20,7 @@ require_once __DIR__ . '/fixtures/support_pass.php';
 
 final class SettingsTabsHttpTest extends TestCase
 {
+    private const ICONS = ['info' => 'store', 'general' => 'sliders-horizontal', 'locale' => 'languages', 'barcode' => 'barcode', 'receipt' => 'receipt', 'invoice' => 'file-text', 'reward' => 'gift', 'table' => 'armchair', 'clock' => 'time', 'ewallets' => 'wallet'];
     private const SHOP = ['info', 'general', 'locale', 'barcode', 'receipt', 'invoice', 'reward', 'table', 'clock', 'ewallets'];
     private const REFUSED = 'Only Radiance can change this. Ask Radiance support.';
 
@@ -193,6 +194,7 @@ final class SettingsTabsHttpTest extends TestCase
             [$status, , $page] = self::request($owner, 'GET', 'config/tab/' . $tab);
             $this->assertSame(200, $status, $tab);
             $this->assertStringNotContainsString('rpos-system-only-fields', $page, $tab . ': live for the owner');
+            $this->assertStringContainsString('glyphicon glyphicon-' . self::ICONS[$tab] . ' rpos-icon', $page, $tab . ': its pill leads with an icon (#393)');
         }
         foreach (['tax', 'stock', 'system', 'system_info', 'email', 'integrations', 'license'] as $tab) {
             [$status, , $page] = self::request($owner, 'GET', 'config/tab/' . $tab);

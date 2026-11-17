@@ -99,6 +99,14 @@ class Config extends Trongate
         'license' => ['config_license', 'config_license_configuration'],
     ];
 
+    /** the Lucide icon (a glyphicon class of public/css/rpos-icons.css) before each tab's and sub-pill's name (#393) */
+    public const TAB_ICONS = [
+        'info' => 'store', 'general' => 'sliders-horizontal', 'tax' => 'landmark', 'locale' => 'languages',
+        'barcode' => 'barcode', 'stock' => 'warehouse', 'receipt' => 'receipt', 'invoice' => 'file-text',
+        'reward' => 'gift', 'table' => 'armchair', 'clock' => 'time', 'ewallets' => 'wallet', 'system' => 'cog',
+        'system_info' => 'info-sign', 'email' => 'envelope', 'integrations' => 'plug', 'license' => 'badge-check',
+    ];
+
     private ?Db $db = null;
 
     /**
