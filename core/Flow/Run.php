@@ -106,7 +106,7 @@ final class Run
             }
         }
         $shop = !empty($entry['per_shop']) ? ($params['shop'] ?? '') : '';
-        $files = [$this->home . '/run/locks/flow-' . $name . ($shop !== '' ? '-' . $shop : '') . '.lock'];
+        $files = [$this->home . '/run/locks/flow-' . ($entry['canonical'] ?? $name) . ($shop !== '' ? '-' . $shop : '') . '.lock'];
         foreach ($entry['locks'] ?? [] as $extra) {
             $files[] = $this->home . '/run/' . $extra;
         }

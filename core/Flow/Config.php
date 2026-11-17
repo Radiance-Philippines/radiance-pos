@@ -7,6 +7,8 @@ namespace Radiance\Flow;
  *    "allow_ips": ["203.0.113.7", "2001:db8::/32"], "handlers": {"posv3.snapshot": {"enabled": false}}, "php": "/opt/alt/php85/usr/bin/php"}
  *
  * No file, or a file that is not right: Flow is off (null) and nothing in the shop changes.
+ * "dispatch_on_write": true (default off) lets the POS tell Flow, as soon as the response is out, when it changes what the
+ * admin mirrors (core/Flow/Notify); taking it out or setting it false stops that at once.
  * "handlers" holds overrides of the allow-list's entries (Handlers::all): "enabled": false takes one out. "php" is
  * the CLI binary the handlers run (a web request's own PHP_BINARY can be lsphp, which cannot run a script).
  */
@@ -23,7 +25,8 @@ final class Config
         public readonly array $allow_ips,
         public readonly array $handlers = [],
         public readonly string $php = '',
-        public readonly string $home = ''
+        public readonly string $home = '',
+        public readonly bool $dispatch_on_write = false
     ) {
     }
 
@@ -67,7 +70,7 @@ final class Config
             }
         }
 
-        return new self($url, $token, $secret, $ips, $handlers, (string) ($data['php'] ?? ''), $home);
+        return new self($url, $token, $secret, $ips, $handlers, (string) ($data['php'] ?? ''), $home, ($data['dispatch_on_write'] ?? false) === true);
     }
 
     public function client(): Client

@@ -374,14 +374,30 @@ final class FlowTest extends TestCase
     public function testTheAllowListHasTheDocumentedNamesAndTypedParams(): void
     {
         $all = Handlers::all('/home/x/radiance-pos');
-        $this->assertEqualsCanonicalizing(['posv3.live-forward', 'posv3.live-sweep', 'posv3.new-shop', 'posv3.shops', 'posv3.shop-views', 'posv3.admin-tools', 'posv3.snapshot', 'posv3.live-prune', 'posv3.rollup', 'posv3.demo-seed', 'posv3.shop-list', 'posv3.compare', 'flow.selftest', 'flow.probe', 'flow.probe-report'], array_keys($all));
-        foreach (['posv3.snapshot', 'posv3.live-prune', 'posv3.rollup'] as $name) {
+        $names = ['posv3.live.forward', 'posv3.live.sweep', 'posv3.shop.create', 'posv3.admin.shop-list', 'posv3.admin.shop-access-emails', 'posv3.shop.apply-settings', 'posv3.admin.backup-list', 'posv3.backup.snapshot', 'posv3.cleanup.live-history', 'posv3.reports.rollup', 'posv3.demo.reset', 'posv3.shop.list', 'posv3.compare', 'flow.selftest', 'flow.probe', 'flow.probe-report'];
+        $old = ['posv3.live-forward', 'posv3.live-sweep', 'posv3.new-shop', 'posv3.shops', 'posv3.shop-views', 'posv3.admin-tools', 'posv3.snapshot', 'posv3.live-prune', 'posv3.rollup', 'posv3.demo-seed', 'posv3.shop-list'];
+        $this->assertEqualsCanonicalizing(array_merge($names, $old), array_keys($all));
+        foreach ($names as $name) {
+            $this->assertNotSame('', trim((string) ($all[$name]['role'] ?? '')), $name . ' says what it does');
+            $this->assertArrayNotHasKey('deprecated', $all[$name], $name);
+        }
+        foreach ($old as $name) {
+            $this->assertArrayHasKey('deprecated', $all[$name], $name);
+            $this->assertNotSame('', $all[$name]['role'], $name);
+        }
+        foreach (['posv3.backup.snapshot', 'posv3.cleanup.live-history', 'posv3.reports.rollup'] as $name) {
             $this->assertTrue($all[$name]['per_shop'], $name);
             $this->assertTrue($all[$name]['heavy'], $name);
             $this->assertSame(Handlers::SHOP, $all[$name]['params']['shop']['pattern']);
         }
-        $this->assertFalse($all['posv3.live-forward']['per_shop']);
+        $this->assertFalse($all['posv3.live.forward']['per_shop']);
         $this->assertSame(['admin-tools.lock'], $all['posv3.admin-tools']['locks']);
+        $this->assertSame(['admin-tools.lock'], $all['posv3.shop.apply-settings']['locks']);
+        $this->assertSame(['admin-tools.lock'], $all['posv3.admin.backup-list']['locks']);
+        foreach (['posv3.shop.apply-settings', 'posv3.admin.shop-access-emails'] as $name) {
+            $this->assertFalse($all[$name]['params']['shop']['required'], $name);
+            $this->assertSame(Handlers::SHOP, $all[$name]['params']['shop']['pattern'], $name);
+        }
         foreach (['demo', 'a_b-9'] as $ok) {
             $this->assertSame(1, preg_match('/' . Handlers::SHOP . '/D', $ok));
         }
@@ -401,8 +417,8 @@ final class FlowTest extends TestCase
         $ctx = new Context([], '', '', self::NOW + 60, static function (array $l): void {
         });
         $all = Handlers::all($this->home);
-        $this->assertFalse($all['posv3.shop-list']['per_shop']);
-        $r = $all['posv3.shop-list']['run']($ctx);
+        $this->assertFalse($all['posv3.shop.list']['per_shop']);
+        $r = $all['posv3.shop.list']['run']($ctx);
         $this->assertTrue($r['ok']);
         $this->assertSame(['shops' => '["alpha","zeta"]', 'count' => '2'], $ctx->outputs());
         foreach (['zeta', 'alpha', 'Bad Name'] as $slug) {
@@ -491,7 +507,99 @@ final class FlowTest extends TestCase
     {
         $ctx = new Context(['shop' => 'ghost'], '', '', time() + 60, static function (array $l): void {
         }, 'ghost');
-        $r = Handlers::all($this->home)['posv3.snapshot']['run']($ctx);
+        $r = Handlers::all($this->home)['posv3.backup.snapshot']['run']($ctx);
         $this->assertSame(['ok' => false, 'error' => 'no such shop: ghost', 'no_retry' => true], $r);
+        $r = Handlers::all($this->home)['posv3.snapshot']['run']($ctx);
+        $this->assertSame(['ok' => false, 'error' => 'no such shop: ghost', 'no_retry' => true], $r, 'the old name runs the same');
+        foreach (['posv3.shop.apply-settings', 'posv3.admin.shop-access-emails'] as $name) {
+            $this->assertSame(['ok' => false, 'error' => 'no such shop: ghost', 'no_retry' => true], Handlers::all($this->home)[$name]['run']($ctx), $name);
+        }
+    }
+
+    public function testTheOldNamesAreAliasesOfTheNewEntries(): void
+    {
+        $all = Handlers::all($this->home);
+        foreach (Handlers::ALIASES as $old => $new) {
+            $this->assertSame($all[$new]['params'], $all[$old]['params'], $old);
+            $this->assertSame($new, $all[$old]['canonical'], $old);
+            $this->assertStringContainsString($new, $all[$old]['deprecated'], $old);
+            $this->assertSame($all[$new]['role'], $all[$old]['role'], $old);
+        }
+        $this->assertArrayNotHasKey('posv3.compare', Handlers::ALIASES, 'the IAM sender is renamed in its own PR');
+        // flow.json switches a job off by either name; the new one takes its old name with it
+        $c = $this->config(['handlers' => ['posv3.reports.rollup' => ['enabled' => false], 'posv3.shop-list' => ['enabled' => false]]]);
+        $some = Handlers::all($this->home, $c);
+        $this->assertArrayNotHasKey('posv3.reports.rollup', $some);
+        $this->assertArrayNotHasKey('posv3.rollup', $some);
+        $this->assertArrayNotHasKey('posv3.shop-list', $some);
+        $this->assertArrayHasKey('posv3.shop.list', $some);
+    }
+
+    /** @return array<string, mixed> prepare()'s answer for a signed call of $name */
+    private function prepared(Run $run, string $name, array $params = []): array
+    {
+        $raw = json_encode(['lease' => 'L' . bin2hex(random_bytes(4)), 'deadline' => (self::NOW + 60) * 1000, 'job' => ['id' => 'j', 'spec' => ['name' => $name, 'params' => (object) $params]]]);
+        $time = (string) self::NOW;
+
+        return $run->prepare('POST', '203.0.113.7', ['x-flow-time' => $time, 'x-flow-signature' => Run::sign(self::SECRET, $time, $raw)], (string) $raw);
+    }
+
+    public function testAnOldAndANewNameShareOneLock(): void
+    {
+        $run = new Run($this->config(), $this->home, Handlers::all($this->home), static fn (): int => self::NOW);
+        $first = $this->prepared($run, 'posv3.backup.snapshot', ['shop' => 'demo']);
+        $this->assertSame(200, $first['status']);
+        $this->assertSame(409, $this->prepared($run, 'posv3.snapshot', ['shop' => 'demo'])['status'], 'the old name is busy while the new one runs');
+        $this->assertSame(200, $this->prepared($run, 'posv3.snapshot', ['shop' => 'other'])['status'], 'another shop is free');
+        foreach ($first['locks'] as $h) {
+            flock($h, LOCK_UN);
+            fclose($h);
+        }
+    }
+
+    public function testTheSplitHandlersRunTheirOwnScriptUnderTheCronsLock(): void
+    {
+        $home = $this->home;
+        @mkdir($home . '/core/canary/tools', 0777, true);
+        foreach (['shop-config', 'backups'] as $tool) {
+            file_put_contents($home . '/core/canary/tools/' . $tool . '.php', '<?php file_put_contents(' . var_export($home . '/ran-' . $tool, true) . ', implode(" ", array_slice($argv, 1)) . "\n", FILE_APPEND);');
+        }
+        $config = $this->config(['php' => PHP_BINARY]);
+        $all = Handlers::all($home, $config);
+        $ctx = static fn (array $params = [], string $shop = ''): Context => new Context($params, '', '', time() + 60, static function (array $l): void {
+        }, $shop);
+        $this->assertTrue($all['posv3.shop.apply-settings']['run']($ctx())['ok']);
+        $this->assertSame("--all --stale 3600\n", file_get_contents($home . '/ran-shop-config'));
+        $this->assertFileDoesNotExist($home . '/ran-backups', 'apply-settings runs only the settings script');
+        $this->assertTrue($all['posv3.admin.backup-list']['run']($ctx())['ok']);
+        $this->assertSame("--all --stale 3600\n", file_get_contents($home . '/ran-backups'));
+        $this->assertSame("--all --stale 3600\n", file_get_contents($home . '/ran-shop-config'), 'and backup-list does not run it again');
+        // the old name runs both, as today
+        $this->assertTrue($all['posv3.admin-tools']['run']($ctx())['ok']);
+        $this->assertSame("--all --stale 3600\n--all --stale 3600\n", file_get_contents($home . '/ran-shop-config'));
+        $this->assertSame("--all --stale 3600\n--all --stale 3600\n", file_get_contents($home . '/ran-backups'));
+        // one shop: its own argv
+        @mkdir($home . '/tenants/demo', 0777, true);
+        touch($home . '/tenants/demo/pos.sqlite');
+        $this->assertTrue($all['posv3.shop.apply-settings']['run']($ctx(['shop' => 'demo'], 'demo'))['ok']);
+        $this->assertStringEndsWith("--shop demo --index\n", (string) file_get_contents($home . '/ran-shop-config'));
+        // all three take admin-tools.lock: while the cron's lock is held a call is busy
+        $run = new Run($config, $home, $all, static fn (): int => self::NOW);
+        $lock = fopen($home . '/run/admin-tools.lock', 'c');
+        $this->assertTrue(flock($lock, LOCK_EX | LOCK_NB));
+        foreach (['posv3.shop.apply-settings', 'posv3.admin.backup-list', 'posv3.admin-tools'] as $name) {
+            $this->assertSame(409, $this->prepared($run, $name)['status'], $name);
+        }
+        flock($lock, LOCK_UN);
+        fclose($lock);
+        foreach (glob($home . '/ran-*') ?: [] as $f) {
+            unlink($f);
+        }
+        foreach (['/core/canary/tools/shop-config.php', '/core/canary/tools/backups.php', '/tenants/demo/pos.sqlite'] as $f) {
+            unlink($home . $f);
+        }
+        foreach (['/core/canary/tools', '/core/canary', '/core', '/tenants/demo', '/tenants'] as $d) {
+            rmdir($home . $d);
+        }
     }
 }

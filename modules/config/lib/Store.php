@@ -47,6 +47,8 @@ final class Store
                 }
             }
         });
+        // the admin mirrors the shop's settings: tell Flow once the response is out
+        \Radiance\Flow\Notify::settings_changed();
     }
 
     public static function office_group_shown(object $db): bool
@@ -147,6 +149,7 @@ final class Store
             }
             $db->update('stock_locations', ['deleted' => 1], 'location_id = :id', ['id' => $id]);
             \Radiance\Activity::log($db, 'settings.location_archived', 'stock_locations', $id, $active[$id], ['deleted' => 0], ['deleted' => 1]);
+            \Radiance\Flow\Notify::access_changed();
 
             return $active[$id];
         });
@@ -180,6 +183,7 @@ final class Store
             $db->exec('INSERT INTO {item_quantities} (item_id, location_id, quantity) SELECT i.item_id, :id, 0 FROM {items} i
                 WHERE i.deleted = 0 AND NOT EXISTS (SELECT 1 FROM {item_quantities} q WHERE q.item_id = i.item_id AND q.location_id = :id2)', ['id' => $id, 'id2' => $id]);
             \Radiance\Activity::log($db, 'settings.location_restored', 'stock_locations', $id, $name, ['deleted' => 1], ['deleted' => 0]);
+            \Radiance\Flow\Notify::access_changed();
 
             return $name;
         });
@@ -281,6 +285,8 @@ final class Store
                 $db->exec('INSERT INTO {item_quantities} (item_id, location_id, quantity) SELECT item_id, :id, 0 FROM {items} WHERE deleted = 0', ['id' => $id]);
             }
         });
+        // location permissions are part of what the admin shows of who may see what
+        \Radiance\Flow\Notify::access_changed();
     }
 
     /**
