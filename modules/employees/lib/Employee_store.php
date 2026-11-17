@@ -195,6 +195,8 @@ final class Employee_store
         if ($retired) {
             \Radiance\RadianceIdAccount::afterwards($this->db, $entry);
         }
+        // the admin mirrors who the shop's people are and what they may see: tell Flow once the response is out
+        \Radiance\Flow\Notify::access_changed();
 
         return $saved;
     }
@@ -218,6 +220,8 @@ final class Employee_store
         if ($person_ids === []) {
             return 0;
         }
+        // asked before the work, as a list at a Retired shop can stop half way having deleted some (shutdown sends it)
+        \Radiance\Flow\Notify::access_changed();
         if (\Radiance\RadianceIdAccount::active($this->db)) {
             $done = 0;
             foreach ($person_ids as $id) {

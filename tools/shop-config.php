@@ -26,7 +26,7 @@ declare(strict_types=1);
  *   php tools/shop-config.php --all [--stale <seconds>]   every shop with a request waiting, an export older than
  *                                                       <seconds>, or a <slug>.refresh from the admin (removed after);
  *                                                       one PHP process each
- *   php tools/shop-config.php --shop <slug> [--lang en-US]   one shop; prints its index line (JSON)
+ *   php tools/shop-config.php --shop <slug> [--lang en-US] [--index]   one shop; prints its index line (JSON); --index also merges it into index.json
  * RPOS_HOME (default ~/radiance-pos): where tenants/ and run/ are. Exit 0 done, 1 an error.
  */
 
@@ -48,6 +48,31 @@ function rpos_config_put(string $file, string $body): void
         @unlink($tmp);
         throw new RuntimeException('could not write ' . basename($file));
     }
+}
+
+/**
+ * --shop <slug> --index: the shop's line goes into index.json too (the list the admin reads), under a lock of its own, so
+ * Flow can refresh one shop when its settings change (POS tells Flow) without walking every shop
+ * @param array<string, mixed> $line
+ */
+function rpos_config_merge(string $out, string $slug, array $line): void
+{
+    $lock = fopen($out . '/.index.lock', 'c');
+    if ($lock === false || !flock($lock, LOCK_EX)) {
+        throw new RuntimeException('could not lock the index');
+    }
+    $old = json_decode((string) @file_get_contents($out . '/index.json'), true);
+    $index = [];
+    foreach (is_array($old['shops'] ?? null) ? $old['shops'] : [] as $one) {
+        if (is_array($one) && isset($one['slug'])) {
+            $index[(string) $one['slug']] = $one;
+        }
+    }
+    $index[$slug] = $line;
+    ksort($index);
+    rpos_config_put($out . '/index.json', rpos_config_json(['at' => gmdate('c'), 'shops' => array_values($index)]));
+    flock($lock, LOCK_UN);
+    fclose($lock);
 }
 
 function rpos_config_json(mixed $data): string
@@ -450,7 +475,11 @@ function rpos_config_main(array $argv): int
 
             return 1;
         }
-        echo rpos_config_json(rpos_config_shop($root, $home, $slug, $out, $lang)), "\n";
+        $line = rpos_config_shop($root, $home, $slug, $out, $lang);
+        if (in_array('--index', $argv, true)) {
+            rpos_config_merge($out, $slug, $line);
+        }
+        echo rpos_config_json($line), "\n";
 
         return 0;
     }

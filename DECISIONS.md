@@ -684,3 +684,20 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   `live/poll` stay until every shop is on `ws`.
 - Flow side: the ticket key is the `[compat] secret_file` (= `run/live-hub.json` "secret", `LIVE_SECRET`), and the site's
   address must be on `[ws] origins`. Nothing else is new there.
+
+## Flow jobs named for their role, and told by POS (owner, 2026-11-17: "paki rename ang mga jobs depende sa role nila ang gulo kase ng shops???"; "Oo, lahat"; radiance-flow#15)
+- **Names** (`core/Flow/Handlers.php`, each with a one-line `role`; the old names stay as deprecated aliases of the same entry, and
+  share its lock, until Flow's pipelines and schedules move): `posv3.shop.create` (was new-shop), `posv3.admin.shop-list` (shops),
+  `posv3.admin.shop-access-emails` (shop-views), `posv3.shop.apply-settings` + `posv3.admin.backup-list` (the two halves of
+  admin-tools, both under `admin-tools.lock`; `posv3.admin-tools` still runs both), `posv3.backup.snapshot` (snapshot),
+  `posv3.cleanup.live-history` (live-prune), `posv3.reports.rollup` (rollup), `posv3.shop.list` (shop-list), `posv3.live.forward`,
+  `posv3.live.sweep`, `posv3.demo.reset` (demo-seed). `posv3.compare` (the Radiance ID sender) is renamed in its own PR.
+  A `flow.json` `"handlers"` switch-off of a new name switches its old name off too.
+- **POS tells Flow** (`core/Flow/Notify`, no polling for these): employee save / delete and location changes (menus and
+  permissions) dispatch `posv3.admin.shop-access-emails`; settings saves (`RposConfig\Store::save_config`) dispatch
+  `posv3.shop.apply-settings`; both with `{shop: <slug>}`, queue `posv3`, `unique_key` `<name>:<slug>`, `coalesce`, 3 attempts,
+  120 s. Sent once per request, after the response (shutdown function), best effort, never throws. On only with a valid
+  `run/flow.json` that says `"dispatch_on_write": true` (default off; take it out to stop at once); command-line runs never dispatch.
+- **One shop, not all**: `tools/shop-views.php --shop <slug> --index` and `tools/shop-config.php --shop <slug> --index` also merge
+  that shop's line into their `index.json` (under a lock of their own), so the admin's list is current without walking every shop.
+  Without `shop` the handlers run `--all --stale 3600` as before.

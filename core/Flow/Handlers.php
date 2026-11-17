@@ -8,6 +8,8 @@ namespace Radiance\Flow;
  *   heavy     Flow runs these one at a time (the dispatcher sets JobSpec.heavy; listed here for the admin and the tests)
  *   locks     more lock files under run/ taken as well (a cron script's own lock, so Flow and the cron never overlap)
  *   script    what it runs, for the admin's list
+ *   role      what the job does, in plain words (owner, 2026-11-17: the names say the role; ROLES)
+ *   deprecated, canonical   on an old name (ALIASES): the same entry as the new one, which names its lock file
  *   run       callable(Context): array{ok: bool, error?: string, no_retry?: bool}
  *
  * The script entries run today's CLI scripts, the very ones the Hostinger crons run (deploy/*.sh), with proc_open and an
@@ -18,6 +20,40 @@ final class Handlers
 {
     public const SHOP = '^[a-z0-9_-]{1,64}$';
 
+    /** the old names, each running the new entry (deprecated; the pipelines and schedules move to the new ones) */
+    public const ALIASES = [
+        'posv3.new-shop' => 'posv3.shop.create',
+        'posv3.shops' => 'posv3.admin.shop-list',
+        'posv3.shop-views' => 'posv3.admin.shop-access-emails',
+        'posv3.snapshot' => 'posv3.backup.snapshot',
+        'posv3.live-prune' => 'posv3.cleanup.live-history',
+        'posv3.rollup' => 'posv3.reports.rollup',
+        'posv3.shop-list' => 'posv3.shop.list',
+        'posv3.live-forward' => 'posv3.live.forward',
+        'posv3.live-sweep' => 'posv3.live.sweep',
+        'posv3.demo-seed' => 'posv3.demo.reset',
+    ];
+
+    /** what each job does, in plain words (the admin's list shows it) */
+    public const ROLES = [
+        'posv3.live.forward' => 'the safety net for live updates: sends the shops\' newest live events to Flow for about a minute',
+        'posv3.live.sweep' => 'one quick check that every shop\'s live events reached Flow (catches what was not sent as it happened)',
+        'posv3.shop.create' => 'creates the new shops that were ordered on the admin site (reads the waiting queue)',
+        'posv3.admin.shop-list' => 'the shop list on the admin\'s POS v3 page (size, last sale, newest backup)',
+        'posv3.admin.shop-access-emails' => 'what each shop\'s people and customers see (emails, menus, who may see what), for the admin\'s Shop views page',
+        'posv3.shop.apply-settings' => 'applies the settings and server-file changes the admin asked for, and refreshes the admin\'s copy of the shop\'s settings',
+        'posv3.admin.backup-list' => 'lists each shop\'s backups for the admin\'s backups page',
+        'posv3.backup.snapshot' => 'makes one shop\'s backup and keeps the newest 14',
+        'posv3.cleanup.live-history' => 'clears one shop\'s old live-update history so its database stays small',
+        'posv3.reports.rollup' => 'rolls one shop\'s sales up into the daily totals the reports read',
+        'posv3.demo.reset' => 'puts the demo shop back to its seeded self',
+        'posv3.shop.list' => 'lists the shops on this server (what the per-shop jobs are run for)',
+        'posv3.compare' => 'sends sign-ins and changes to Radiance ID (and the ones that could not be sent at once)',
+        'flow.selftest' => 'a test job: logs, a checkpoint and an echo, to prove Flow can reach this server',
+        'flow.probe' => 'a test job: holds the request open to see how long this host allows it',
+        'flow.probe-report' => 'reports what a probe recorded and what this host\'s PHP offers',
+    ];
+
     /** @return array<string, array<string, mixed>> */
     public static function all(string $home, ?Config $config = null): array
     {
@@ -26,70 +62,86 @@ final class Handlers
         $php = static fn (): string => self::php($config);
         $tenant = static fn (string $shop): string => $home . '/tenants/' . $shop;
         $shopParam = ['shop' => ['pattern' => self::SHOP, 'required' => true]];
+        $optionalShop = ['shop' => ['pattern' => self::SHOP, 'required' => false]];
         $env = ['RPOS_HOME' => $home];
 
         $script = static fn (string $line_, string $file, array $args, ?string $cwd = null): array => ['argv' => [$php(), $line($line_, $file), ...$args], 'cwd' => $cwd ?? dirname($line($line_, $file), 2), 'env' => ['RPOS_HOME' => $home]];
         $shopExists = static fn (Context $c): bool => is_file($tenant($c->shop()) . '/pos.sqlite');
 
         $entries = [
-            'posv3.live-forward' => [
+            'posv3.live.forward' => [
                 'script' => 'tools/live-forward.php', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [],
                 // keeps its own run/live-forward.lock; exit 2 = the previous run still holds it
                 'run' => static fn (Context $c): array => self::commands($c, [$script('current', 'tools/live-forward.php', ['--seconds', '55'])]),
             ],
-            'posv3.live-sweep' => [
+            'posv3.live.sweep' => [
                 // live-forward --once: one drain of every LIVE_HUB shop, then exit. The safety sweep once events are
                 // published on write (run/live-hub.json "publish_on_write"), run every few minutes (radiance-flow#15)
                 'script' => 'tools/live-forward.php --once', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [],
                 'run' => static fn (Context $c): array => self::commands($c, [$script('current', 'tools/live-forward.php', ['--once'])]),
             ],
-            'posv3.new-shop' => [
+            'posv3.shop.create' => [
                 'script' => 'tools/new-shop.php --queue', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [],
                 'run' => static fn (Context $c): array => self::commands($c, [$script('current', 'tools/new-shop.php', ['--queue'])]),
             ],
-            'posv3.shops' => [
+            'posv3.admin.shop-list' => [
                 'script' => 'tools/shops.php', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [],
                 'run' => static fn (Context $c): array => self::commands($c, [$script('current', 'tools/shops.php', [])]),
             ],
-            'posv3.shop-views' => [
-                'script' => 'tools/shop-views.php --all --stale 3600', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [],
-                'run' => static fn (Context $c): array => self::commands($c, [$script('current', 'tools/shop-views.php', ['--all', '--stale', '3600'])]),
+            'posv3.admin.shop-access-emails' => [
+                // no shop: every shop, skipping one done within the hour (the cron's way). A shop: that one shop now, its line
+                // merged into run/shop-views/index.json (POS tells Flow when a shop's people or access change)
+                'script' => 'tools/shop-views.php --all --stale 3600 | --shop <slug> --index', 'params' => $optionalShop, 'per_shop' => true, 'heavy' => false,
+                'locks' => ['shop-views.lock'],
+                'run' => static fn (Context $c): array => $c->shop() === ''
+                    ? self::commands($c, [$script('current', 'tools/shop-views.php', ['--all', '--stale', '3600'])])
+                    : ($shopExists($c)
+                        ? self::commands($c, [$script('current', 'tools/shop-views.php', ['--shop', $c->shop(), '--index'])])
+                        : ['ok' => false, 'error' => 'no such shop: ' . $c->shop(), 'no_retry' => true]),
             ],
-            'posv3.admin-tools' => [
-                // deploy/admin-tools-cron.sh, on the demo line (core/canary), one run at a time under its own lock
-                'script' => 'tools/shop-config.php --all --stale 3600; tools/backups.php --all --stale 3600', 'params' => [], 'per_shop' => false, 'heavy' => false,
+            'posv3.shop.apply-settings' => [
+                // the first half of deploy/admin-tools-cron.sh, on the demo line (core/canary), under the cron's own lock file.
+                // With a shop: only that shop (its line merged into run/shop-config/index.json)
+                'script' => 'tools/shop-config.php --all --stale 3600 | --shop <slug> --index', 'params' => $optionalShop, 'per_shop' => true, 'heavy' => false,
                 'locks' => ['admin-tools.lock'],
-                'run' => static fn (Context $c): array => self::commands($c, [
-                    $script('canary', 'tools/shop-config.php', ['--all', '--stale', '3600']),
-                    $script('canary', 'tools/backups.php', ['--all', '--stale', '3600']),
-                ]),
+                'run' => static fn (Context $c): array => $c->shop() === ''
+                    ? self::commands($c, [$script('canary', 'tools/shop-config.php', ['--all', '--stale', '3600'])])
+                    : ($shopExists($c)
+                        ? self::commands($c, [$script('canary', 'tools/shop-config.php', ['--shop', $c->shop(), '--index'])])
+                        : ['ok' => false, 'error' => 'no such shop: ' . $c->shop(), 'no_retry' => true]),
             ],
-            'posv3.snapshot' => [
+            'posv3.admin.backup-list' => [
+                // the second half of deploy/admin-tools-cron.sh, under the same lock file
+                'script' => 'tools/backups.php --all --stale 3600', 'params' => [], 'per_shop' => false, 'heavy' => false,
+                'locks' => ['admin-tools.lock'],
+                'run' => static fn (Context $c): array => self::commands($c, [$script('canary', 'tools/backups.php', ['--all', '--stale', '3600'])]),
+            ],
+            'posv3.backup.snapshot' => [
                 // deploy/snapshot-all.sh, one shop per job
                 'script' => 'tools/snapshot.php <tenant> --keep 14', 'params' => $shopParam, 'per_shop' => true, 'heavy' => true, 'locks' => [],
                 'run' => static fn (Context $c): array => $shopExists($c)
                     ? self::commands($c, [$script('current', 'tools/snapshot.php', [$tenant($c->shop()), '--keep', '14'])])
                     : ['ok' => false, 'error' => 'no such shop: ' . $c->shop(), 'no_retry' => true],
             ],
-            'posv3.live-prune' => [
+            'posv3.cleanup.live-history' => [
                 'script' => 'tools/live-prune.php <tenant>/pos.sqlite', 'params' => $shopParam, 'per_shop' => true, 'heavy' => true, 'locks' => [],
                 'run' => static fn (Context $c): array => $shopExists($c)
                     ? self::commands($c, [$script('current', 'tools/live-prune.php', [$tenant($c->shop()) . '/pos.sqlite'])])
                     : ['ok' => false, 'error' => 'no such shop: ' . $c->shop(), 'no_retry' => true],
             ],
-            'posv3.rollup' => [
+            'posv3.reports.rollup' => [
                 // deploy/rollup-all.sh: the Rust rpos-report binary, nice 19 as the cron's
                 'script' => 'bin/rpos-report rollup --db <tenant>/pos.sqlite --pause-ms 20', 'params' => $shopParam, 'per_shop' => true, 'heavy' => true, 'locks' => [],
                 'run' => static fn (Context $c): array => $shopExists($c)
                     ? self::commands($c, [['argv' => ['nice', '-n', '19', $line('current', 'bin/rpos-report'), 'rollup', '--db', $tenant($c->shop()) . '/pos.sqlite', '--pause-ms', '20'], 'cwd' => $home, 'env' => $env]])
                     : ['ok' => false, 'error' => 'no such shop: ' . $c->shop(), 'no_retry' => true],
             ],
-            'posv3.demo-seed' => [
+            'posv3.demo.reset' => [
                 // deploy/demo-seed-cron.sh: the demo shop back to its seeded self (the tool refuses any other shop)
                 'script' => 'tools/seed-demo.php --reset --shop demo --yes', 'params' => [], 'per_shop' => false, 'heavy' => true, 'locks' => [],
                 'run' => static fn (Context $c): array => self::commands($c, [$script('canary', 'tools/seed-demo.php', ['--reset', '--shop', 'demo', '--yes'], $home . '/core/canary')]),
             ],
-            'posv3.shop-list' => [
+            'posv3.shop.list' => [
                 // the shops deploy/snapshot-all.sh walks (every tenant with a pos.sqlite), as the JSON list Flow's
                 // posv3-snapshot pipeline fans out over: snapshot, live-prune and rollup per shop (radiance-flow#15)
                 'script' => '(built in) tenants/*/pos.sqlite', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [],
@@ -145,9 +197,31 @@ final class Handlers
                 'run' => static fn (Context $c): array => self::probeReport($c, $home, $config),
             ],
         ];
+        foreach (self::ROLES as $name => $role) {
+            $entries[$name]['role'] = $role;
+        }
+        // the old names, for the callers (Flow's pipelines, schedules) that still use them: the same entry, marked deprecated
+        foreach (self::ALIASES as $old => $new) {
+            $entries[$old] = ['deprecated' => 'use ' . $new, 'canonical' => $new] + $entries[$new];
+        }
+        // posv3.admin-tools ran both halves of the admin cron in one job; it still does, under the cron's lock file
+        $entries['posv3.admin-tools'] = [
+            'deprecated' => 'use posv3.shop.apply-settings and posv3.admin.backup-list',
+            'role' => 'both admin refreshes in one job: every shop\'s settings and every shop\'s backup list',
+            'script' => $entries['posv3.shop.apply-settings']['script'] . '; ' . $entries['posv3.admin.backup-list']['script'],
+            'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => ['admin-tools.lock'],
+            'run' => static fn (Context $c): array => self::commands($c, [
+                $script('canary', 'tools/shop-config.php', ['--all', '--stale', '3600']),
+                $script('canary', 'tools/backups.php', ['--all', '--stale', '3600']),
+            ]),
+        ];
         foreach ($config?->handlers ?? [] as $name => $override) {
-            if (isset($entries[$name]) && ($override['enabled'] ?? true) === false) {
+            if (($override['enabled'] ?? true) === false) {
                 unset($entries[$name]);
+                // switching a job off switches its old name off too
+                foreach (array_keys(self::ALIASES, $name, true) as $old) {
+                    unset($entries[$old]);
+                }
             }
         }
 
