@@ -1,18 +1,24 @@
 <?php
 use PHPUnit\Framework\TestCase;
+use Radiance\TimeClock;
 
 require_once dirname(__DIR__) . '/tools/migrate.php';
 require_once dirname(__DIR__) . '/tools/staging-sanitize.php';
 
 /*
  * tools/staging-sanitize.php (radiance-flow#16): a fixture shop file built from the real migrations, sanitized; every rule,
- * the second run, `super`, a copy older than some tables, and the command line's own refusals.
+ * the second run, `super`, a copy older than some tables, and the command line's own refusals. Names, chat, notices and
+ * punch GPS are hidden too (owner, 2026-11-17, Data Privacy Act); usernames and business names stay.
  */
 final class StagingSanitizeTest extends TestCase
 {
     private string $dir;
     private PDO $db;
     private string $hash;
+
+    /** every trigger the sanitizer drops and creates again */
+    private const LOCKS = ['rpos_sales__locked_update', 'rpos_discount_buyers__locked_update', 'rpos_activity__no_update', 'rpos_voids__no_update',
+        'rpos_sale_returns__no_update', 'rpos_wallet_entries__locked_update', 'rpos_punches__no_update', 'rpos_punch_fixes__no_update'];
 
     protected function setUp(): void
     {
@@ -45,6 +51,25 @@ final class StagingSanitizeTest extends TestCase
         foreach (['smtp_pass' => 'sealed-smtp', 'mailchimp_api_key' => 'sealed-mc', 'mailchimp_list_id' => 'sealed-list', 'gcaptcha_secret_key' => 'g-secret', 'gcaptcha_enable' => '1', 'smtp_host' => 'smtp.shop.example'] as $key => $value) {
             $db->prepare('INSERT OR REPLACE INTO app_config (key, value) VALUES (?, ?)')->execute([$key, $value]);
         }
+        // names, chat, notices, GPS (owner, 2026-11-17): a supplier's contact (4), a customer only (5), real-looking text everywhere
+        $db->exec("INSERT INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (4, 'Ben', 'Reyes', '0917 000 0004', 'ben@supplier.example', '', '', '', '', '', '', ''), (5, 'Carla', 'Lim', '0917 000 0005', 'carla@mail.example', '', '', '', '', '', '', '')");
+        $db->exec("INSERT INTO suppliers (person_id, company_name, agency_name, account_number, tax_id, category) VALUES (4, 'Reyes Wholesale', '', 'S-4', '', 0)");
+        $db->exec("INSERT INTO customers (person_id, company_name, account_number, tax_id, employee_id) VALUES (5, 'Lim Sari-Sari', NULL, '', 1)");
+        $db->exec("INSERT INTO rpos_chat_threads (thread_id, kind, location_id, created_at) VALUES (1, 'location', 1, '2026-01-01 00:00:00')");
+        $db->exec("INSERT INTO rpos_chat_messages (message_id, thread_id, person_id, body, created_at) VALUES (1, 1, 2, 'Ana Santos owes 500, call 0917 123 4567 @Olivia', '2026-01-01 00:00:00')");
+        $db->exec("INSERT INTO rpos_chat_files (file_id, message_id, thread_id, kind, name, path, thumb, mime, size, created_at) VALUES (7, 1, 1, 'document', 'Maria Santos receipt.pdf', 'ab/cd', NULL, 'application/pdf', 10, '2026-01-01 00:00:00')");
+        $db->exec("INSERT INTO rpos_chat_mentions (message_id, kind, ref_id, label, sub) VALUES (1, 'sale', 1, 'POS 1 · Maria Santos', 'Maria Santos')");
+        $db->exec("INSERT INTO rpos_chat_people (message_id, person_id, label) VALUES (1, 2, '@Olivia')");
+        $db->exec("INSERT INTO notices (notice_id, category, title, message, author_id) VALUES (1, 'MEMO', 'Ana Santos is on leave', 'Reach Ana on 0917 123 4567', 2)");
+        $db->exec("INSERT INTO rpos_punches (punch_id, person_id, location_id, kind, at, phone_id, lat, lng, accuracy, distance, \"window\", prev_hash, hash) VALUES (1, 2, 1, 'in', '2026-01-02 08:00:00', 1, 14.554729, 121.024445, 12.5, 37, 5, 'x', 'y'), (2, 2, 1, 'out', '2026-01-02 17:00:00', 1, 14.554801, 121.024501, 8.0, 41, 6, 'x', 'y')");
+        $db->exec("INSERT INTO rpos_punches (person_id, location_id, kind, at, phone_id, lat, lng, accuracy, distance, \"window\", prev_hash, hash, proof) VALUES (2, 1, 'in', '2026-01-03 08:00:00', 1, 0, 0, 0, -1, 7, 'x', 'y', 'wifi')");
+        $db->exec("INSERT INTO rpos_punch_fixes (punch_id, person_id, location_id, kind, at, reason, made_by, made_at, prev_hash, hash) VALUES (NULL, 2, 1, 'in', '2026-01-04 08:00:00', 'Ana saw him come in at 8', 1, '2026-01-04 09:00:00', 'x', 'y')");
+        $db->exec("INSERT INTO rpos_punch_refusals (person_id, phone_id, location_id, at, reason, distance, accuracy) VALUES (2, 1, 1, '2026-01-02 07:00:00', 'away', 900, 15.5), (2, 1, 1, '2026-01-02 07:05:00', 'no_spot', NULL, NULL)");
+        $db->exec("INSERT INTO rpos_voids (sale_id, was_status, voided_at, voided_by, reason_code, reason_text) VALUES (1, 0, '2026-01-01 10:00:00', 1, 'other', 'Maria Santos changed her mind')");
+        $db->exec("INSERT INTO rpos_sale_returns (sale_id, reason_code, reason_text, created_by, created_at) VALUES (9, 'other', 'Carla Lim brought it back', 1, '2026-01-01 10:00:00')");
+        $db->exec("INSERT INTO rpos_wallet_entries (wallet_id, kind, reason, customer_last4, created_at, voided_at, voided_by, void_reason) VALUES (1, 'cash_in', 'for Ana', '1234', '2026-01-01 00:00:00', '2026-01-01 01:00:00', 1, 'Ana typed it wrong')");
+        $db->exec("INSERT INTO rpos_cash_moves (cashup_id, direction, amount, note, person_id, created_at, voided_at, voided_by, void_reason) VALUES (1, 'in', 100, '', 2, '2026-01-01 00:00:00', '2026-01-01 01:00:00', 1, 'told by Carlo')");
+        $db->exec("INSERT INTO rpos_activity (at, person_id, action, summary) VALUES ('2026-01-01 00:00:02', 2, 'phone.approved', 'Olivia Santos · Pixel 7'), ('2026-01-01 00:00:03', 2, 'item.price', 'Coke 1.5L · price: 100 → 120')");
         $db->exec("INSERT INTO rpos_phones (person_id, public_key, linked_at, push_token) VALUES (2, 'pk', '2026-01-01 00:00:00', 'fcm-token-fcm-token-1234')");
         $db->exec("INSERT INTO rpos_push_queue (phone_id, person_id, kind, title, body, path, tag, created_at) VALUES (1, 2, 'test', 't', 'b', 'p', 'tag', '2026-01-01 00:00:00')");
         $db->exec("INSERT INTO rpos_passkeys (person_id, credential_id, public_key, alg, created_at) VALUES (2, 'cred', 'pk', -7, '2026-01-01 00:00:00')");
@@ -114,12 +139,12 @@ final class StagingSanitizeTest extends TestCase
         $this->assertSame('0', $this->value("SELECT value FROM app_config WHERE key = 'gcaptcha_enable'"));
         $this->assertSame('smtp.shop.example', $this->value("SELECT value FROM app_config WHERE key = 'smtp_host'"), 'other settings stay');
         $this->assertSame('STAGING · Juan Store', $this->value("SELECT value FROM app_config WHERE key = 'company'"));
-        // people: contact masked, names kept
+        // people: contact masked, names hidden (test_names_chat_notices_and_gps_are_hidden)
         $this->assertSame('p2@staging.invalid', $this->value('SELECT email FROM people WHERE person_id = 2'));
         $this->assertSame('09000000002', $this->value('SELECT phone_number FROM people WHERE person_id = 2'));
         $this->assertSame('090012345678', $this->value('SELECT phone_number FROM people WHERE person_id = 12345678'));
         $this->assertSame(['', '', '', ''], $this->db->query('SELECT address_1, address_2, zip, comments FROM people WHERE person_id = 2')->fetch(PDO::FETCH_NUM));
-        $this->assertSame('Olivia', $this->value('SELECT first_name FROM people WHERE person_id = 2'));
+        $this->assertSame('Staff 2', $this->value("SELECT first_name || ' ' || last_name FROM people WHERE person_id = 2"), 'names are hidden now');
         $this->assertSame(['', '', ''], $this->db->query('SELECT city, state, country FROM people WHERE person_id = 2')->fetch(PDO::FETCH_NUM));
         // devices and push: the paired phone is gone, not only its token
         $this->assertSame(0, (int) $this->value('SELECT COUNT(*) FROM rpos_phones'));
@@ -142,7 +167,7 @@ final class StagingSanitizeTest extends TestCase
         $this->assertSame('Dela Cruz Foods', $this->value('SELECT company_name FROM suppliers WHERE person_id = 3'));
         $this->assertSame('Agency X', $this->value('SELECT agency_name FROM suppliers WHERE person_id = 3'));
         $this->assertSame('Dela Cruz Foods Inc', $this->value('SELECT registered_name FROM rpos_bir_suppliers WHERE person_id = 3'));
-        $this->assertSame('Maria Santos', $this->value('SELECT name FROM rpos_discount_buyers WHERE sale_id = 1'));
+        $this->assertSame('Buyer 1', $this->value('SELECT name FROM rpos_discount_buyers WHERE sale_id = 1'));
         // SC/PWD/SP buyers of a completed sale (a trigger locks them): ID non-empty, TIN-shaped, year kept
         $this->assertSame(['STG-1', '000-000-001', 'Child STG-1', '2023-01-01'], $this->db->query('SELECT id_number, tin, child_name, child_birth_date FROM rpos_discount_buyers WHERE sale_id = 1')->fetch(PDO::FETCH_NUM));
         $this->assertSame('STG-2', $this->value('SELECT id_number FROM rpos_discount_buyer_ids WHERE person_id = 2'));
@@ -159,7 +184,7 @@ final class StagingSanitizeTest extends TestCase
             $this->assertSame(0, (int) $this->value("SELECT COUNT(*) FROM $table"), $table);
         }
         // the activity log: ip and before/after gone, rows stay, item.price rows keep their JSON
-        $this->assertSame(2, (int) $this->value('SELECT COUNT(*) FROM rpos_activity'));
+        $this->assertSame(4, (int) $this->value('SELECT COUNT(*) FROM rpos_activity'));
         $this->assertSame('', $this->value("SELECT group_concat(ip, '') FROM rpos_activity"));
         $this->assertNull($this->value("SELECT before_json FROM rpos_activity WHERE action = 'people.update'"));
         $this->assertNull($this->value("SELECT after_json FROM rpos_activity WHERE action = 'people.update'"));
@@ -169,11 +194,139 @@ final class StagingSanitizeTest extends TestCase
         $this->assertNull($this->value('SELECT lost_value FROM rpos_sync_conflicts'));
         $this->assertSame(1, (int) $this->value('SELECT COUNT(*) FROM rpos_sync_log'));
         // the locks are back: a completed sale, its buyer and the log are still never changed
-        foreach (['rpos_sales__locked_update', 'rpos_discount_buyers__locked_update', 'rpos_activity__no_update'] as $trigger) {
+        foreach (self::LOCKS as $trigger) {
             $this->assertSame(1, (int) $this->value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = '$trigger'"), $trigger);
         }
         $this->expectException(PDOException::class);
         $this->db->exec("UPDATE sales SET comment = 'edited' WHERE sale_id = 1");
+    }
+
+    private function chain(string $prev, array $fields): string
+    {
+        return hash('sha256', $prev . '|' . implode('|', $fields));
+    }
+
+    public function test_names_chat_notices_and_gps_are_hidden(): void
+    {
+        $zero = str_repeat('0', 64);
+        rpos_staging_sanitize($this->db, $this->hash);
+        // people: a role and the id; usernames and business names stay
+        $names = $this->db->query("SELECT person_id, first_name || ' ' || last_name FROM people ORDER BY person_id")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $this->assertSame([1 => 'Staff 1', 2 => 'Staff 2', 3 => 'Staff 3', 4 => 'Supplier 4', 5 => 'Customer 5', 12345678 => 'Staff 12345678'], array_map('strval', $names));
+        $this->assertSame(['marker', 'oldtimer', 'olivia', 'super'], $this->db->query('SELECT username FROM employees ORDER BY username')->fetchAll(PDO::FETCH_COLUMN), 'usernames stay');
+        $this->assertSame('Reyes Wholesale', $this->value('SELECT company_name FROM suppliers WHERE person_id = 4'));
+        $this->assertSame('Lim Sari-Sari', $this->value('SELECT company_name FROM customers WHERE person_id = 5'));
+        $this->assertSame('Juan Store', substr((string) $this->value("SELECT value FROM app_config WHERE key = 'company'"), -10), 'the shop name stays');
+        // chat
+        $this->assertSame('(hidden on staging)', $this->value('SELECT body FROM rpos_chat_messages'));
+        $this->assertSame('file-7', $this->value('SELECT name FROM rpos_chat_files'));
+        $this->assertSame(['(hidden on staging)', ''], $this->db->query('SELECT label, sub FROM rpos_chat_mentions')->fetch(PDO::FETCH_NUM));
+        $this->assertSame('Person 2', $this->value('SELECT label FROM rpos_chat_people'));
+        // notices
+        $this->assertSame(['Notice 1', '(hidden on staging)'], $this->db->query('SELECT title, message FROM notices')->fetch(PDO::FETCH_NUM));
+        // punches: no place; a Wi-Fi punch keeps -1; the chains are whole again
+        $this->assertSame(0, (int) $this->value('SELECT COUNT(*) FROM rpos_punches WHERE lat <> 0 OR lng <> 0 OR accuracy <> 0 OR distance > 0'));
+        $this->assertSame(-1, (int) $this->value("SELECT distance FROM rpos_punches WHERE proof = 'wifi'"));
+        $h1 = $this->chain($zero, [2, 1, 'in', '2026-01-02 08:00:00', 1, '0.000000', '0.000000', '0', 0, 5]);
+        $h2 = $this->chain($h1, [2, 1, 'out', '2026-01-02 17:00:00', 1, '0.000000', '0.000000', '0', 0, 6]);
+        $h3 = $this->chain($h2, [2, 1, 'in', '2026-01-03 08:00:00', 1, '0.000000', '0.000000', '0', -1, 7, 'wifi']);
+        $this->assertSame([$h1, $h2, $h3], $this->db->query('SELECT hash FROM rpos_punches ORDER BY punch_id')->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertSame($h1, $this->value('SELECT prev_hash FROM rpos_punches WHERE punch_id = 2'));
+        $this->assertSame('(hidden on staging)', $this->value('SELECT reason FROM rpos_punch_fixes'));
+        $this->assertSame($this->chain($zero, ['', 2, 1, 'in', '2026-01-04 08:00:00', '(hidden on staging)', 1, '2026-01-04 09:00:00']), $this->value('SELECT hash FROM rpos_punch_fixes'));
+        $this->assertSame([[null, null], [null, null]], $this->db->query('SELECT distance, accuracy FROM rpos_punch_refusals')->fetchAll(PDO::FETCH_NUM));
+        $this->assertSame('away', $this->value('SELECT reason FROM rpos_punch_refusals WHERE refusal_id = 1'), 'the refusal code stays');
+        // the other copies of a name: the activity summary (an item.price row keeps its), reasons typed with a void, a return, a wallet entry
+        $this->assertSame('', $this->value("SELECT summary FROM rpos_activity WHERE action = 'phone.approved'"));
+        $this->assertSame('Coke 1.5L · price: 100 → 120', $this->value("SELECT summary FROM rpos_activity WHERE action = 'item.price' AND at = '2026-01-01 00:00:03'"));
+        $this->assertSame('', $this->value('SELECT reason_text FROM rpos_voids'));
+        $this->assertSame('other', $this->value('SELECT reason_code FROM rpos_voids'));
+        $this->assertSame('', $this->value('SELECT reason_text FROM rpos_sale_returns'));
+        $this->assertSame(['', '', ''], $this->db->query('SELECT reason, customer_last4, void_reason FROM rpos_wallet_entries')->fetch(PDO::FETCH_NUM));
+        $this->assertSame('', $this->value('SELECT void_reason FROM rpos_cash_moves'));
+        // every lock is back, and still bites
+        foreach (self::LOCKS as $trigger) {
+            $this->assertSame(1, (int) $this->value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = '$trigger'"), $trigger);
+        }
+        $this->expectException(PDOException::class);
+        $this->db->exec("UPDATE rpos_punches SET lat = 1 WHERE punch_id = 1");
+    }
+
+    public function test_a_second_run_changes_no_name_chat_notice_or_gps(): void
+    {
+        rpos_staging_sanitize($this->db, $this->hash);
+        $dump = fn (): array => [
+            $this->db->query('SELECT * FROM people ORDER BY person_id')->fetchAll(PDO::FETCH_NUM),
+            $this->db->query('SELECT * FROM rpos_chat_messages')->fetchAll(PDO::FETCH_NUM),
+            $this->db->query('SELECT * FROM rpos_chat_files')->fetchAll(PDO::FETCH_NUM),
+            $this->db->query('SELECT * FROM rpos_chat_mentions')->fetchAll(PDO::FETCH_NUM),
+            $this->db->query('SELECT * FROM notices')->fetchAll(PDO::FETCH_NUM),
+            $this->db->query('SELECT * FROM rpos_punches')->fetchAll(PDO::FETCH_NUM),
+            $this->db->query('SELECT * FROM rpos_punch_fixes')->fetchAll(PDO::FETCH_NUM),
+            $this->db->query('SELECT * FROM rpos_punch_refusals')->fetchAll(PDO::FETCH_NUM),
+            $this->db->query('SELECT * FROM rpos_discount_buyers')->fetchAll(PDO::FETCH_NUM),
+        ];
+        $first = $dump();
+        $again = rpos_staging_sanitize($this->db, $this->hash);
+        $this->assertSame($first, $dump());
+        $this->assertSame([0, 0], [$again['names'], $again['gps']]);
+    }
+
+    /** the punches and the fix made by core/TimeClock itself (its own hash and fields): after the sanitizer, TimeClock still reads both chains whole */
+    public function test_the_real_time_clock_still_finds_both_chains_whole(): void
+    {
+        $file = $this->dir . '/clock.sqlite';
+        $db = Db::connect('clocksanitize', ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
+        foreach (['0028_time_clock.sql', '0036_clock_wifi.sql'] as $migration) {
+            $db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(dirname(__DIR__) . '/migrations/' . $migration)));
+        }
+        $db->pdo()->exec('CREATE TABLE shop_app_config ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL)');
+        $db->pdo()->exec("INSERT INTO shop_app_config (\"key\", \"value\") VALUES ('rpos_time_clock', '1')");
+        $key = 'a-test-key-not-the-shops';
+        $spot = [13.9411, 121.1631];
+        TimeClock::set_spot($db, 1, $spot[0], $spot[1], 100, 2, '2026-10-31 08:00:00');
+        TimeClock::set_device($db, 1, 'Front counter PC', 2, '2026-10-31 08:00:00');
+        $phone = ['phone_id' => 5, 'person_id' => 3, 'attested' => 'tee'];
+        $body = static fn (int $now, array $over = []): array => $over + ['qr' => TimeClock::qr('pgt', 1, TimeClock::window($now), $key), 'lat' => $spot[0] + 0.0002, 'lng' => $spot[1], 'accuracy' => 12.0, 'age' => 3, 'mock' => false];
+        $now = strtotime('2026-11-01 08:00:00');
+        $r1 = TimeClock::punch($db, 'pgt', $phone, $body($now), $now, $key);
+        $now += 3600;
+        TimeClock::seen($db, 1, '203.0.113.7', $now - 40);
+        $r2 = TimeClock::punch($db, 'pgt', $phone, $body($now, ['lat' => null, 'lng' => null, 'accuracy' => null, 'age' => null]), $now, $key, '203.0.113.7');
+        $now += 3600;
+        $r3 = TimeClock::punch($db, 'pgt', $phone, $body($now), $now, $key);
+        $this->assertSame(['location', 'wifi', 'location'], [$r1['proof'], $r2['proof'], $r3['proof']]);
+        $this->assertNotNull(TimeClock::fix($db, $r3['punch_id'], 3, 1, 'void', '2026-11-01 10:00:00', 'Ana Santos tapped by mistake', 2, '2026-11-01 11:00:00'));
+        $this->assertNotNull(TimeClock::fix($db, null, 3, 1, 'out', '2026-11-01 17:00:00', 'Phone died, Ben saw her leave', 2, '2026-11-01 18:00:00'));
+        $this->assertNull(TimeClock::broken($db), 'the fixture itself is whole');
+        $this->assertGreaterThan(0, (float) $db->value('SELECT MAX(lat) FROM {rpos_punches}'));
+
+        rpos_staging_sanitize($db->pdo(), $this->hash, 'shop_');
+
+        $this->assertNull(TimeClock::broken($db), 'both chains are whole after the sanitizer');
+        $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM {rpos_punches} WHERE lat <> 0 OR lng <> 0 OR accuracy <> 0 OR distance > 0'));
+        $this->assertSame(-1, (int) $db->value("SELECT distance FROM {rpos_punches} WHERE proof = 'wifi'"));
+        $this->assertSame(['(hidden on staging)'], array_values(array_unique(array_column($db->select('SELECT reason FROM {rpos_punch_fixes}'), 'reason'))));
+        $before = $db->select('SELECT hash FROM {rpos_punches} ORDER BY punch_id');
+        rpos_staging_sanitize($db->pdo(), $this->hash, 'shop_');
+        $this->assertSame($before, $db->select('SELECT hash FROM {rpos_punches} ORDER BY punch_id'));
+        $this->assertNull(TimeClock::broken($db));
+        $db = null;
+    }
+
+    public function test_a_readings_stored_cashier_name_is_hidden(): void
+    {
+        $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $db->exec('CREATE TABLE people (person_id INTEGER PRIMARY KEY, first_name TEXT NOT NULL, last_name TEXT NOT NULL, email TEXT, phone_number TEXT, address_1 TEXT, address_2 TEXT, zip TEXT, comments TEXT)');
+        $db->exec('CREATE TABLE employees (person_id INTEGER PRIMARY KEY)');
+        $db->exec('CREATE TABLE rpos_z_readings (z_id INTEGER PRIMARY KEY, figures TEXT NOT NULL)');
+        $db->exec("INSERT INTO people VALUES (7, 'Ana', 'Santos', '', '', '', '', '', '')");
+        $db->exec('INSERT INTO employees VALUES (7)');
+        $db->exec("INSERT INTO rpos_z_readings VALUES (1, '{\"head\":{\"company\":\"Juan Store\"},\"lines\":[[\"Cashier:\",\"Ana Santos\"]]}')");
+        rpos_staging_sanitize($db, $this->hash);
+        $figures = (string) $db->query('SELECT figures FROM rpos_z_readings')->fetchColumn();
+        $this->assertStringNotContainsString('Ana', $figures);
+        $this->assertSame(['head' => ['company' => 'Juan Store'], 'lines' => [['Cashier:', 'Staff 7']]], json_decode($figures, true));
     }
 
     public function test_device_secrets_are_gone(): void
@@ -196,7 +349,7 @@ final class StagingSanitizeTest extends TestCase
             rpos_staging_sanitize($this->db, $this->hash);
             $this->fail('the NOT NULL column should have failed the run');
         } catch (PDOException) {
-            $this->assertSame(3, (int) $this->value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('rpos_sales__locked_update', 'rpos_discount_buyers__locked_update', 'rpos_activity__no_update')"));
+            $this->assertSame(count(self::LOCKS), (int) $this->value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('" . implode("', '", self::LOCKS) . "')"));
             $this->assertSame('call 0917 123 4567', $this->value('SELECT comment FROM sales WHERE sale_id = 1'), 'nothing of a failed run is kept');
         }
     }
@@ -208,7 +361,7 @@ final class StagingSanitizeTest extends TestCase
         $again = rpos_staging_sanitize($this->db, $this->hash);
         $this->assertSame($before, [$this->value('SELECT group_concat(password) FROM employees'), $this->value('SELECT group_concat(email || phone_number) FROM people')]);
         $this->assertSame('STAGING · Juan Store', $this->value("SELECT value FROM app_config WHERE key = 'company'"));
-        $this->assertEquals(['config' => 0, 'people' => 0, 'iam' => 0, 'contacts' => 0, 'devices' => 0], array_diff_key($again, ['employees' => 1]));
+        $this->assertEquals(['config' => 0, 'people' => 0, 'iam' => 0, 'contacts' => 0, 'devices' => 0, 'names' => 0, 'gps' => 0], array_diff_key($again, ['employees' => 1]));
     }
 
     public function test_a_copy_without_those_tables_or_columns_is_skipped_not_failed(): void
@@ -216,7 +369,7 @@ final class StagingSanitizeTest extends TestCase
         $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $db->exec('CREATE TABLE people (person_id INTEGER PRIMARY KEY, email TEXT)'); // no phone_number: skipped whole
         $db->exec("INSERT INTO people VALUES (1, 'a@b.c')");
-        $this->assertSame(['employees' => 0, 'iam' => 0, 'config' => 0, 'people' => 0, 'contacts' => 0, 'devices' => 0], rpos_staging_sanitize($db, $this->hash));
+        $this->assertSame(['employees' => 0, 'iam' => 0, 'config' => 0, 'people' => 0, 'contacts' => 0, 'devices' => 0, 'names' => 0, 'gps' => 0], rpos_staging_sanitize($db, $this->hash));
         $this->assertSame('a@b.c', $db->query('SELECT email FROM people')->fetchColumn());
     }
 
@@ -236,7 +389,7 @@ final class StagingSanitizeTest extends TestCase
         })();
         [$code, $said] = $run($this->dir, $this->hash);
         $this->assertSame(0, $code, $said);
-        $this->assertMatchesRegularExpression('/^staging-sanitize rpos-sanitize-[0-9a-f]+: employees=4 iam=\d+ config=\d+ people=\d+ contacts=\d+ devices=\d+$/', $said);
+        $this->assertMatchesRegularExpression('/^staging-sanitize rpos-sanitize-[0-9a-f]+: employees=4 iam=\d+ config=\d+ people=\d+ contacts=\d+ devices=\d+ names=\d+ gps=\d+$/', $said);
         [$code] = $run($this->dir, 'plain');
         $this->assertSame(2, $code, 'not a bcrypt hash');
         // a folder whose .env is not staging is never touched

@@ -705,8 +705,9 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
 ## Staging on ribs02: RPOS_STAGING=1, the sanitizer, the staging scripts (owner, 2026-11-17 dialogs; radiance-flow#16)
 - **What it is**: a copy of all 24 shops on ribs02 (`/srv/data/staging/posv3`, tailnet only), refreshed every night from the
   newest daily backup, to try a release on real data before the paying shops get it. Owner: staging on ribs02, tailnet only, a nightly
-  copy of every shop; every employee password, `super` too, reset to ONE staging password; contact fields masked, names and sales
-  kept; no outbound traffic of any kind.
+  copy of every shop; every employee password, `super` too, reset to ONE staging password; contact fields masked, and (owner, 2026-11-17,
+  asked what the Data Privacy Act says: "Hide names too") people's names, chat, notices and punch GPS hidden, sales kept; no outbound
+  traffic of any kind.
 - **`RPOS_STAGING=1` in the shop's `.env`** (`core/Staging`): `config/config.php` forces `RPOS_MAIL_CAPTURE` to `<tenant>/mail-capture`
   (a different folder in the .env is replaced: fail closed); `News` makes no fetch; every page and the sign-in page show a soft
   rounded "STAGING" pill with a flask icon (`modules/templates/views/staging_ribbon.php`, inline style); and each outbound path asks
@@ -732,9 +733,21 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   `rpos_cash_moves.note`, `rpos_supplier_papers.note`, `rpos_wallet_counts.remark`; an order's `sent_to` becomes
   `order-<id>@staging.invalid`); sessions, Wi-Fi sightings and live events deleted; the activity log's `ip` and before/after JSON blank
   (item.price rows keep theirs, the investigation reads them); the sync log's `data`/`cols`/`delta` and the sync conflicts' `lost_value`
-  emptied, last, because they hold row JSON with the old phones. Names (people, company, agency, registered name, a buyer's name)
-  stay until the owner rules; chat messages, notices and item texts are not touched. The Annex B locks (a completed sale, its buyer,
-  the activity log) are dropped and recreated from their own SQL inside the sanitizer's one transaction; a failed run keeps nothing.
+  emptied, last, because they hold row JSON with the old phones. Item texts are not touched.
+- **Names, chat, notices, GPS hidden** (owner, 2026-11-17, "Hide names too (Recommended)": "People (customers, staff, supplier contacts)
+  and SC/PWD buyers become 'Customer 123'-style names; chat, notices and punch GPS cleared. Usernames stay so you can sign in;
+  shop/business names stay. Staging then shows no real person."): `people.first_name`/`last_name` become `Staff <id>` (an employee),
+  `Supplier <id>` (a supplier's contact), else `Customer <id>`; `rpos_discount_buyers.name` `Buyer <sale>`; the cashier names inside a
+  stored Z/X reading (`rpos_z_readings.figures`) the same placeholders; chat bodies `(hidden on staging)`, chat file names `file-<id>`,
+  mention cards and `@names` hidden; notice titles `Notice <id>`, messages `(hidden on staging)`; the activity log's `summary` blank
+  (item.price rows keep theirs); the typed reasons of a void, a return, an e-wallet entry, a cash move void, a receiving draft
+  rejection and the cash counts' notes blank; `rpos_punches` lat/lng/accuracy 0 and distance 0 (a Wi-Fi punch keeps -1),
+  `rpos_punch_refusals` distance/accuracy NULL, a punch fix's reason hidden, and the punch and fix hash chains worked out again so the
+  timesheet's check still reads them whole. **Stay**: usernames, and business names (company, agency, registered name, the shop's own
+  name and address in app_config, branches, items, categories, suppliers' company names). Not in the file, so not touched: the referral
+  and training request files in the tenant folder. The Annex B locks (a completed sale, its buyer, the activity log, voids,
+  returns, e-wallet entries, punches, punch fixes: their `__no_update`/`__locked_update` triggers) are dropped and recreated from
+  their own SQL inside the sanitizer's one transaction; a failed run keeps nothing.
 - **Device secrets**: nothing paired with the real shop works on staging. Deleted: phones, phone links and signatures, the push queue,
   devices, their people tokens, links, signatures and copies, clock devices, web passes, passkeys and their challenges, Google links;
   cleared: the BIR machine's `device_token`, `rpos_person_auth.user_handle`. The staging `.env` gets a NEW `ENCRYPTION_KEY`.
