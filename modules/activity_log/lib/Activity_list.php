@@ -36,6 +36,8 @@ final class Activity_list
         'sync' => 'rpos_activity_group_sync',
         // signing in with Google (migrations/0048, core/Google, core/GoogleLinks)
         'google' => 'rpos_activity_group_google',
+        // the shop's incoming webhooks (#382, modules/webhooks, core/Hooks)
+        'hook' => 'rpos_activity_group_hook',
     ];
 
     /** Every action core/Activity is called with, and its name on the screen */
@@ -66,6 +68,16 @@ final class Activity_list
         'google.refused' => 'rpos_activity_action_google_refused',
         'google.password_reset' => 'rpos_activity_action_google_password_reset',
         'google.session_ended' => 'rpos_activity_action_google_session_ended',
+        // the shop's incoming webhooks (#382, Office > Webhooks): a hook made, changed, switched, deleted; a call run again; a payment's
+        // reference noted on a sale
+        'hook.created' => 'rpos_activity_action_hook_created',
+        'hook.changed' => 'rpos_activity_action_hook_changed',
+        'hook.secret_rotated' => 'rpos_activity_action_hook_secret_rotated',
+        'hook.turned_on' => 'rpos_activity_action_hook_turned_on',
+        'hook.turned_off' => 'rpos_activity_action_hook_turned_off',
+        'hook.deleted' => 'rpos_activity_action_hook_deleted',
+        'hook.replayed' => 'rpos_activity_action_hook_replayed',
+        'sale.payment_ref' => 'rpos_activity_action_sale_payment_ref',
         'sale.completed' => 'rpos_activity_action_sale_completed',
         'sale.returned' => 'rpos_activity_action_sale_returned',
         'sale.suspended' => 'rpos_activity_action_sale_suspended',

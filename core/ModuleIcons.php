@@ -50,6 +50,8 @@ final class ModuleIcons
         'phones' => ['smartphone', '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>'],
         // Devices (radiance-pos-apps#6), radiance-pos's own page on the Office tiles: the PCs paired with the shop
         'devices' => ['monitor-smartphone', '<path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8"/><path d="M10 19v-3.96 3.15"/><path d="M7 19h5"/><rect width="6" height="10" x="16" y="12" rx="2"/>'],
+        // Webhooks (#382), radiance-pos's own page on the Office tiles: the shop's incoming webhooks
+        'webhooks' => ['webhook', '<path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/><path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06"/><path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8"/>'],
         // the time clock (#173), radiance-pos's own page on the Office tiles
         'clock' => ['clock', '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'],
         // the shop's setup (#91, #95) and Sinag's setup list on Home (#158; its card in Home's "For you", #179)

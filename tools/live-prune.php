@@ -13,6 +13,8 @@ declare(strict_types=1);
  *   category only. system and memos are permament - so as the warning."): UPDATE notices made before the shop's
  *   retention (Settings > General, rpos_notice_update_months: 1 to 24, 6 when not set), with their recipients
  *   (Notice_store::expire_updates). SYSTEM, MEMO, WARNING and EMPLOYEE notices are never touched.
+ * - the incoming webhooks' deliveries (#382, core/Hooks/Hooks::prune): those received more than 30 days ago, and the replay
+ *   nonces and per-minute counts nothing needs any more.
  * Nothing else of the shop is touched. All in batches with a pause between (a cashier's sale never waits long); event
  * and notice ids are never reused.
  *   php tools/live-prune.php <pos.sqlite>
@@ -59,6 +61,11 @@ function rpos_live_prune(Db $db, string $shop_dir, ?int $now = null): array
         $before = date('Y-m-d H:i:s', (int) strtotime('-' . $months . ' months', $now));
         $gone = (new Notice_store($db))->expire_updates($before);
         $lines[] = "update notices older than $months months: $gone deleted";
+    }
+
+    if ($has('rpos_hook_deliveries') && $has('rpos_hook_nonces') && $has('rpos_hook_rate')) {
+        $gone = Radiance\Hooks\Hooks::prune($db, $now);
+        $lines[] = 'webhook deliveries older than ' . Radiance\Hooks\Hooks::KEEP_DAYS . " days: $gone deleted";
     }
 
     return $lines ?: ['no live tables yet'];
