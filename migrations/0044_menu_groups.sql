@@ -9,6 +9,12 @@
 -- Office itself (#177's AUTOMATIC: given with any module that shows in Office) is given to whoever holds one of those
 -- modules without it, so a module that leaves the main menu is still reached, through Office.
 
+-- First: grants of an employee or a permission that no longer exists (left by an import or by a delete made with foreign
+-- keys off) grant nothing, but the UPDATE below re-checks each changed row's foreign keys and would fail on them. They go
+-- first (2026-11-18: a closed account's file had two, and its failed migration held back every paying shop's release).
+DELETE FROM "grants" WHERE "person_id" NOT IN (SELECT "person_id" FROM "employees")
+    OR "permission_id" NOT IN (SELECT "permission_id" FROM "permissions");
+
 UPDATE "grants" SET "menu_group" = CASE "permission_id"
         WHEN 'home' THEN 'both'
         WHEN 'office' THEN 'home'
