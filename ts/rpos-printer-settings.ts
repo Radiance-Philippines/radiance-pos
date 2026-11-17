@@ -63,6 +63,8 @@
                 text += ' ' + missing.map(function (k) { return fill(words.noapi, { api: APIS[k] }); }).join(' ');
             }
             status.textContent = text;
+            // a refusal or an error reads in red (the theme's danger ink)
+            status.style.color = sentence !== null && !busy && !none ? 'var(--r-danger-ink, #b91c1c)' : '';
             buttons.forEach(function (b, i) { b.disabled = busy || missing.indexOf(KINDS[i]) >= 0; });
             test.disabled = busy || !saved || none;
             forget.disabled = busy || !saved;
@@ -82,7 +84,7 @@
             } else if (name === 'NotAllowedError') {
                 sentence = words.denied || '';
             } else {
-                sentence = fill(words.error, { error: name ? name + ': ' + why : why });
+                sentence = fill(words.error, { error: (name ? name + ': ' + why : why).replace(/[.\s]+$/, '') });
             }
         };
 

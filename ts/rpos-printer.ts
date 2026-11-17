@@ -215,12 +215,27 @@
         } catch (e) { return null; } // a logo that can't be drawn (cross-origin): the receipt prints without it
     };
 
+    // a page with no toast system (a reading, a slip): the same words in a soft red note at the top, once, for a few seconds;
+    // print_hide keeps it off the paper of the window.print() that follows
+    var banner = function (text: string) {
+        var old = document.getElementById('rpos-direct-note');
+        if (old) { old.remove(); }
+        var note = document.createElement('div');
+        note.id = 'rpos-direct-note';
+        note.className = 'print_hide';
+        note.setAttribute('role', 'alert');
+        note.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);max-width:90vw;padding:10px 16px;border-radius:14px;'
+            + 'background:#fee2e2;color:#7f1d1d;border:1px solid #fca5a5;box-shadow:0 4px 14px rgba(0,0,0,.15);font:14px/1.4 sans-serif;z-index:99999';
+        note.textContent = text;
+        document.body.appendChild(note);
+        window.setTimeout(function () { note.remove(); }, 8000);
+    };
     // the page's own words for a failed print (data-rpos-direct-failed on #rpos-receipt-page), then the reason
     var failed = function (e: Any) {
         var page = document.querySelector('[data-rpos-direct-failed]');
         var words = (page && page.getAttribute('data-rpos-direct-failed')) || 'Could not print straight to the printer.';
         var text = words + ' (' + message(e) + ')';
-        if (window.rposToast) { window.rposToast(text, 'danger'); } else { console.error(text); alert(text); }
+        if (window.rposToast) { window.rposToast(text, 'danger'); } else { banner(text); }
     };
 
     /** Sends bytes to the chosen printer; `prompt`: a tap is behind this call (the browser may ask which printer) */
