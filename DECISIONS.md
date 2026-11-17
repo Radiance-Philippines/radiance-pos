@@ -747,7 +747,13 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   name and address in app_config, branches, items, categories, suppliers' company names). Not in the file, so not touched: the referral
   and training request files in the tenant folder. The Annex B locks (a completed sale, its buyer, the activity log, voids,
   returns, e-wallet entries, punches, punch fixes: their `__no_update`/`__locked_update` triggers) are dropped and recreated from
-  their own SQL inside the sanitizer's one transaction; a failed run keeps nothing.
+  their own SQL inside the sanitizer's one transaction; a failed run keeps nothing. A Z/X reading's name is replaced only where
+  it is the exact "first last" string; a "Last, First" or first-name-only line stays (PM review: fine for now). Many usernames
+  are names (e.g. `dianamay.<shop>`); they stay, per the owner's ruling.
+- **The sanitizer refuses anything but a staging copy** (PM review): `tools/staging-sanitize.php` ships in every release, also
+  to Hostinger, so its command line rewrites a file only when the file is inside the tenant dir, the tenant dir is under
+  `/srv/data/staging/`, the radiance-pos home holding that dir has the `STAGING` marker, and the host is ribs02 (tests replace
+  the root and skip the host with `RPOS_STAGING_SANITIZE_TEST_ROOT`; the marker is always required).
 - **Device secrets**: nothing paired with the real shop works on staging. Deleted: phones, phone links and signatures, the push queue,
   devices, their people tokens, links, signatures and copies, clock devices, web passes, passkeys and their challenges, Google links;
   cleared: the BIR machine's `device_token`, `rpos_person_auth.user_handle`. The staging `.env` gets a NEW `ENCRYPTION_KEY`.

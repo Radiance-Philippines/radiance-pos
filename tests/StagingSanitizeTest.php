@@ -382,8 +382,15 @@ final class StagingSanitizeTest extends TestCase
     public function test_the_command_line(): void
     {
         $this->db = new PDO('sqlite::memory:'); // close ours so the file is free
-        $run = fn (string $dir, string $hash): array => (function () use ($dir, $hash): array {
-            exec('RPOS_STAGING_PASSWORD_HASH=' . escapeshellarg($hash) . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/tools/staging-sanitize.php') . ' ' . escapeshellarg($dir) . ' 2>&1', $out, $code);
+        // the command only touches a marked staging copy (see the next test): the fixture moves into that layout
+        $root = sys_get_temp_dir() . '/rpos-sanitize-cli-' . bin2hex(random_bytes(4));
+        mkdir($root . '/radiance-pos/tenants', 0777, true);
+        file_put_contents($root . '/radiance-pos/STAGING', '');
+        $moved = $root . '/radiance-pos/tenants/' . basename($this->dir);
+        rename($this->dir, $moved);
+        $this->dir = $moved; // tearDown removes it
+        $run = fn (string $dir, string $hash): array => (function () use ($dir, $hash, $root): array {
+            exec('RPOS_STAGING_SANITIZE_TEST_ROOT=' . escapeshellarg($root) . ' RPOS_STAGING_PASSWORD_HASH=' . escapeshellarg($hash) . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/tools/staging-sanitize.php') . ' ' . escapeshellarg($dir) . ' 2>&1', $out, $code);
 
             return [$code, implode("\n", $out)];
         })();
@@ -397,5 +404,57 @@ final class StagingSanitizeTest extends TestCase
         [$code, $said] = $run($this->dir, $this->hash);
         $this->assertSame(2, $code);
         $this->assertStringContainsString('does not say RPOS_STAGING=1', $said);
+        exec('rm -rf ' . escapeshellarg($root));
+    }
+
+    /** The CLI refuses anything but a staging copy (PM review): each guard on its own, and the file stays byte for byte */
+    public function test_the_command_refuses_anything_but_a_marked_staging_copy(): void
+    {
+        $root = sys_get_temp_dir() . '/rpos-sanitize-root-' . bin2hex(random_bytes(4));
+        $home = $root . '/radiance-pos';
+        $tenant = $home . '/tenants/shop';
+        $elsewhere = sys_get_temp_dir() . '/rpos-sanitize-elsewhere-' . bin2hex(random_bytes(4));
+        mkdir($tenant, 0777, true);
+        mkdir($elsewhere . '/radiance-pos/tenants/shop', 0777, true);
+        $this->db->exec('PRAGMA wal_checkpoint(TRUNCATE)');
+        foreach ([$tenant, $elsewhere . '/radiance-pos/tenants/shop'] as $d) {
+            copy($this->dir . '/pos.sqlite', $d . '/pos.sqlite');
+            copy($this->dir . '/.env', $d . '/.env');
+        }
+        $outside = $root . '/other.sqlite';
+        copy($this->dir . '/pos.sqlite', $outside);
+        $run = function (string $dir, string $file, bool $test_root = true): array {
+            $env = 'RPOS_STAGING_PASSWORD_HASH=' . escapeshellarg($this->hash) . ($test_root ? ' RPOS_STAGING_SANITIZE_TEST_ROOT=' . escapeshellarg(dirname($dir, 3)) : ' RPOS_STAGING_SANITIZE_TEST_ROOT=');
+            exec($env . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/tools/staging-sanitize.php') . ' ' . escapeshellarg($dir) . ' ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+
+            return [$code, implode("\n", $out)];
+        };
+        $same = fn (string $file): string => (string) sha1_file($file);
+        try {
+            $before = $same($tenant . '/pos.sqlite');
+            // 1. no STAGING marker in the home that holds the dir
+            [$code, $said] = $run($tenant, $tenant . '/pos.sqlite');
+            $this->assertSame(2, $code, $said);
+            $this->assertStringContainsString('REFUSED: no STAGING marker', $said);
+            $this->assertSame($before, $same($tenant . '/pos.sqlite'));
+            file_put_contents($home . '/STAGING', '');
+            // 2. a db file outside the tenant dir (e.g. a paying shop's file named next to a staging dir)
+            [$code, $said] = $run($tenant, $outside);
+            $this->assertSame(2, $code, $said);
+            $this->assertStringContainsString('is not inside', $said);
+            $this->assertSame($before, $same($outside));
+            // 3. a tenant dir outside the staging root, even with its own marker
+            file_put_contents($elsewhere . '/radiance-pos/STAGING', '');
+            [$code, $said] = $run($elsewhere . '/radiance-pos/tenants/shop', $elsewhere . '/radiance-pos/tenants/shop/pos.sqlite', false);
+            $this->assertSame(2, $code, $said);
+            $this->assertStringContainsString('REFUSED', $said, 'without the test root: not ribs02, or not under /srv/data/staging/');
+            $this->assertSame($before, $same($elsewhere . '/radiance-pos/tenants/shop/pos.sqlite'));
+            // 4. all guards hold: it runs
+            [$code, $said] = $run($tenant, $tenant . '/pos.sqlite');
+            $this->assertSame(0, $code, $said);
+            $this->assertNotSame($before, $same($tenant . '/pos.sqlite'));
+        } finally {
+            exec('rm -rf ' . escapeshellarg($root) . ' ' . escapeshellarg($elsewhere));
+        }
     }
 }

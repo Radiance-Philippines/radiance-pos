@@ -338,6 +338,41 @@ function rpos_staging_sanitize(PDO $db, string $password_hash, string $prefix = 
     return $done;
 }
 
+/**
+ * The CLI rewrites a file only when it is a staging copy on ribs02 (PM review): this tool ships in every release, also to
+ * Hostinger, and a wrong <db file> would rewrite a paying shop's names, passwords and time clock. null = allowed, else why
+ * not. All must hold: the file inside the tenant dir; the tenant dir under /srv/data/staging/; the STAGING marker in the
+ * radiance-pos home that holds that dir (<home>/tenants/<slug>, so the marker belongs to this very tree, not to an env);
+ * the host is ribs02. Tests only: RPOS_STAGING_SANITIZE_TEST_ROOT stands in for /srv/data/staging and skips the host;
+ * the marker is always required.
+ */
+function rpos_staging_sanitize_refusal(string $dir, string $file): ?string
+{
+    require_once dirname(__DIR__) . '/core/Staging.php';
+    $test_root = (string) getenv('RPOS_STAGING_SANITIZE_TEST_ROOT');
+    $root = $test_root !== '' ? realpath($test_root) : '/srv/data/staging';
+    if ($root === false) {
+        return "the test root $test_root does not exist";
+    }
+    $host = php_uname('n');
+    if ($test_root === '' && $host !== 'ribs02') {
+        return "this host is $host, not ribs02";
+    }
+    $real_dir = realpath($dir);
+    if ($real_dir === false || !str_starts_with($real_dir . '/', rtrim($root, '/') . '/')) {
+        return "$dir is not under $root/";
+    }
+    $real_file = realpath($file);
+    if ($real_file === false || !str_starts_with($real_file, $real_dir . '/')) {
+        return "$file is not inside $dir";
+    }
+    if (!\Radiance\Staging::marked(dirname($real_dir, 2))) {
+        return 'no STAGING marker in ' . dirname($real_dir, 2) . ' (deploy/staging-deploy.sh makes it, only on ribs02)';
+    }
+
+    return null;
+}
+
 function rpos_staging_sanitize_main(array $argv): int
 {
     $dir = rtrim($argv[1] ?? '', '/');
@@ -345,6 +380,12 @@ function rpos_staging_sanitize_main(array $argv): int
     $file = ($argv[2] ?? '') !== '' ? $argv[2] : $dir . '/pos.sqlite';
     if ($dir === '' || !is_file($file) || $hash === '') {
         fwrite(STDERR, "usage: RPOS_STAGING_PASSWORD_HASH='<bcrypt>' php tools/staging-sanitize.php <tenant dir> [<db file>]\n");
+
+        return 2;
+    }
+    $why = rpos_staging_sanitize_refusal($dir, $file);
+    if ($why !== null) {
+        fwrite(STDERR, "staging-sanitize: REFUSED: $why\n");
 
         return 2;
     }
