@@ -234,6 +234,7 @@ final class FeaturesTest extends TestCase
             $this->assertContains('item_kits', $home, 'a feature that is on stays');
             $this->assertContains('sales', $home);
             $this->assertContains('reports', $office);
+            $this->assertContains('reports', $home, 'Reports is on the main menu too (#390)');
             foreach (['giftcards', 'expenses', 'expenses_categories', 'notices'] as $module) {
                 $this->assertFalse(Radiance\Grants::has_module($db, 2, $module), $module);
                 $this->assertFalse(Radiance\Grants::has($db, 2, $module), $module);
