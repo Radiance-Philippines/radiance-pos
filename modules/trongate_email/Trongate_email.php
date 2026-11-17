@@ -209,6 +209,9 @@ class Trongate_email {
      * Connect to the SMTP server.
      */
     private function smtp_connect(): bool {
+        if (\Radiance\Staging::refuse('smtp ' . $this->smtp_host)) {
+            return false;
+        }
         $host = $this->smtp_host;
 
         if ($this->smtp_secure === 'ssl') {

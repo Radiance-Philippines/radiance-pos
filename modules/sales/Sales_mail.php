@@ -111,6 +111,10 @@ final class Sales_mail
             return false;
         }
         $message = $this->message($to, $subject, $html);
+        // staging: only a capture folder takes mail (config/config.php forces one); never smtp, sendmail or mail()
+        if ($this->transport === null && \Radiance\Staging::refuse('mail to ' . $to)) {
+            return false;
+        }
         try {
             if ($this->transport !== null) {
                 return (bool) ($this->transport)($message);

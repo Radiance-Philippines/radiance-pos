@@ -122,6 +122,10 @@ function rpos_forward_shops(string $tenants): array
 /** @return array{0: int, 1: string|false} the HTTP status (0: no answer) and the body */
 function rpos_forward_http(string $method, string $url, string $body, array $headers, int $timeout): array
 {
+    require_once dirname(__DIR__) . '/core/Staging.php';
+    if (\Radiance\Staging::refuse('live-forward ' . $url)) { // fail closed: the STAGING marker file counts, no env needed
+        return [0, false];
+    }
     $lines = ['Content-Type: application/json'];
     foreach ($headers as $k => $v) {
         $lines[] = $k . ': ' . $v;

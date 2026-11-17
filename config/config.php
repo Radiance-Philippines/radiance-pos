@@ -31,6 +31,13 @@ if (ENV === 'demo' && defined('RPOS_TENANT') && RPOS_TENANT === 'demo' && define
         exit;
     }
 }
+// the staging copy (RPOS_STAGING=1, core/Staging; radiance-flow#16): fail-closed, no mail path may send. Mail is written to
+// <shop folder>/mail-capture whatever the .env says (a different capture folder is replaced); the code that goes out
+// by HTTP or SMTP asks Radiance\Staging::refuse() first. Without a tenant folder there is nowhere to capture: no mail
+if (\Radiance\Staging::on($rpos_env)) {
+    $rpos_env['RPOS_MAIL_CAPTURE'] = (defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR : sys_get_temp_dir() . '/rpos-staging') . '/mail-capture';
+    $GLOBALS['rpos_env'] = $rpos_env;
+}
 define('DEFAULT_MODULE', 'home');
 define('DEFAULT_METHOD', 'index');
 define('MODULE_ASSETS_TRIGGER', '_module');
