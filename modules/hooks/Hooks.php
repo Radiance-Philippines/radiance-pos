@@ -15,7 +15,7 @@ use Radiance\Lang;
  *   Authorization          Bearer <secret>, for a hook made with the bearer mode instead
  * Answers: 202 {"ok":true,"id":<delivery>,"status":"done|failed|ignored"}; {"ok":false,"error":"<word>"} with 401, 404 (a hook
  * that is not there or is off: the same), 405, 409 (seen before), 413 (over 1 MB), 429 (Retry-After), 503 (the shop is closed
- * or in maintenance). JSON or an urlencoded form, up to 1 MB. The shop's mode applies as it does to the phone app.
+ * or in maintenance). JSON or an urlencoded form, up to 1 MB. Before anything else, 120 calls a minute from one address (429). The shop's mode applies as it does to the phone app.
  */
 class Hooks extends Trongate
 {
@@ -34,6 +34,11 @@ class Hooks extends Trongate
         }
         header('Cache-Control: no-store');
         header('Content-Type: application/json; charset=utf-8');
+        // the cheap limit first (core/Hooks/IpLimit): before any database work or body read, and every call counts, replays too
+        if (\Radiance\Hooks\IpLimit::over(defined('RPOS_TENANT') ? (string) RPOS_TENANT : '', (string) ($_SERVER['REMOTE_ADDR'] ?? ''))) {
+            header('Retry-After: ' . (60 - time() % 60));
+            $this->reply(429, ['ok' => false, 'error' => 'limited']);
+        }
         $db = new Db();
         if ($db->driver() !== 'sqlite') {
             $this->reply(404, ['ok' => false, 'error' => 'not_found']);
@@ -54,7 +59,8 @@ class Hooks extends Trongate
         }
         $id = strtolower(explode('?', (string) (SEGMENTS[3] ?? ''))[0]);
         $length = isset($_SERVER['CONTENT_LENGTH']) && ctype_digit((string) $_SERVER['CONTENT_LENGTH']) ? (int) $_SERVER['CONTENT_LENGTH'] : null;
-        $body = $length !== null && $length > Receiver::MAX_BODY ? '' : (string) stream_get_contents(fopen('php://input', 'rb'), Receiver::MAX_BODY + 1);
+        // read only once the hook is found and on (Receiver::handle calls it): an address that is not a hook never costs a body read
+        $body = static fn (): string => (string) stream_get_contents(fopen('php://input', 'rb'), Receiver::MAX_BODY + 1);
         $headers = [];
         foreach ($_SERVER as $key => $value) {
             if (is_string($value) && (str_starts_with((string) $key, 'HTTP_') || $key === 'CONTENT_TYPE')) {

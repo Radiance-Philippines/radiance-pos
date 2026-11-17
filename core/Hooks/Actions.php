@@ -14,7 +14,8 @@ use Radiance\Pos\SqliteStore;
  * payload's fields to it with dotted paths (core/Hooks/Path):
  *
  *   order        a held sale for the counter. Lines come from a list in the payload (items), each with an item (its
- *                item number or id), a quantity and, if mapped, a price. It is saved exactly as the register's On hold
+ *                item number or id) and a quantity; the price is always the shop's own (a price in the payload is ignored, the
+ *                shop's normal rules apply when the cashier resumes it). It is saved exactly as the register's On hold
  *                saves one: sale_status suspended, sale_type POS, no payment, no taxes, no stock moved, no number. NOTHING
  *                BECOMES A SALE BY ITSELF: a cashier resumes it from the register's On hold list and rings it up, and the
  *                BIR receipt is issued then (a plain hold is its cashier's own, #218: it is held for assign_to, else for
@@ -37,7 +38,7 @@ final class Actions
 
     /** The mapping keys of each action: key => [required, is a path (else a plain value)] */
     public const FIELDS = [
-        self::ORDER => ['items' => [true, true], 'item' => [true, true], 'qty' => [false, true], 'price' => [false, true], 'reference' => [false, true], 'customer' => [false, true], 'note' => [false, true], 'assign_to' => [false, false]],
+        self::ORDER => ['items' => [true, true], 'item' => [true, true], 'qty' => [false, true], 'reference' => [false, true], 'customer' => [false, true], 'note' => [false, true], 'assign_to' => [false, false]],
         self::NOTICE => ['title' => [true, true], 'message' => [true, true]],
         self::PAYMENT_REF => ['sale' => [true, true], 'reference' => [true, true], 'amount' => [false, true], 'provider' => [false, true], 'note' => [false, true]],
     ];
@@ -48,7 +49,7 @@ final class Actions
     /**
      * @param array<string, mixed> $hook the rpos_hooks row
      * @param array<mixed> $payload
-     * @return array{ok: bool, result: string, ref: string}
+     * @return array{ok: bool, result: string, ref: string, reference?: ?string}
      */
     public static function run(object $db, array $hook, array $payload, bool $dry = false): array
     {
@@ -152,18 +153,9 @@ final class Actions
                 }
                 $quantity = $parsed;
             }
-            $price = null;
-            if (!empty($mapping['price'])) {
-                // a line with no price at that path takes the item's price in the shop; one that is there must be a price
-                $text = Path::text($row, $mapping['price']);
-                $price = $text === null ? null : Num::parse_text($text);
-                if ($text !== null && ($price === null || $price->sign() < 0 || $price->gt(100000000))) {
-                    return self::fail('line_bad_price', (string) $number, (string) ($mapping['price'] ?? ''));
-                }
-            }
             $names[] = (string) $item['name'] . ' × ' . $quantity->text();
             $discount = Num::zero();
-            $cart->add_item((string) $item['item_id'], $quantity, $location, $discount, Line::PERCENT, Cart::PRICE_MODE_STANDARD, null, null, $price, null, null, false, null);
+            $cart->add_item((string) $item['item_id'], $quantity, $location, $discount, Line::PERCENT, Cart::PRICE_MODE_STANDARD, null, null, null, null, null, false, null);
         }
         $reference = Path::text($payload, $mapping['reference'] ?? null);
         $customer = Path::text($payload, $mapping['customer'] ?? null);
@@ -178,13 +170,27 @@ final class Actions
         if ($dry) {
             return self::done('rpos_hooks_would_hold', '', $summary);
         }
+        // one order, one hold: the same order number (the mapped reference) held before by this hook gives that hold back, never a second
+        if ($reference !== null) {
+            $first = $db->value("SELECT action_ref FROM {rpos_hook_deliveries} WHERE hook_id = :h AND reference = :r AND status = 'done' AND action_ref LIKE 'sale:%' ORDER BY delivery_id LIMIT 1",
+                ['h' => $hook['hook_id'] ?? '', 'r' => mb_substr($reference, 0, 100)]);
+            if ($first !== null) {
+                $done = self::done('rpos_hooks_held_again', (string) $first, substr((string) $first, 5), $reference);
+                $done['reference'] = $reference;
+
+                return $done;
+            }
+        }
         $saver = new SaveRows($shop, $store, date('Y-m-d H:i:s'));
         $id = $saver->save(-1, SaveRows::SUSPENDED, array_values($cart->lines), -1, $person, $comment, null, null, null, SaveRows::SALE_TYPE_POS, [], [[], []]);
         if ($id === -1) {
             return self::fail('not_held');
         }
 
-        return self::done('rpos_hooks_held', 'sale:' . $id, (string) $id, $summary);
+        $done = self::done('rpos_hooks_held', 'sale:' . $id, (string) $id, $summary);
+        $done['reference'] = $reference;
+
+        return $done;
     }
 
     /**

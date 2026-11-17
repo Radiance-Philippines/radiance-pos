@@ -15,7 +15,8 @@ use Radiance\Staging;
  *   401  the signature (hmac: HMAC-SHA256 of "<X-Radiance-Timestamp>.<raw body>" with the secret, header
  *        X-Radiance-Signature: sha256=<hex>) or the bearer token is wrong, or the timestamp is more than 5 minutes off
  *   429  the hook has had its limit of calls this minute (Retry-After)
- *   409  this delivery's nonce (X-Radiance-Nonce, else X-Radiance-Delivery, else the signature itself) was seen before
+ *   409  the call was seen before (replay_keys: the signature, or for a secret-token hook the body's hash, within 24 hours; a
+ *        nonce or delivery id the sender sends counts too, in addition)
  *   202  stored: the delivery is on the list, and its action has been tried (done / failed with the reason) or, on the
  *        staging copy, left alone (ignored: it never acts, never calls out)
  * Nothing unauthenticated is stored but a small note of a wrong signature (no body), at most 5 a minute per hook, so a
@@ -28,8 +29,8 @@ final class Receiver
     public const LIMIT_PER_MINUTE = 60;
     /** How far the timestamp may be from this server's clock, seconds */
     public const SKEW = 300;
-    /** How long a nonce is remembered, seconds: past the skew, a replay fails on its timestamp anyway */
-    public const NONCE_KEEP = 900;
+    /** How long a replay key is remembered, seconds: a day (a secret-token hook has no timestamp, so its body hash needs it; a signed one fails on its timestamp after 5 minutes anyway) */
+    public const NONCE_KEEP = 86400;
     /** The notes of a wrong signature kept a minute per hook */
     public const BAD_PER_MINUTE = 5;
     public const ID = '/^[a-f0-9]{24}$/';
@@ -48,35 +49,43 @@ final class Receiver
         if (strtoupper($req['method']) !== 'POST') {
             return self::answer(405, 'method', ['Allow: POST']);
         }
-        if (strlen($req['body']) > self::MAX_BODY || ($req['length'] ?? 0) > self::MAX_BODY) {
+        // a length declared too big is refused before anything is read; the body itself is read only now, for a hook that is there
+        // and on (a closure from the controller: php://input is never touched for an address that is not a hook)
+        if (($req['length'] ?? 0) > self::MAX_BODY) {
             return self::answer(413, 'too_big');
         }
+        $body = $req['body'] instanceof \Closure ? (string) ($req['body'])() : (string) $req['body'];
+        if (strlen($body) > self::MAX_BODY) {
+            return self::answer(413, 'too_big');
+        }
+        $req['body'] = $body;
         $headers = $req['headers'];
-        $why = self::authenticate($hook, $headers, $req['body'], $now);
+        $why = self::authenticate($hook, $headers, $body, $now);
         if ($why !== null) {
             self::note_bad($db, $hook, $req, $why, $now);
 
             return self::answer(401, 'unauthorized');
         }
         $minute = intdiv($now, 60);
-        if (self::hits($db, (string) $hook['hook_id'], $minute, 'ok') >= self::LIMIT_PER_MINUTE) {
-            return self::answer(429, 'limited', ['Retry-After: ' . (60 - $now % 60)]);
-        }
-        $nonce = trim($headers['x-radiance-nonce'] ?? '') ?: trim($headers['x-radiance-delivery'] ?? '');
-        if ($nonce === '' && (string) $hook['auth_mode'] === 'hmac') {
-            $nonce = trim($headers['x-radiance-signature'] ?? '');
-        }
-        $id = $db->transaction(static function (object $db) use ($hook, $req, $headers, $nonce, $now, $minute): ?int {
-            if ($nonce !== '') {
-                $db->exec('DELETE FROM {rpos_hook_nonces} WHERE at < :old', ['old' => $now - self::NONCE_KEEP]);
-                $seen = $db->exec('INSERT OR IGNORE INTO {rpos_hook_nonces} (hook_id, nonce_hash, at) VALUES (:h, :n, :at)',
-                    ['h' => $hook['hook_id'], 'n' => hash('sha256', $nonce), 'at' => $now]);
-                if ($seen === 0) {
-                    return null;
+        $keys = self::replay_keys($hook, $headers, $body);
+        // one transaction (the write lock first): the minute's count goes up only while there is room (an UPSERT with a condition,
+        // so two calls at the limit cannot both get in), THEN the replay keys are looked up; a refused replay is counted too
+        $id = $db->transaction(static function (object $db) use ($hook, $req, $headers, $keys, $now, $minute, $body): int|string {
+            $db->exec('DELETE FROM {rpos_hook_nonces} WHERE at < :old', ['old' => $now - self::NONCE_KEEP]);
+            $room = $db->exec("INSERT INTO {rpos_hook_rate} (hook_id, minute, kind, hits) VALUES (:h, :m, 'ok', 1) ON CONFLICT (hook_id, minute, kind) DO UPDATE SET hits = hits + 1 WHERE hits < :limit",
+                ['h' => $hook['hook_id'], 'm' => $minute, 'limit' => self::LIMIT_PER_MINUTE]);
+            if ($room === 0) {
+                return 'limited';
+            }
+            $db->exec('DELETE FROM {rpos_hook_rate} WHERE minute < :old', ['old' => $minute - 60]);
+            foreach ($keys as $key) {
+                if ($db->value('SELECT 1 FROM {rpos_hook_nonces} WHERE hook_id = :h AND nonce_hash = :n', ['h' => $hook['hook_id'], 'n' => hash('sha256', $key)]) !== null) {
+                    return 'replay';
                 }
             }
-            self::count($db, (string) $hook['hook_id'], $minute, 'ok');
-            $db->exec('DELETE FROM {rpos_hook_rate} WHERE minute < :old', ['old' => $minute - 60]);
+            foreach ($keys as $key) {
+                $db->exec('INSERT INTO {rpos_hook_nonces} (hook_id, nonce_hash, at) VALUES (:h, :n, :at)', ['h' => $hook['hook_id'], 'n' => hash('sha256', $key), 'at' => $now]);
+            }
             $at = date('Y-m-d H:i:s', $now);
             $db->exec('UPDATE {rpos_hooks} SET last_delivery_at = :at WHERE hook_id = :id', ['at' => $at, 'id' => $hook['hook_id']]);
 
@@ -85,17 +94,42 @@ final class Receiver
                 'received_at' => $at,
                 'ip' => mb_substr($req['ip'], 0, 64),
                 'headers' => self::headers_kept($headers),
-                'body' => $req['body'],
+                'body' => $body,
                 'signature_ok' => 1,
                 'status' => 'stored',
             ]);
         });
-        if ($id === null) {
+        if ($id === 'limited') {
+            return self::answer(429, 'limited', ['Retry-After: ' . (60 - $now % 60)]);
+        }
+        if ($id === 'replay') {
             return self::answer(409, 'replay');
         }
-        $status = self::process($db, $hook, $id, $req['body'], $headers['content-type'] ?? '');
+        $status = self::process($db, $hook, (int) $id, $body, $headers['content-type'] ?? '');
 
-        return ['status' => 202, 'body' => ['ok' => true, 'id' => $id, 'status' => $status]];
+        return ['status' => 202, 'body' => ['ok' => true, 'id' => (int) $id, 'status' => $status]];
+    }
+
+    /**
+     * What makes a call "the same call", whatever headers the sender puts on it (the signature covers only the timestamp and the
+     * body, so a nonce header could be changed by anyone holding a captured request):
+     *   signed hooks: the signature itself, always (a captured request resent with another nonce is the same signature);
+     *   secret-token hooks: the body's own hash, for 24 hours (nothing else in the call is the sender's own).
+     * A delivery id or nonce the sender sends is a second key IN ADDITION: seen before, it is a replay too (a resend of the same
+     * delivery that was signed again).
+     * @param array<string, mixed> $hook
+     * @param array<string, string> $headers
+     * @return list<string>
+     */
+    public static function replay_keys(array $hook, array $headers, string $body): array
+    {
+        $keys = [(string) $hook['auth_mode'] === 'hmac' ? 'sig:' . strtolower(substr(trim($headers['x-radiance-signature'] ?? ''), 7)) : 'body:' . hash('sha256', $body)];
+        $own = trim($headers['x-radiance-nonce'] ?? '') ?: trim($headers['x-radiance-delivery'] ?? '');
+        if ($own !== '') {
+            $keys[] = 'id:' . $own;
+        }
+
+        return $keys;
     }
 
     /**
@@ -120,17 +154,20 @@ final class Receiver
             $r = Actions::run($db, $hook, $data);
         } catch (\Throwable $e) {
             error_log('radiance-pos hooks: delivery ' . $delivery_id . ' of hook ' . $hook['hook_id'] . ' failed: ' . $e->getMessage());
-            $r = ['ok' => false, 'result' => Actions::code('rpos_hooks_why_error'), 'ref' => ''];
+            $r = ['ok' => false, 'result' => Actions::code('rpos_hooks_why_error'), 'ref' => '', 'reference' => null];
         }
         $status = $r['ok'] ? 'done' : 'failed';
-        self::finish($db, $delivery_id, $status, $r['result'], $r['ref'], $replay_by);
+        self::finish($db, $delivery_id, $status, $r['result'], $r['ref'], $replay_by, $r['reference'] ?? null);
 
         return $status;
     }
 
-    private static function finish(object $db, int $id, string $status, string $result, string $ref, ?int $replay_by): void
+    private static function finish(object $db, int $id, string $status, string $result, string $ref, ?int $replay_by, ?string $reference = null): void
     {
         $row = ['status' => $status, 'result' => mb_substr($result, 0, 1000), 'action_ref' => mb_substr($ref, 0, 100)];
+        if ($reference !== null) {
+            $row['reference'] = mb_substr($reference, 0, 100);
+        }
         if ($replay_by !== null) {
             $row += ['replayed_at' => date('Y-m-d H:i:s'), 'replayed_by' => $replay_by];
         }

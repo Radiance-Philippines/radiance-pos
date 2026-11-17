@@ -25,7 +25,7 @@
     function copy(button: HTMLElement) {
         var source = document.getElementById(button.getAttribute('data-rpos-wh-copy') || '');
         if (!source) { return; }
-        var text = source instanceof HTMLInputElement ? source.value : (source.textContent || '');
+        var text = source instanceof HTMLInputElement ? source.value : (source.textContent || '').trim();
         var done = function () { toast(button.getAttribute('data-rpos-wh-copied') || ''); };
         var fallback = function () {
             if (source instanceof HTMLInputElement) {

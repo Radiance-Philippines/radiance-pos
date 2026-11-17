@@ -28,7 +28,7 @@ $rpos_hints = [
     Actions::ORDER => 'rpos_hooks_do_order', Actions::NOTICE => 'rpos_hooks_do_notice', Actions::PAYMENT_REF => 'rpos_hooks_do_payment_ref',
 ];
 $rpos_examples = [
-    'items' => 'order.lines', 'item' => 'sku', 'qty' => 'qty', 'price' => 'price', 'reference' => 'order.id', 'customer' => 'customer.name', 'note' => 'note',
+    'items' => 'order.lines', 'item' => 'sku', 'qty' => 'qty', 'reference' => 'order.id', 'customer' => 'customer.name', 'note' => 'note',
     'title' => 'Order {order.id}', 'message' => '{customer.name}: {total}',
 ];
 $rpos_examples_for = [Actions::PAYMENT_REF => ['sale' => 'order.pos', 'reference' => 'payment.id', 'amount' => 'payment.amount', 'provider' => 'payment.method', 'note' => 'payment.note']];
@@ -37,7 +37,7 @@ $rpos_examples_for = [Actions::PAYMENT_REF => ['sale' => 'order.pos', 'reference
     novalidate>
     <h2><?php echo rpos_t($rpos_new ? 'rpos_hooks_new' : 'rpos_hooks_edit_title'); ?></h2>
     <ol class="rpos-wh-steps" aria-label="<?php echo rpos_t('rpos_hooks_steps'); ?>">
-        <?php foreach ([1 => 'rpos_hooks_step_1', 2 => 'rpos_hooks_step_2', 3 => 'rpos_hooks_step_3'] as $rpos_n => $rpos_key) : ?>
+        <?php foreach ([1 => 'rpos_hooks_step_1', 2 => 'rpos_hooks_step_2', 3 => 'rpos_hooks_step_3', 4 => 'rpos_hooks_step_4'] as $rpos_n => $rpos_key) : ?>
         <li data-rpos-wh-dot="<?php echo $rpos_n; ?>"><span class="rpos-wh-dot"><?php echo $rpos_n; ?></span><?php echo rpos_t($rpos_key); ?></li>
         <?php endforeach; ?>
     </ol>
@@ -85,6 +85,10 @@ $rpos_examples_for = [Actions::PAYMENT_REF => ['sale' => 'order.pos', 'reference
     <fieldset class="rpos-wh-step" data-rpos-wh-step="3" hidden>
         <legend><?php echo rpos_t('rpos_hooks_step_3'); ?></legend>
         <p class="rpos-wh-lead"><?php echo rpos_t('rpos_hooks_map_lead'); ?></p>
+        <details class="rpos-wh-dev">
+            <summary><?php echo rpos_icon('chevron-right'); ?><?php echo rpos_t('rpos_hooks_dev'); ?></summary>
+            <p><?php echo rpos_t('rpos_hooks_map_dev'); ?></p>
+        </details>
         <?php foreach (Actions::FIELDS as $rpos_action => $rpos_fields) : ?>
         <div class="rpos-wh-group" data-rpos-wh-group="<?php echo $rpos_action; ?>"<?php echo $values['action'] === $rpos_action ? '' : ' hidden'; ?>>
             <?php foreach ($rpos_fields as $rpos_field => [$rpos_required, $rpos_is_path]) : ?>
@@ -108,6 +112,10 @@ $rpos_examples_for = [Actions::PAYMENT_REF => ['sale' => 'order.pos', 'reference
             <?php endforeach; ?>
         </div>
         <?php endforeach; ?>
+    </fieldset>
+
+    <fieldset class="rpos-wh-step" data-rpos-wh-step="4" hidden>
+        <legend><?php echo rpos_t('rpos_hooks_step_4'); ?></legend>
         <section class="rpos-wh-test" aria-labelledby="rpos-wh-test-title">
             <h3 id="rpos-wh-test-title"><?php echo rpos_t('rpos_hooks_test_title'); ?></h3>
             <p><?php echo rpos_t($has_last ? 'rpos_hooks_test_lead_last' : 'rpos_hooks_test_lead'); ?></p>

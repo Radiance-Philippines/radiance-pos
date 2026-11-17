@@ -66,7 +66,7 @@ class Webhooks extends Trongate
         }
         $made = HookStore::create($this->db, $checked['values'], $this->me);
         Activity::log($this->db, 'hook.created', 'rpos_hooks', $made['hook_id'], $checked['values']['name'] . ' · ' . $checked['values']['action']);
-        $this->toast('success', Lang::line('rpos_hooks_made'));
+        // no toast: the panel that shows the address and the secret is the answer, and a toast would stay over the pages after it
         echo $this->render('secret', ['hook' => HookStore::find($this->db, $made['hook_id']), 'secret' => $made['secret'], 'why' => 'made']);
     }
 
@@ -89,13 +89,13 @@ class Webhooks extends Trongate
         }
         $secret = HookStore::change($this->db, $hook, $checked['values']);
         Activity::log($this->db, 'hook.changed', 'rpos_hooks', (string) $hook['hook_id'], $checked['values']['name'] . ' · ' . $checked['values']['action']);
-        $this->toast('success', Lang::line('rpos_hooks_saved'));
         if ($secret !== null) {
             Activity::log($this->db, 'hook.secret_rotated', 'rpos_hooks', (string) $hook['hook_id'], $checked['values']['name']);
             echo $this->render('secret', ['hook' => HookStore::find($this->db, (string) $hook['hook_id']), 'secret' => $secret, 'why' => 'mode']);
 
             return;
         }
+        $this->toast('success', Lang::line('rpos_hooks_saved'));
         echo $this->render('list', $this->list_data());
     }
 
@@ -112,7 +112,6 @@ class Webhooks extends Trongate
         }
         $secret = HookStore::rotate($this->db, (string) $hook['hook_id']);
         Activity::log($this->db, 'hook.secret_rotated', 'rpos_hooks', (string) $hook['hook_id'], (string) $hook['name']);
-        $this->toast('success', Lang::line('rpos_hooks_rotated'));
         echo $this->render('secret', ['hook' => HookStore::find($this->db, (string) $hook['hook_id']), 'secret' => $secret, 'why' => 'rotated']);
     }
 
@@ -226,7 +225,7 @@ class Webhooks extends Trongate
     {
         $out = [];
         foreach ($mapping as $field => $spec) {
-            if (is_string($spec) && $field !== 'items' && $field !== 'item' && $field !== 'qty' && $field !== 'price') {
+            if (is_string($spec) && $field !== 'items' && $field !== 'item' && $field !== 'qty') {
                 $out[$field] = Path::text($data, $spec);
             }
         }

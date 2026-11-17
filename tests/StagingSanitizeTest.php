@@ -106,7 +106,7 @@ final class StagingSanitizeTest extends TestCase
         $db->exec("INSERT INTO rpos_phone_sigs (sig_hash, phone_id, at) VALUES ('psig', 1, 1)");
         // incoming webhooks (#382): a hook with a sealed secret and a mapping, and what it received (a customer's name and phone in a body)
         $db->exec("INSERT INTO rpos_hooks (hook_id, name, secret, auth_mode, enabled, action, mapping, created_by, created_at, secret_at) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaa', 'Online store', 'SEALED-SECRET-OF-THE-REAL-SHOP', 'hmac', 1, 'order', '{\"items\":\"order.lines\"}', 2, '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
-        $db->exec("INSERT INTO rpos_hook_deliveries (hook_id, received_at, ip, headers, body, signature_ok, status, result, action_ref) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaa', '2026-01-02 00:00:00', '203.0.113.9', '{\"user-agent\":\"Shop/1\"}', '{\"customer\":\"Ana Santos\",\"phone\":\"0917 123 4567\"}', 1, 'done', 'rpos_hooks_held', 'sale:9')");
+        $db->exec("INSERT INTO rpos_hook_deliveries (hook_id, received_at, ip, headers, body, signature_ok, status, result, action_ref, reference) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaa', '2026-01-02 00:00:00', '203.0.113.9', '{\"user-agent\":\"Shop/1\"}', '{\"customer\":\"Ana Santos\",\"phone\":\"0917 123 4567\"}', 1, 'done', 'rpos_hooks_held', 'sale:9', 'A-1001')");
         $db->exec("INSERT INTO rpos_hook_nonces (hook_id, nonce_hash, at) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaa', 'n', 1)");
         $db->exec("INSERT INTO rpos_hook_rate (hook_id, minute, kind, hits) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaa', 1, 'ok', 3)");
 
@@ -349,8 +349,8 @@ final class StagingSanitizeTest extends TestCase
     {
         rpos_staging_sanitize($this->db, $this->hash);
         // every delivery's body, headers, address, result and action reference are blanked; the row stays, so the list reads as a list
-        $row = $this->db->query('SELECT hook_id, received_at, signature_ok, status, body, headers, ip, result, action_ref FROM rpos_hook_deliveries')->fetch(PDO::FETCH_ASSOC);
-        $this->assertSame(['body' => '', 'headers' => '{}', 'ip' => '', 'result' => '', 'action_ref' => ''], array_intersect_key($row, array_flip(['body', 'headers', 'ip', 'result', 'action_ref'])));
+        $row = $this->db->query('SELECT hook_id, received_at, signature_ok, status, body, headers, ip, result, action_ref, reference FROM rpos_hook_deliveries')->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame(['body' => '', 'headers' => '{}', 'ip' => '', 'result' => '', 'action_ref' => '', 'reference' => ''], array_intersect_key($row, array_flip(['body', 'headers', 'ip', 'result', 'action_ref', 'reference'])));
         $this->assertSame(['aaaaaaaaaaaaaaaaaaaaaaaa', '2026-01-02 00:00:00', 1, 'done'], [$row['hook_id'], $row['received_at'], (int) $row['signature_ok'], $row['status']]);
         $this->assertSame(0, (int) $this->value("SELECT COUNT(*) FROM rpos_hook_deliveries WHERE body LIKE '%Ana%' OR body LIKE '%0917%'"));
         // the secret is deleted, the mapping emptied and the hook switched off; the name (a business label) stays

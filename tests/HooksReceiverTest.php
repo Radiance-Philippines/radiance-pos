@@ -18,6 +18,7 @@ final class HooksReceiverTest extends TestCase
     private string $file = '';
     private ?Db $db = null;
     private array $env = [];
+    private int $seq = 0;
 
     protected function setUp(): void
     {
@@ -50,7 +51,8 @@ final class HooksReceiverTest extends TestCase
 
     private function signed(string $secret, string $body, ?int $time = null, string $nonce = 'n-1', array $more = []): array
     {
-        $time ??= self::NOW;
+        // by default every call has its own timestamp (inside the 5 minutes), so its own signature: the signature is what makes a call "the same call"
+        $time ??= self::NOW - 140 + (++$this->seq % 280);
 
         return ['method' => 'POST', 'body' => $body, 'ip' => '203.0.113.5', 'headers' => ['content-type' => 'application/json', 'x-radiance-timestamp' => (string) $time,
             'x-radiance-nonce' => $nonce, 'x-radiance-signature' => 'sha256=' . Receiver::sign($secret, $time, $body), 'user-agent' => 'Shop/1'] + $more];
@@ -88,7 +90,7 @@ final class HooksReceiverTest extends TestCase
         $this->assertSame([401, 'unauthorized'], [$r['status'], $r['body']['error']]);
         $row = $this->db->row('SELECT body, signature_ok, status, result FROM {rpos_hook_deliveries} WHERE hook_id = :id', ['id' => $id]);
         $this->assertSame(['', 0, 'ignored'], [$row['body'], (int) $row['signature_ok'], $row['status']]);
-        $this->assertSame('Refused: the signature does not match the body and secret.', Actions::words($row['result']));
+        $this->assertSame('Refused: the message does not match the secret, so it may not come from the other system.', Actions::words($row['result']));
         // the body signed with another secret, the body changed after signing, no signature, a signature not sha256=
         $other = Receiver::handle($this->db, $id, $this->signed('another-secret', $body, null, 'n-2'), self::NOW);
         $changed = $this->signed($secret, $body, null, 'n-3');
@@ -117,7 +119,7 @@ final class HooksReceiverTest extends TestCase
         }
         $this->assertSame(202, Receiver::handle($this->db, $id, $this->signed($secret, $body, self::NOW - 299, 'edge-a'), self::NOW)['status']);
         $this->assertSame(202, Receiver::handle($this->db, $id, $this->signed($secret, $body, self::NOW + 299, 'edge-b'), self::NOW)['status']);
-        $this->assertSame('Refused: the timestamp is more than 5 minutes from this server\'s clock.', Actions::words((string) $this->db->value("SELECT result FROM {rpos_hook_deliveries} WHERE signature_ok = 0 ORDER BY delivery_id LIMIT 1")));
+        $this->assertSame('Refused: the message is more than 5 minutes off this server\'s clock.', Actions::words((string) $this->db->value("SELECT result FROM {rpos_hook_deliveries} WHERE signature_ok = 0 ORDER BY delivery_id LIMIT 1")));
         // no timestamp, or one that is not a number
         $req = $this->signed($secret, $body, null, 'nots');
         unset($req['headers']['x-radiance-timestamp']);
@@ -126,37 +128,108 @@ final class HooksReceiverTest extends TestCase
         $this->assertSame(401, Receiver::handle($this->db, $id, $req, self::NOW)['status']);
     }
 
-    public function test_a_replay_is_refused_409_and_the_nonce_falls_back_to_delivery_id_then_the_signature(): void
+    public function test_a_replay_is_refused_whatever_nonce_is_put_on_it(): void
     {
         [$id, $secret] = $this->hook();
         $body = '{"event":"x"}';
-        $this->assertSame(202, Receiver::handle($this->db, $id, $this->signed($secret, $body), self::NOW)['status']);
-        $again = Receiver::handle($this->db, $id, $this->signed($secret, $body), self::NOW + 30);
+        $req = $this->signed($secret, $body, self::NOW, 'n-1');
+        $this->assertSame(202, Receiver::handle($this->db, $id, $req, self::NOW)['status']);
+        // the very same request: 409, and not stored again
+        $again = Receiver::handle($this->db, $id, $req, self::NOW + 30);
         $this->assertSame([409, 'replay'], [$again['status'], $again['body']['error']]);
-        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_hook_deliveries} WHERE signature_ok = 1'), 'a replay is not stored again');
-        // a different nonce is a different delivery
-        $this->assertSame(202, Receiver::handle($this->db, $id, $this->signed($secret, $body, self::NOW + 31, 'n-2'), self::NOW + 31)['status']);
-        // X-Radiance-Delivery when there is no nonce
-        $req = $this->signed($secret, $body, null, '', ['x-radiance-delivery' => 'del-7']);
-        unset($req['headers']['x-radiance-nonce']);
-        $this->assertSame(202, Receiver::handle($this->db, $id, $req, self::NOW)['status']);
-        $this->assertSame(409, Receiver::handle($this->db, $id, $req, self::NOW)['status']);
-        // neither: the signature itself, so the very same request is refused the second time and a changed body is not
-        $req = $this->signed($secret, $body, null, '');
-        unset($req['headers']['x-radiance-nonce']);
-        $this->assertSame(202, Receiver::handle($this->db, $id, $req, self::NOW)['status']);
-        $this->assertSame(409, Receiver::handle($this->db, $id, $req, self::NOW)['status']);
-        $other = $this->signed($secret, '{"event":"z"}', null, '');
-        unset($other['headers']['x-radiance-nonce']);
-        $this->assertSame(202, Receiver::handle($this->db, $id, $other, self::NOW)['status']);
-        // a nonce is per hook
+        // the signature covers only the timestamp and the body: a captured request with a FRESH nonce, a delivery id, or none is the same call
+        foreach (['n-2', 'n-3', ''] as $nonce) {
+            $fresh = $req;
+            $fresh['headers']['x-radiance-nonce'] = $nonce;
+            $this->assertSame(409, Receiver::handle($this->db, $id, $fresh, self::NOW + 31)['status'], 'nonce "' . $nonce . '"');
+        }
+        $with_delivery = $req;
+        unset($with_delivery['headers']['x-radiance-nonce']);
+        $with_delivery['headers']['x-radiance-delivery'] = 'brand-new';
+        $this->assertSame(409, Receiver::handle($this->db, $id, $with_delivery, self::NOW + 31)['status']);
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_hook_deliveries} WHERE signature_ok = 1'), 'nothing was stored again');
+        // another timestamp or body is another signature: a new call
+        $this->assertSame(202, Receiver::handle($this->db, $id, $this->signed($secret, $body, self::NOW + 1, 'n-9'), self::NOW + 31)['status'], 'a new timestamp and a new nonce is a new call');
+        $this->assertSame(202, Receiver::handle($this->db, $id, $this->signed($secret, '{"event":"y"}', self::NOW, 'n-10'), self::NOW + 31)['status']);
+        // a provider's own delivery id is used IN ADDITION: the same id on a call signed again (new timestamp) is a resend, refused
+        $one = $this->signed($secret, '{"event":"d"}', self::NOW + 2, '', ['x-radiance-delivery' => 'del-7']);
+        unset($one['headers']['x-radiance-nonce']);
+        $this->assertSame(202, Receiver::handle($this->db, $id, $one, self::NOW + 31)['status']);
+        $resent = $this->signed($secret, '{"event":"d"}', self::NOW + 3, '', ['x-radiance-delivery' => 'del-7']);
+        unset($resent['headers']['x-radiance-nonce']);
+        $this->assertSame(409, Receiver::handle($this->db, $id, $resent, self::NOW + 31)['status'], 'the same delivery id, signed again');
+        // a key is per hook
         [$id2, $secret2] = $this->hook();
-        $this->assertSame(202, Receiver::handle($this->db, $id2, $this->signed($secret2, $body, null, 'n-2'), self::NOW)['status']);
-        // a nonce used with a WRONG signature is not burned: the real call with it still goes through
+        $this->assertSame(202, Receiver::handle($this->db, $id2, $this->signed($secret2, $body, self::NOW, 'n-1'), self::NOW)['status']);
+        // a call refused for its signature burns nothing: the real one with the same headers still goes through
         [$id3, $secret3] = $this->hook();
-        $bad = $this->signed('wrong', $body, null, 'burn');
+        $bad = $this->signed('wrong', $body, self::NOW, 'burn');
         $this->assertSame(401, Receiver::handle($this->db, $id3, $bad, self::NOW)['status']);
-        $this->assertSame(202, Receiver::handle($this->db, $id3, $this->signed($secret3, $body, null, 'burn'), self::NOW)['status']);
+        $this->assertSame(202, Receiver::handle($this->db, $id3, $this->signed($secret3, $body, self::NOW, 'burn'), self::NOW)['status']);
+        // the keys are kept a day, not minutes
+        $this->assertSame(409, Receiver::handle($this->db, $id, $req, self::NOW + 280)['status']);
+    }
+
+    public function test_a_secret_token_hook_takes_the_same_body_once_in_24_hours(): void
+    {
+        [$id, $secret] = $this->hook('bearer');
+        $call = static fn (string $body, string $nonce): array => ['method' => 'POST', 'body' => $body, 'ip' => '203.0.113.5',
+            'headers' => ['content-type' => 'application/json', 'authorization' => 'Bearer ' . $secret, 'x-radiance-nonce' => $nonce]];
+        $this->assertSame(202, Receiver::handle($this->db, $id, $call('{"event":"x"}', 'a'), self::NOW)['status']);
+        $this->assertSame(409, Receiver::handle($this->db, $id, $call('{"event":"x"}', 'a'), self::NOW + 10)['status'], 'the same call');
+        $this->assertSame(409, Receiver::handle($this->db, $id, $call('{"event":"x"}', 'another-nonce'), self::NOW + 10)['status'], 'the same body with a fresh nonce');
+        $nothing = $call('{"event":"x"}', '');
+        unset($nothing['headers']['x-radiance-nonce']);
+        $this->assertSame(409, Receiver::handle($this->db, $id, $nothing, self::NOW + 10)['status'], 'and with no nonce at all');
+        $this->assertSame(202, Receiver::handle($this->db, $id, $call('{"event":"y"}', 'y1'), self::NOW + 10)['status'], 'another body is another call');
+        $this->assertSame(409, Receiver::handle($this->db, $id, $call('{"event":"x"}', 'b'), self::NOW + 23 * 3600)['status'], 'still refused after 23 hours');
+        $this->assertSame(202, Receiver::handle($this->db, $id, $call('{"event":"x"}', 'c'), self::NOW + 25 * 3600)['status'], 'a new call after the day');
+        $this->assertSame(2, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_hook_deliveries} WHERE body = :b', ['b' => '{"event":"x"}']));
+    }
+
+    public function test_the_body_is_not_read_for_a_hook_that_is_not_there_or_is_off(): void
+    {
+        [$id, $secret] = $this->hook();
+        $reads = 0;
+        $lazy = function () use (&$reads, $secret): array {
+            $req = $this->signed($secret, '{"event":"x"}');
+            $req['body'] = static function () use (&$reads): string {
+                $reads++;
+
+                return '{"event":"x"}';
+            };
+
+            return $req;
+        };
+        Receiver::handle($this->db, str_repeat('b', 24), $lazy(), self::NOW);
+        $this->assertSame(0, $reads, 'unknown');
+        Hooks::set_enabled($this->db, $id, false);
+        Receiver::handle($this->db, $id, $lazy(), self::NOW);
+        $this->assertSame(0, $reads, 'off');
+        Hooks::set_enabled($this->db, $id, true);
+        $get = $lazy();
+        $get['method'] = 'GET';
+        Receiver::handle($this->db, $id, $get, self::NOW);
+        $this->assertSame(0, $reads, 'not a POST');
+        $big = $lazy();
+        $big['length'] = Receiver::MAX_BODY + 1;
+        $this->assertSame(413, Receiver::handle($this->db, $id, $big, self::NOW)['status']);
+        $this->assertSame(0, $reads, 'declared too big');
+        Receiver::handle($this->db, $id, $lazy(), self::NOW);
+        $this->assertSame(1, $reads, 'read once, for a hook that is there');
+    }
+
+    public function test_a_refused_replay_counts_against_the_hooks_limit_and_the_limit_holds_at_the_edge(): void
+    {
+        [$id, $secret] = $this->hook();
+        $req = $this->signed($secret, '{"event":"x"}', self::NOW, 'n');
+        $this->assertSame(202, Receiver::handle($this->db, $id, $req, self::NOW)['status']);
+        for ($i = 1; $i < Receiver::LIMIT_PER_MINUTE; $i++) {
+            $this->assertSame(409, Receiver::handle($this->db, $id, $req, self::NOW)['status'], 'replay ' . $i);
+        }
+        $this->assertSame(Receiver::LIMIT_PER_MINUTE, (int) $this->db->value("SELECT hits FROM {rpos_hook_rate} WHERE hook_id = :h AND kind = 'ok'", ['h' => $id]), 'every answered call, replays too, is counted');
+        $this->assertSame(429, Receiver::handle($this->db, $id, $req, self::NOW)['status'], 'the next one is over the limit, even a replay');
+        $this->assertSame(Receiver::LIMIT_PER_MINUTE, (int) $this->db->value("SELECT hits FROM {rpos_hook_rate} WHERE hook_id = :h AND kind = 'ok'", ['h' => $id]), 'the count never goes past the limit');
     }
 
     public function test_an_unknown_hook_and_a_switched_off_hook_answer_the_same(): void
@@ -255,17 +328,17 @@ final class HooksReceiverTest extends TestCase
         $this->assertSame([202, 'failed'], [$r['status'], $r['body']['status']], 'the call is stored and answered; its action did not happen');
         $d = $this->delivery($r['body']['id']);
         $this->assertSame('failed', $d['status']);
-        $this->assertSame('Nothing at text in the call for the message.', Actions::words($d['result']));
+        $this->assertSame('Nothing at text in the message for the message.', Actions::words($d['result']));
         $this->assertSame('', $d['action_ref']);
         // not JSON at all
         $r = Receiver::handle($this->db, $id, $this->signed($secret, 'hello, not data', null, 'n-x'), self::NOW);
         $this->assertSame('failed', $this->delivery($r['body']['id'])['status']);
-        $this->assertSame('The body is not JSON or a form, so nothing could be read from it.', Actions::words($this->delivery($r['body']['id'])['result']));
+        $this->assertSame("The message isn't in a form we can read (JSON or a form), so nothing could be read from it.", Actions::words($this->delivery($r['body']['id'])['result']));
         // a form body is read
         $req = $this->signed($secret, 'event=Hi&text=There', null, 'n-form');
         $req['headers']['content-type'] = 'application/x-www-form-urlencoded';
         $r = Receiver::handle($this->db, $id, $req, self::NOW);
-        $this->assertNotSame('The body is not JSON or a form, so nothing could be read from it.', Actions::words($this->delivery($r['body']['id'])['result']));
+        $this->assertNotSame("The message isn't in a form we can read (JSON or a form), so nothing could be read from it.", Actions::words($this->delivery($r['body']['id'])['result']));
     }
 
     public function test_the_staging_copy_keeps_the_call_and_takes_no_action(): void
@@ -323,7 +396,7 @@ final class HooksReceiverTest extends TestCase
         $this->db->insert('rpos_hook_deliveries', $row(date('Y-m-d H:i:s', self::NOW - 31 * 86400)));
         $this->db->insert('rpos_hook_deliveries', $row(date('Y-m-d H:i:s', self::NOW - 29 * 86400)));
         $this->db->insert('rpos_hook_deliveries', $row(date('Y-m-d H:i:s', self::NOW)));
-        $this->db->exec('INSERT INTO {rpos_hook_nonces} (hook_id, nonce_hash, at) VALUES (:h, :n, :at)', ['h' => $id, 'n' => 'old', 'at' => self::NOW - 3600]);
+        $this->db->exec('INSERT INTO {rpos_hook_nonces} (hook_id, nonce_hash, at) VALUES (:h, :n, :at)', ['h' => $id, 'n' => 'old', 'at' => self::NOW - 2 * 86400]);
         $this->db->exec('INSERT INTO {rpos_hook_nonces} (hook_id, nonce_hash, at) VALUES (:h, :n, :at)', ['h' => $id, 'n' => 'new', 'at' => self::NOW]);
         $this->db->exec("INSERT INTO {rpos_hook_rate} (hook_id, minute, kind, hits) VALUES (:h, :m, 'ok', 1)", ['h' => $id, 'm' => intdiv(self::NOW, 60) - 600]);
         $this->assertSame(1, Hooks::prune($this->db, self::NOW));

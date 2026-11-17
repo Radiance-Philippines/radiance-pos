@@ -16,6 +16,7 @@ $rpos_base = rpos_url('webhooks/deliveries/' . $hook['hook_id']);
     </button>
     <h2><?php echo rpos_e((string) $hook['name']); ?> <small><?php echo rpos_t('rpos_hooks_deliveries_title'); ?></small></h2>
 </div>
+<p class="rpos-wh-privacy"><?php echo rpos_icon('shield'); ?><?php echo rpos_t('rpos_hooks_pd_note'); ?></p>
 <?php if ((int) $hook['enabled'] !== 1) : ?>
 <p class="rpos-note"><?php echo rpos_icon('pause'); ?><?php echo rpos_t('rpos_hooks_is_off'); ?></p>
 <?php endif; ?>
@@ -26,8 +27,8 @@ $rpos_base = rpos_url('webhooks/deliveries/' . $hook['hook_id']);
 </section>
 <?php else : ?>
 <div class="rpos-wh-filters" role="group" aria-label="<?php echo rpos_t('rpos_hooks_filter'); ?>">
-    <?php foreach (['' => 'rpos_hooks_status_all', 'done' => 'rpos_hooks_status_done', 'failed' => 'rpos_hooks_status_failed', 'ignored' => 'rpos_hooks_status_ignored', 'stored' => 'rpos_hooks_status_stored'] as $rpos_s => $rpos_k) : ?>
-    <button type="button" class="rpos-wh-filter<?php echo $status === $rpos_s ? ' is-on' : ''; ?>" hx-get="<?php echo rpos_e($rpos_base . ($rpos_s !== '' ? '?status=' . $rpos_s : '')); ?>" <?php echo $rpos_target; ?><?php echo $status === $rpos_s ? ' aria-pressed="true"' : ' aria-pressed="false"'; ?>><?php echo rpos_t($rpos_k); ?></button>
+    <?php foreach (['' => ['rpos_hooks_status_all', 'list'], 'done' => ['rpos_hooks_status_done', 'ok'], 'failed' => ['rpos_hooks_status_failed', 'warning-sign'], 'ignored' => ['rpos_hooks_status_ignored', 'ban'], 'stored' => ['rpos_hooks_status_stored', 'archive']] as $rpos_s => [$rpos_k, $rpos_i]) : ?>
+    <button type="button" class="rpos-wh-filter<?php echo $status === $rpos_s ? ' is-on' : ''; ?>" hx-get="<?php echo rpos_e($rpos_base . ($rpos_s !== '' ? '?status=' . $rpos_s : '')); ?>" <?php echo $rpos_target; ?><?php echo $status === $rpos_s ? ' aria-pressed="true"' : ' aria-pressed="false"'; ?>><?php echo rpos_icon($rpos_i); ?><?php echo rpos_t($rpos_k); ?></button>
     <?php endforeach; ?>
 </div>
 <?php if ($total === 0) : ?>

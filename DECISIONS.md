@@ -777,10 +777,20 @@ to devices). Code: `core/Hooks/` (Receiver, Actions, Hooks, Path), `modules/hook
 - **Address**: `POST /<shop>/hooks/<hook id>` (24 hex characters, from `config/custom_routing.php` to `hooks/receive/<id>`); no session, no
   CSRF, no sign-in (`modules/guard` lets `hooks` through, as `api` and `sync`); the shop's mode (maintenance, closed) still answers 503.
 - **Auth**: `hmac` (default): header `X-Radiance-Signature: sha256=<hex>`, the HMAC-SHA256 of `<X-Radiance-Timestamp>.<raw body>` with the hook's
-  secret; the timestamp (unix seconds) within +-5 minutes; `X-Radiance-Nonce` (else `X-Radiance-Delivery`, else the signature itself)
-  accepted once per hook (kept 15 minutes: past the skew a replay fails on its timestamp anyway). `bearer`: `Authorization: Bearer <secret>`
-  (a nonce header, when sent, is used once; there is no timestamp). The secret is `rpwh_` + 48 hex characters, sealed with the shop's
+  secret; the timestamp (unix seconds) within +-5 minutes; `X-Radiance-Nonce` (else `X-Radiance-Delivery`)
+  accepted once per hook. `bearer`: `Authorization: Bearer <secret>` (no timestamp). The secret is `rpwh_` + 48 hex characters, sealed with the shop's
   `ENCRYPTION_KEY` by `modules/config/lib/Crypt` (as the SMTP password is), shown once when made or rotated; a shop without a key cannot make a hook.
+- **Replay (PM review, 2026-11-18)**: the signature covers only `<timestamp>.<body>`, so a nonce header proves nothing (anyone holding a captured
+  request can change it). The replay key is therefore ALWAYS the call itself: a signed hook's **signature**, a bearer hook's **sha256 of the body**
+  (24 hours), whatever headers say; a nonce or delivery id the sender sends is a second key in addition, never the only one. Keys are kept 24 hours
+  in `rpos_hook_nonces`. A held-sale hook is also idempotent on its mapped **order number** (`rpos_hook_deliveries.reference`): the same number
+  gives back the first hold, never a second (the body-hash rule covers a hook with no number mapped). Replay (the owner's button) does not
+  bypass that: it does not make a second hold for an order already held.
+- **Before authentication costs anything**: a per-address limit comes first (core/Hooks/IpLimit: 120 calls a minute per address per shop, APCu when
+  the host has it, else a counter file under `<tenant dir>/cache/hooks-ip/`; `.env` `HOOKS_IP_LIMIT` raises it for a busy gateway; every call counts,
+  409s too) and answers 429 before any database work or body read; the hook is looked up before the body is read (an unknown or off hook is a 404
+  that never reads it); the per-hook count (60 a minute) is an UPSERT with a condition in the same transaction as the replay check, so two calls at
+  the limit cannot both get in, and a refused replay is counted too.
 - **Answers**: 202 stored; 401 bad or missing signature, token, or a timestamp out of range (one body for all, so nothing is learned); 409 replay;
   413 over 1 MB; 429 over 60 calls a minute for the hook (`Retry-After`; counted only for authenticated calls, so a stranger who knows the id
   cannot starve the real sender); 404 for a hook that is not there, is switched off, or whose id is malformed (the same, so ids cannot be probed);
@@ -793,7 +803,8 @@ to devices). Code: `core/Hooks/` (Receiver, Actions, Hooks, Path), `modules/hook
   by `SaveRows` exactly as the register's On hold saves one (`sale_status` suspended, `sale_type` POS, no payment, no taxes, no stock moved, no
   number): a cashier resumes it from On hold and rings it up, and the BIR receipt is issued then. **Nothing becomes a sale by itself.** A held sale
   is its cashier's own (#218), so the hook says who it is held for (`assign_to`, default whoever made the hook, never Radiance support); the owner
-  and admins see every hold. The order's number, customer's name and note go into the sale's comment ("Webhook: <name> . #A-1001 . Ana"); no
+  and admins see every hold. **Prices are always the shop's own** (owner/PM, 2026-11-18: a payload price is never read, so a hook
+  cannot discount an order; the shop's normal rules apply when the cashier resumes it). The order's number, customer's name and note go into the sale's comment ("Webhook: <name> . #A-1001 . Ana"); no
   customer record is made. Items are found by item number or id; a line with an unknown or serialized item fails the whole order (no half orders).
   (b) `notice`: a MEMO notice to every employee (text escaped; it goes through `Notice_html` as every notice does), authored by whoever made the
   hook. (c) `payment_ref`: the provider's payment reference (and amount, name, note) written to the activity log against the sale
@@ -807,11 +818,15 @@ to devices). Code: `core/Hooks/` (Receiver, Actions, Hooks, Path), `modules/hook
   (filter by status, a page at a time) and one call's detail (headers, the body as JSON with secret-looking values masked, the result, Replay).
   States: empty, loading, error, offline, no results, no permission, expired. **Permission**: the Employees grant (the shop's owner or an admin; never
   Radiance support), as Office > Phones and Devices; no new permission row. Every change is in the activity log (`hook.*`).
-- **Kept**: deliveries 30 days (`tools/live-prune.php`, the nightly clean-up); nonces and per-minute counts are pruned as they age.
+- **Kept, and personal data**: deliveries 30 days (`tools/live-prune.php`, the nightly clean-up), **raw bodies included, which can hold customers' names,
+  phone numbers and addresses** (the Data Privacy Act applies as to any customer record): said on the deliveries page and in Help, readable only by the
+  owner and admins, blanked on staging, deleted with their hook. Replay keys and per-minute counts are pruned as they age.
+- **Words**: the main screens say it plainly ("give the address and secret to whoever runs the other system"); signatures, paths and the curl example are
+  folded under "For your developer" / "Para sa developer", in English and Filipino.
 - Example (what a sender does; also shown, filled in, when the secret is):
   ```
   SECRET='rpwh_...'; BODY='{"order":{"id":"A-1001","lines":[{"sku":"4800016644115","qty":2}]}}'; TS=$(date +%s)
   SIG=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$SECRET" -hex | sed 's/^.* //')
   curl -X POST 'https://<host>/<shop>/hooks/<hook id>' -H 'Content-Type: application/json' -H "X-Radiance-Timestamp: $TS" \
-    -H "X-Radiance-Nonce: $(uuidgen)" -H "X-Radiance-Signature: sha256=$SIG" -d "$BODY"
+    -H "X-Radiance-Signature: sha256=$SIG" -d "$BODY"
   ```

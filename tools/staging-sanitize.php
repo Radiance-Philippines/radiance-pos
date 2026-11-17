@@ -318,8 +318,8 @@ function rpos_staging_sanitize(PDO $db, string $password_hash, string $prefix = 
         // ---- incoming webhooks (#382): what a provider posted to the real shop (orders, payments, names, phone numbers) never
         // reaches staging: every delivery's body, headers, address and result are blanked (the rows stay, so the list reads
         // as a list), the secrets are deleted and every hook is switched off (a hook without a secret answers nothing anyway)
-        $change('devices', 'rpos_hook_deliveries', ['body', 'headers', 'ip', 'result', 'action_ref'], "body = '', headers = '{}', ip = '', result = '', action_ref = ''",
-            "body <> '' OR headers <> '{}' OR ip <> '' OR result <> '' OR action_ref <> ''");
+        $change('devices', 'rpos_hook_deliveries', ['body', 'headers', 'ip', 'result', 'action_ref', 'reference'], "body = '', headers = '{}', ip = '', result = '', action_ref = '', reference = ''",
+            "body <> '' OR headers <> '{}' OR ip <> '' OR result <> '' OR action_ref <> '' OR reference <> ''");
         $change('devices', 'rpos_hooks', ['secret', 'enabled', 'mapping'], "secret = '', enabled = 0, mapping = '{}'", "secret <> '' OR enabled <> 0 OR mapping <> '{}'");
         foreach (['rpos_hook_nonces', 'rpos_hook_rate'] as $table) {
             $remove('devices', $table);

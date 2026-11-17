@@ -10,7 +10,8 @@
 --   rpos_hook_deliveries   every call a hook answered: its time, address, a few headers, the raw body (up to 1 MB), whether the
 --                          signature held, what became of it (stored | done | failed | ignored) and why; kept 30 days
 --                          (tools/live-prune.php)
---   rpos_hook_nonces       a delivery's nonce, seen in the last minutes, so one is never accepted twice (as rpos_phone_sigs)
+--   rpos_hook_nonces       a call's replay keys (its signature, or a secret-token hook's body hash), kept 24 hours, so a call is never accepted twice
+--                          (as rpos_phone_sigs); reference on a delivery: the order number an order hook mapped, so one order is held once
 --   rpos_hook_rate         the calls a hook answered each minute (and the refused ones), for its limit
 -- Never synced to devices (core/Sync/Tables SKIP and COPY_EMPTY); the staging sanitizer blanks the bodies and the secrets.
 CREATE TABLE IF NOT EXISTS "rpos_hooks" (
@@ -38,11 +39,13 @@ CREATE TABLE IF NOT EXISTS "rpos_hook_deliveries" (
     "status" TEXT NOT NULL DEFAULT 'stored' CHECK ("status" IN ('stored', 'done', 'failed', 'ignored')),
     "result" TEXT NOT NULL DEFAULT '',
     "action_ref" TEXT NOT NULL DEFAULT '',
+    "reference" TEXT NOT NULL DEFAULT '',
     "replayed_at" TEXT DEFAULT NULL,
     "replayed_by" INTEGER DEFAULT NULL
 ) STRICT;
 CREATE INDEX IF NOT EXISTS "rpos_hook_deliveries__hook" ON "rpos_hook_deliveries" ("hook_id", "delivery_id");
 CREATE INDEX IF NOT EXISTS "rpos_hook_deliveries__received" ON "rpos_hook_deliveries" ("received_at");
+CREATE INDEX IF NOT EXISTS "rpos_hook_deliveries__reference" ON "rpos_hook_deliveries" ("hook_id", "reference");
 CREATE TABLE IF NOT EXISTS "rpos_hook_nonces" (
     "hook_id" TEXT NOT NULL,
     "nonce_hash" TEXT NOT NULL,

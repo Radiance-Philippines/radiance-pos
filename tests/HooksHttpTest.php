@@ -105,7 +105,7 @@ final class HooksHttpTest extends TestCase
 
     private static function write_env(string $more): void
     {
-        file_put_contents(self::$dir . '/.env', 'BASE_URL=http://127.0.0.1:' . self::$port . '/' . self::$slug . "/\nENV=local\nDB_DRIVER=sqlite\nENCRYPTION_KEY=" . str_repeat('k9', 20) . "\n" . $more);
+        file_put_contents(self::$dir . '/.env', 'BASE_URL=http://127.0.0.1:' . self::$port . '/' . self::$slug . "/\nENV=local\nDB_DRIVER=sqlite\nENCRYPTION_KEY=" . str_repeat('k9', 20) . "\nHOOKS_IP_LIMIT=100000\n" . $more);
     }
 
     /** @return array{0: int, 1: array<string, string>, 2: string} */
@@ -165,8 +165,8 @@ final class HooksHttpTest extends TestCase
         [$status, , $html] = self::panel(self::$owner, 'POST', 'webhooks/create', $fields + ['name' => 'Test hook', 'auth_mode' => 'hmac']);
         TestCase::assertSame(200, $status, $html);
         TestCase::assertStringContainsString('data-rpos-wh-secret', $html, 'the address and secret are shown');
-        preg_match('#id="rpos-wh-url"[^>]*value="[^"]*/hooks/([a-f0-9]{24})"#', $html, $url);
-        preg_match('#id="rpos-wh-secret"[^>]*value="(rpwh_[a-f0-9]{48})"#', $html, $secret);
+        preg_match('#<code id="rpos-wh-url"[^>]*>[^<]*/hooks/([a-f0-9]{24})</code>#', $html, $url);
+        preg_match('#<code id="rpos-wh-secret"[^>]*>(rpwh_[a-f0-9]{48})</code>#', $html, $secret);
         TestCase::assertNotEmpty($url[1] ?? '', 'the address');
         TestCase::assertNotEmpty($secret[1] ?? '', 'the secret');
 
@@ -175,7 +175,9 @@ final class HooksHttpTest extends TestCase
 
     private static function call(string $id, string $secret, string $body, array $more = [], ?int $time = null, ?string $nonce = null): array
     {
-        $time ??= time();
+        // every call its own timestamp (inside the 5 minutes): the signature is what makes a call "the same call"
+        static $n = 0;
+        $time ??= time() - 100 + (++$n % 200);
         $headers = ['Content-Type: application/json', 'X-Radiance-Timestamp: ' . $time, 'X-Radiance-Nonce: ' . ($nonce ?? bin2hex(random_bytes(6))),
             'X-Radiance-Signature: sha256=' . Receiver::sign($secret, $time, $body)];
         [$status, $headers, $out] = self::request(null, 'POST', 'hooks/' . $id, $body, array_merge($headers, $more));
@@ -206,7 +208,7 @@ final class HooksHttpTest extends TestCase
         return array_map('intval', $m[1]);
     }
 
-    private const ORDER = ['action' => 'order', 'map_items' => 'order.lines', 'map_item' => 'sku', 'map_qty' => 'qty', 'map_price' => 'price', 'map_reference' => 'order.id', 'map_customer' => 'customer.name', 'map_note' => 'note'];
+    private const ORDER = ['action' => 'order', 'map_items' => 'order.lines', 'map_item' => 'sku', 'map_qty' => 'qty', 'map_reference' => 'order.id', 'map_customer' => 'customer.name', 'map_note' => 'note'];
 
     public function test_a_signed_call_makes_a_notice_for_everyone_and_the_sender_gets_no_session(): void
     {
@@ -238,7 +240,7 @@ final class HooksHttpTest extends TestCase
         [$id, $secret] = self::make_hook(self::ORDER + ['name' => 'Online store']);
         $sales = (int) self::one('SELECT COUNT(*) FROM sales');
         $completed = (int) self::one('SELECT COUNT(*) FROM sales WHERE sale_status = 0');
-        $body = json_encode(['order' => ['id' => 'A-1001', 'lines' => [['sku' => '4800016644115', 'qty' => 2], ['sku' => 'IB200', 'qty' => '1.5', 'price' => '99.50']]], 'customer' => ['name' => 'Ana Cruz'], 'note' => 'Deliver after 5']);
+        $body = json_encode(['order' => ['id' => 'A-1001', 'lines' => [['sku' => '4800016644115', 'qty' => 2, 'price' => '0.01'], ['sku' => 'IB200', 'qty' => '1.5', 'price' => '99.50']]], 'customer' => ['name' => 'Ana Cruz'], 'note' => 'Deliver after 5']);
         [$status, $answer] = self::call($id, $secret, $body);
         $this->assertSame([202, 'done'], [$status, $answer['status']]);
         $d = self::delivery($answer['id']);
@@ -251,7 +253,7 @@ final class HooksHttpTest extends TestCase
         $this->assertSame($sales + 1, (int) self::one('SELECT COUNT(*) FROM sales'));
         $this->assertSame($completed, (int) self::one('SELECT COUNT(*) FROM sales WHERE sale_status = 0'), 'no completed sale was made');
         $lines = self::$db->query("SELECT item_id, quantity_purchased, item_unit_price FROM sales_items WHERE sale_id = $sale_id ORDER BY line")->fetchAll(PDO::FETCH_NUM);
-        $this->assertSame([[1, 2000, (int) self::one('SELECT unit_price FROM items WHERE item_id = 1')], [2, 1500, 9950]], array_map(static fn (array $l): array => array_map('intval', $l), $lines), 'quantities in thousandths; the catalogue price unless one is mapped');
+        $this->assertSame([[1, 2000, (int) self::one('SELECT unit_price FROM items WHERE item_id = 1')], [2, 1500, (int) self::one('SELECT unit_price FROM items WHERE item_id = 2')]], array_map(static fn (array $l): array => array_map('intval', $l), $lines), 'quantities in thousandths; always the shop\'s own price: the price in the payload is ignored');
         $this->assertSame(0, (int) self::one("SELECT COUNT(*) FROM sales_payments WHERE sale_id = $sale_id"), 'no payment');
         $this->assertSame(0, (int) self::one("SELECT COUNT(*) FROM sales_taxes WHERE sale_id = $sale_id"), 'no taxes');
         $this->assertSame([40000, 40000], array_map('intval', self::$db->query('SELECT quantity FROM item_quantities ORDER BY item_id')->fetchAll(PDO::FETCH_COLUMN)), 'no stock moved');
@@ -290,7 +292,6 @@ final class HooksHttpTest extends TestCase
             ['{"order":{"id":"x"}}', 'rpos_hooks_why_no_lines'],
             ['{"order":{"lines":[{"qty":1}]}}', 'rpos_hooks_why_line_no_item'],
             ['{"order":{"lines":[{"sku":"IB200","qty":"many"}]}}', 'rpos_hooks_why_line_bad_quantity'],
-            ['{"order":{"lines":[{"sku":"IB200","qty":1,"price":"free"}]}}', 'rpos_hooks_why_line_bad_price'],
             ['{"order":{"lines":["IB200"]}}', 'rpos_hooks_why_line_not_object'],
             ['[1,2]', 'rpos_hooks_why_no_lines'],
             ['not json at all', 'rpos_hooks_why_not_data'],
@@ -357,6 +358,66 @@ final class HooksHttpTest extends TestCase
         $this->assertSame("rpos_hooks_why_no_field\x1freference\x1fpay.id", self::delivery($answer['id'])['result']);
     }
 
+    public function test_a_captured_call_cannot_be_resent_with_a_fresh_nonce_and_one_order_is_held_once(): void
+    {
+        [$id, $secret] = self::make_hook(self::ORDER + ['name' => 'Replay-proof']);
+        $sales = (int) self::one('SELECT COUNT(*) FROM sales');
+        $body = json_encode(['order' => ['id' => 'R-1', 'lines' => [['sku' => 'IB200', 'qty' => 1]]]]);
+        $time = time();
+        $headers = static fn (string $nonce): array => ['Content-Type: application/json', 'X-Radiance-Timestamp: ' . $time, 'X-Radiance-Nonce: ' . $nonce,
+            'X-Radiance-Signature: sha256=' . Receiver::sign($secret, $time, $body)];
+        $this->assertSame(202, self::request(null, 'POST', 'hooks/' . $id, $body, $headers('first'))[0]);
+        // the attacker holds the request and changes the one header the signature does not cover
+        foreach (['second', 'third', ''] as $nonce) {
+            [$status, , $out] = self::request(null, 'POST', 'hooks/' . $id, $body, $headers($nonce));
+            $this->assertSame([409, 'replay'], [$status, json_decode($out, true)['error']], 'nonce "' . $nonce . '"');
+        }
+        $this->assertSame($sales + 1, (int) self::one('SELECT COUNT(*) FROM sales'), 'one hold');
+        // the same order number in a call that is signed afresh (another body) gives the first hold back
+        [, $answer] = self::call($id, $secret, json_encode(['order' => ['id' => 'R-1', 'lines' => [['sku' => 'IB200', 'qty' => 5]]], 'note' => 'sent again by the shop']));
+        $this->assertSame('done', $answer['status']);
+        $first = (string) self::one("SELECT action_ref FROM rpos_hook_deliveries WHERE hook_id = ? AND reference = 'R-1' ORDER BY delivery_id LIMIT 1", [$id]);
+        $this->assertMatchesRegularExpression('/^sale:\d+$/', $first);
+        $this->assertSame($first, self::delivery($answer['id'])['action_ref'], 'the first hold again');
+        $this->assertStringStartsWith('rpos_hooks_held_again', self::delivery($answer['id'])['result']);
+        $this->assertSame($sales + 1, (int) self::one('SELECT COUNT(*) FROM sales'), 'still one hold for order R-1');
+        // another order number is another order; the owner's Replay of the second delivery makes no second hold either
+        self::call($id, $secret, json_encode(['order' => ['id' => 'R-2', 'lines' => [['sku' => 'IB200', 'qty' => 1]]]]));
+        $this->assertSame($sales + 2, (int) self::one('SELECT COUNT(*) FROM sales'));
+        self::panel(self::$owner, 'POST', 'webhooks/replay/' . $answer['id']);
+        $this->assertSame($sales + 2, (int) self::one('SELECT COUNT(*) FROM sales'), 'Replay does not hold order R-1 twice');
+    }
+
+    public function test_a_secret_token_hook_resent_makes_no_second_hold(): void
+    {
+        [$id, $secret] = self::make_hook(self::ORDER + ['name' => 'Token order hook', 'auth_mode' => 'bearer']);
+        $sales = (int) self::one('SELECT COUNT(*) FROM sales');
+        $body = json_encode(['order' => ['lines' => [['sku' => 'IB200', 'qty' => 1]]]]);
+        $send = static fn (string $nonce): array => self::request(null, 'POST', 'hooks/' . $id, $body, ['Content-Type: application/json', 'Authorization: Bearer ' . $secret, 'X-Radiance-Nonce: ' . $nonce]);
+        $this->assertSame(202, $send('one')[0]);
+        $this->assertSame(409, $send('two')[0], 'the same body with a fresh nonce');
+        $this->assertSame(409, $send('one')[0]);
+        $this->assertSame($sales + 1, (int) self::one('SELECT COUNT(*) FROM sales'), 'no second hold');
+    }
+
+    public function test_the_address_limit_answers_429_before_the_hook_is_even_looked_up(): void
+    {
+        self::request(null, 'POST', 'hooks/' . str_repeat('e', 24), '{}'); // a call to be counted
+        self::write_env("HOOKS_IP_LIMIT=1\n");
+        try {
+            [$status, $headers, $body] = self::request(null, 'POST', 'hooks/' . str_repeat('e', 24), '{}');
+            $this->assertSame(429, $status, 'this address has made far more than one call this minute');
+            $this->assertSame('{"ok":false,"error":"limited"}', $body);
+            $this->assertArrayHasKey('retry-after', $headers);
+            $this->assertArrayNotHasKey('set-cookie', $headers);
+            [$status] = self::request(null, 'POST', 'hooks/zzz', 'not even a hook id');
+            $this->assertSame(429, $status, 'wrong signatures and unknown addresses count too');
+        } finally {
+            self::write_env('');
+        }
+        $this->assertSame(404, self::request(null, 'POST', 'hooks/' . str_repeat('e', 24), '{}')[0], 'the usual limit again');
+    }
+
     public function test_only_the_owner_and_admins_manage_webhooks(): void
     {
         $count = (int) self::one('SELECT COUNT(*) FROM rpos_hooks');
@@ -399,7 +460,7 @@ final class HooksHttpTest extends TestCase
         $this->assertSame(200, $status);
         $this->assertSame($count, (int) self::one('SELECT COUNT(*) FROM rpos_hooks'));
         $this->assertStringContainsString('Give the webhook a name.', $html);
-        $this->assertStringContainsString('Write a path like order.id', $html);
+        $this->assertStringContainsString('Write it like order.id', $html);
         $this->assertStringContainsString('This one is needed.', $html);
         $this->assertStringContainsString('data-step="1"', $html, 'the first step with a mistake opens first');
         $this->assertStringNotContainsString('data-rpos-wh-secret', $html);
@@ -479,7 +540,7 @@ final class HooksHttpTest extends TestCase
         $this->assertSame(202, self::call($id, $secret, '{"a":"x","b":"y"}')[0]);
         [$status, , $html] = self::panel(self::$owner, 'POST', 'webhooks/rotate/' . $id);
         $this->assertSame(200, $status);
-        preg_match('#id="rpos-wh-secret"[^>]*value="(rpwh_[a-f0-9]{48})"#', $html, $m);
+        preg_match('#<code id="rpos-wh-secret"[^>]*>(rpwh_[a-f0-9]{48})</code>#', $html, $m);
         $this->assertNotSame($secret, $m[1]);
         $this->assertSame(401, self::call($id, $secret, '{"a":"x","b":"y"}')[0], 'the old secret stops at once');
         $this->assertSame(202, self::call($id, $m[1], '{"a":"x","b":"y"}')[0]);
@@ -492,10 +553,11 @@ final class HooksHttpTest extends TestCase
         $this->assertSame([404, ['ok' => false, 'error' => 'not_found']], [$off[0], $off[1]]);
         $this->assertSame([$unknown[0], $unknown[1]], [$off[0], $off[1]]);
         self::panel(self::$owner, 'POST', 'webhooks/toggle/' . $id);
-        $this->assertSame(202, self::call($id, $m[1], '{"a":"x","b":"y"}')[0]);
+        $again = self::call($id, $m[1], '{"a":"x","b":"y"}');
+        $this->assertSame(202, $again[0], json_encode($again));
         // a change of the auth mode makes a new secret, shown once; the token then works as a bearer
         [, , $html] = self::panel(self::$owner, 'POST', 'webhooks/save/' . $id, ['name' => 'Rotating', 'auth_mode' => 'bearer', 'action' => 'notice', 'map_title' => 'a', 'map_message' => 'b']);
-        preg_match('#id="rpos-wh-secret"[^>]*value="(rpwh_[a-f0-9]{48})"#', $html, $token);
+        preg_match('#<code id="rpos-wh-secret"[^>]*>(rpwh_[a-f0-9]{48})</code>#', $html, $token);
         $this->assertNotEmpty($token[1] ?? '', 'the new token');
         [$status] = self::request(null, 'POST', 'hooks/' . $id, '{"a":"x","b":"y"}', ['Content-Type: application/json', 'Authorization: Bearer ' . $token[1], 'X-Radiance-Nonce: bearer-1']);
         $this->assertSame(202, $status);

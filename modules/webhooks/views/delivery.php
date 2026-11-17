@@ -49,6 +49,8 @@ $rpos_ref = (string) $delivery['action_ref'];
     <small><?php echo rpos_t('rpos_hooks_replay_hint'); ?></small>
 </div>
 <?php endif; ?>
+<details class="rpos-wh-dev">
+    <summary><?php echo rpos_icon('chevron-right'); ?><?php echo rpos_t('rpos_hooks_dev'); ?></summary>
 <h3><?php echo rpos_t('rpos_hooks_headers'); ?></h3>
 <?php if ($rpos_headers === []) : ?>
 <p class="rpos-devices-none">—</p>
@@ -67,3 +69,4 @@ $rpos_ref = (string) $delivery['action_ref'];
 <?php else : ?>
 <pre class="rpos-wh-code" tabindex="0" data-rpos-wh-body><?php echo rpos_e($rpos_pretty); ?></pre>
 <?php endif; ?>
+</details>
