@@ -98,6 +98,30 @@ final class HooksPathTest extends TestCase
         $this->assertSame('Webhook message 7 (Online store orders)', Activity_list::record_html(['what_table' => 'rpos_hook_deliveries', 'what_id' => '7'] + $row));
         $this->assertSame('1 line', \Radiance\Lang::line('rpos_hooks_lines_one'));
         $this->assertSame('2 lines', \Radiance\Lang::line('rpos_hooks_lines_many', '2'));
+        // details are said in the VIEWER's language: a row written in English reads in Filipino for a Filipino viewer (and the other way)
+        $written_in_english = ['action' => 'hook.created', 'summary' => 'Online store orders · Held sale', 'after_json' => '{"name":"Online store orders","action":"order"}'];
+        $replayed = ['action' => 'hook.replayed', 'summary' => 'Online store orders · Done', 'after_json' => '{"name":"Online store orders","status":"failed"}'];
+        $old_row = ['action' => 'hook.created', 'summary' => 'Old store · notice', 'after_json' => null];
+        $reset = static function (string $code): void {
+            foreach (['loaded', 'lines'] as $name) {
+                $p = new \ReflectionProperty(\Radiance\Lang::class, $name);
+                $p->setValue(null, []);
+            }
+            \Radiance\Lang::use($code);
+            \Radiance\Lang::load('rpos_hooks');
+        };
+        try {
+            $reset('tl-PH');
+            $this->assertSame('Online store orders · Naka-hold na benta', Activity_list::summary($written_in_english));
+            $this->assertSame('Online store orders · Nabigo', Activity_list::summary($replayed));
+            $this->assertSame('Old store · notice', Activity_list::summary($old_row), 'a row from before keeps the text it was written with');
+            $reset('en-US');
+            $this->assertSame('Online store orders · Held sale', Activity_list::summary($written_in_english));
+            $this->assertSame('Online store orders · Failed', Activity_list::summary($replayed));
+            $this->assertSame('x', Activity_list::summary(['action' => 'sale.completed', 'summary' => 'x', 'after_json' => '{"name":"n","action":"order"}']), 'only webhook rows are re-said');
+        } finally {
+            $reset('en-US');
+        }
         $this->assertSame(['1 linya', '2 linya'], [\Radiance\Lang::in('tl-PH', 'rpos_hooks', 'rpos_hooks_lines_one'), \Radiance\Lang::in('tl-PH', 'rpos_hooks', 'rpos_hooks_lines_many', '2')]);
     }
 }

@@ -302,6 +302,32 @@ final class Activity_list
         return ['SELECT ' . self::SELECT . ' FROM ' . self::FROM . ' WHERE ' . implode(' AND ', $where) . ' ORDER BY a.activity_id DESC LIMIT ' . max(1, $limit), $params];
     }
 
+    /**
+     * A row's details as the viewer reads them: a webhook's row (#382) keeps the hook's name and the action code (or the status of
+     * a replay) with it and says them here in the VIEWER's language, whatever language it was written in; a row without them (written
+     * before, or any other) shows the text it was stored with
+     */
+    public static function summary(array $r): string
+    {
+        $stored = (string) ($r['summary'] ?? '');
+        if (!str_starts_with((string) ($r['action'] ?? ''), 'hook.')) {
+            return $stored;
+        }
+        $after = json_decode((string) ($r['after_json'] ?? ''), true);
+        if (!is_array($after) || !is_string($after['name'] ?? null) || $after['name'] === '') {
+            return $stored;
+        }
+        \Radiance\Lang::load('rpos_hooks');
+        if (in_array($after['action'] ?? null, \Radiance\Hooks\Actions::ALL, true)) {
+            return $after['name'] . ' · ' . \Radiance\Lang::line('rpos_hooks_action_' . $after['action']);
+        }
+        if (in_array($after['status'] ?? null, \Radiance\Hooks\Hooks::STATUSES, true)) {
+            return $after['name'] . ' · ' . \Radiance\Lang::line('rpos_hooks_status_' . $after['status']);
+        }
+
+        return $after['name'];
+    }
+
     /** The record a row is about, linked where there is a page for it (a sale's receipt, a receiving's) */
     public static function record_html(array $r): string
     {
@@ -377,7 +403,7 @@ final class Activity_list
         foreach ($rows as $r) {
             fputcsv($out, array_map([self::class, 'cell'], [
                 (string) $r['activity_id'], (string) $r['at'], (string) $r['person_id'], (string) ($r['username'] ?? ''), trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')),
-                (string) $r['action'], $label((string) $r['action']), (string) $r['what_table'], (string) $r['what_id'], (string) $r['summary'],
+                (string) $r['action'], $label((string) $r['action']), (string) $r['what_table'], (string) $r['what_id'], self::summary($r),
                 (string) ($r['before_json'] ?? ''), (string) ($r['after_json'] ?? ''), (string) $r['ip'], (string) $r['device'], (string) ($r['machine_name'] ?? ''),
             ]), ',', '"', '');
         }
