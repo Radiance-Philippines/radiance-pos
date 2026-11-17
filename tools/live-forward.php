@@ -22,6 +22,9 @@ declare(strict_types=1);
  *   forwarded event, the last error, and every 15 seconds the hub's own signed /status (lines per shop, memory, CPU,
  *   the event loop's delay). The admin reads that file on this host; it never needs the hub's secret.
  *   php tools/live-forward.php [--seconds 55] [--once]
+ * - --once (radiance-flow#15): the sweep. One pass over every shop, round after round without waiting until nothing is left
+ *   after the cursors (at most --seconds), then exit; Flow runs it every 5 minutes as the safety net of publish on write
+ *   (core/LivePublish), which already sent most rows. The cursor and Flow's offsets are the same event ids, so nothing doubles.
  * Exit 0 done, 1 an error (no hub file), 2 another run holds the lock.
  */
 
@@ -202,7 +205,8 @@ function rpos_forward_status_write(string $file, array $status): void
     }
 }
 
-function rpos_forward_main(array $argv): int
+/** @param Radiance\Flow\Client|null $client a stand-in for Flow's client (the tests); else run/flow.json's */
+function rpos_forward_main(array $argv, ?Radiance\Flow\Client $client = null): int
 {
     $home = getenv('HOME') ?: dirname(__DIR__, 3);
     $root = getenv('RPOS_HOME') ?: $home . '/radiance-pos';
@@ -212,7 +216,7 @@ function rpos_forward_main(array $argv): int
     $flow = null;
     if (is_array($config) && ($config['via'] ?? 'push') === 'flow') {
         require_once dirname(__DIR__) . '/core/autoload.php';
-        $flow = Radiance\Flow\Config::load($root)?->client();
+        $flow = $client ?? Radiance\Flow\Config::load($root)?->client();
         if ($flow === null) {
             fwrite(STDERR, "live-forward: via flow, but no run/flow.json\n");
 
@@ -290,8 +294,12 @@ function rpos_forward_main(array $argv): int
             $wrote = microtime(true);
             rpos_forward_status_write($statusFile, $status);
         }
+        // --once: rounds without a pause until every shop is caught up (or a push failed, or the time is up), then out
         if ($once) {
-            break;
+            if ($batch === [] || !$ok) {
+                break;
+            }
+            continue;
         }
         $rest = 1.0 - (microtime(true) - $tick);
         if ($rest > 0) {
