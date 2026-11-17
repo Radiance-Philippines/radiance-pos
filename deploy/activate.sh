@@ -29,7 +29,12 @@ PHP=${PHP:-/opt/alt/php85/usr/bin/php}
 # release === kapag sarado lang ang tindahan."): tools/shop-open.php reads each shop file (a sale in the last 30
 # minutes, a cash count shift open, someone with the POS open, its usual hours) and nothing is migrated or switched
 # while one is open. --while-open only on the owner's word for that release (an urgent fix).
-if [ "$channel" = current ] && [ "${3:-}" != --while-open ]; then
+# staging only (radiance-flow#16): RPOS_STAGING_DEPLOY=1 skips the guard, and only where <radiance-pos home>/STAGING exists
+# (deploy/staging-deploy.sh makes it): a staging copy keeps the real shops' opening hours, nobody sells on it. Production
+# has no such file, so the variable does nothing there.
+staging=0
+[ "${RPOS_STAGING_DEPLOY:-}" = 1 ] && [ -f "$RPOS_HOME/STAGING" ] && staging=1
+if [ "$channel" = current ] && [ "${3:-}" != --while-open ] && [ "$staging" = 0 ]; then
 	open=()
 	for index in ${folders[@]+"${folders[@]}"}; do
 		tenant=$(sed -nE "s/^define\('RPOS_TENANT_DIR', '([^']+)'\);$/\1/p" "$index")
@@ -164,11 +169,16 @@ done
 if [ ${#old_index[@]} -gt 0 ]; then
 	echo "${#old_index[@]} shops still have the index.php before #330 (may answer from the old release for ~2 minutes): $PHP $RELEASES/$release/tools/shop-index.php --check ${old_index[*]}" >&2
 fi
+# what the line ran before this release, for a Rollback job (core/<line>.previous: the release name)
+if [ -n "$previous" ] && [ "$(basename "$previous")" != "$release" ]; then
+	printf '%s\n' "$(basename "$previous")" > "$link.previous"
+fi
+keep_previous=$(readlink -f "$RELEASES/$(cat "$link.previous" 2>/dev/null || echo none)" 2>/dev/null || true)
 keep_current=$(readlink -f "$RPOS_HOME/core/current" 2>/dev/null || true)
 keep_canary=$(readlink -f "$RPOS_HOME/core/canary" 2>/dev/null || true)
 ls -1dt "$RELEASES"/*/ | tail -n +4 | while read -r old; do
 	target=$(readlink -f "$old")
-	[ "$target" = "$keep_current" ] || [ "$target" = "$keep_canary" ] || rm -rf "$old"
+	[ "$target" = "$keep_current" ] || [ "$target" = "$keep_canary" ] || [ "$target" = "$keep_previous" ] || rm -rf "$old"
 done
 # the site roots' own pages (deploy/site.sh: the Not found page) follow the paying shops' line
 if [ "$channel" = current ]; then

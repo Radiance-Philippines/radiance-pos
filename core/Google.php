@@ -483,7 +483,7 @@ final class Google
         if (self::$http !== null) {
             return (self::$http)($method, $url, $form);
         }
-        if (!function_exists('curl_init')) {
+        if (Staging::refuse('google ' . $url) || !function_exists('curl_init')) {
             return ['status' => 0, 'headers' => [], 'body' => ''];
         }
         $headers = [];

@@ -127,7 +127,7 @@ final class RadianceIdCache
     /** Whether the shop file is retired now (the retirement tool's markers are in): never the demo */
     public static function is_retired(object $db): bool
     {
-        if (Demo::on()) {
+        if (Demo::on() || Staging::on()) { // a staging copy never follows Radiance ID, whatever its copied file says
             return false;
         }
         $row = self::state($db);

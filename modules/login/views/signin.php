@@ -52,6 +52,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <script src="<?php echo rpos_asset('js/rpos-passkey.js'); ?>" defer></script>
 </head>
 <body class="radiance-login tw-flex tw-flex-col tw-bg-slate-50">
+  <?php require dirname(__DIR__, 2) . '/templates/views/staging_ribbon.php'; ?>
   <?php $rpos_mode = \Radiance\ShopMode::current(); require dirname(__DIR__, 2) . '/templates/views/balance_bar.php'; ?>
   <?php if (\Radiance\ShopMode::stop($rpos_mode) !== null) : ?>
   <div class="tw-alert tw-alert-warning tw-m-0 tw-rounded-none tw-text-center" role="status"><?php echo rpos_t('rpos_mode_signin_note'); ?></div>

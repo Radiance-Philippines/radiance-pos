@@ -137,7 +137,7 @@ final class Customer_mailchimp
     /** The HTTP call (cURL), as MailchimpConnector: Basic auth "user:<key>", JSON, 10 s */
     public static function request(string $method, string $url, string $api_key, ?array $body): ?string
     {
-        if (!function_exists('curl_init')) {
+        if (\Radiance\Staging::refuse('mailchimp') || !function_exists('curl_init')) {
             return null;
         }
         $ch = curl_init($url);

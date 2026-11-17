@@ -428,7 +428,7 @@ final class RadianceId
      */
     private static function curl(string $url, array $headers, string $body, float $timeout): array
     {
-        if (!function_exists('curl_init')) {
+        if (Staging::refuse('radiance-id ' . $url) || !function_exists('curl_init')) {
             return [0, [], ''];
         }
         $lines = ['Content-Type: application/json', 'Accept: application/json', 'Expect:'];

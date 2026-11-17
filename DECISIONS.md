@@ -701,3 +701,30 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
 - **One shop, not all**: `tools/shop-views.php --shop <slug> --index` and `tools/shop-config.php --shop <slug> --index` also merge
   that shop's line into their `index.json` (under a lock of their own), so the admin's list is current without walking every shop.
   Without `shop` the handlers run `--all --stale 3600` as before.
+
+## Staging on ribs02: RPOS_STAGING=1, the sanitizer, the staging scripts (owner, 2026-11-17 dialogs; radiance-flow#16)
+- **What it is**: a copy of all 24 shops on ribs02 (`/srv/data/staging/posv3`, tailnet only), refreshed every night from the
+  newest daily backup, to try a release on real data before the paying shops get it. Owner: staging on ribs02, tailnet only, a nightly
+  copy of every shop; every employee password except `super` reset to ONE staging password; contact fields masked, names and sales
+  kept; no outbound traffic of any kind.
+- **`RPOS_STAGING=1` in the shop's `.env`** (`core/Staging`): `config/config.php` forces `RPOS_MAIL_CAPTURE` to `<tenant>/mail-capture`
+  (a different folder in the .env is replaced: fail closed); `News` makes no fetch; every page and the sign-in page show a soft
+  rounded "STAGING" pill with a flask icon (`modules/templates/views/staging_ribbon.php`, inline style); and each outbound path asks
+  `Staging::refuse()` first and returns as if nobody answered, with a log line: reCAPTCHA, Google, Radiance ID (`RadianceId::curl`),
+  Flow (`Client::send`), both Mailchimp callers, SMTP (`Sales_mail`, `Trongate_email`), and `Sales_mail::send` without a capture
+  transport (so neither `mail()` nor sendmail either). Push only writes files for the admin to send; its tokens and queue are cleared.
+- **Radiance ID is off in code** under staging: `RadianceIdDecide::mode()` and `RadianceIdOutbox::switched_on()` answer off, and
+  `RadianceIdCache::is_retired()` is false, whatever the copied `.env` (a retired shop's `RADIANCE_ID=retired`) or file (`retired_at`)
+  say. The staging `.env` also says `RADIANCE_ID=off`.
+- **`tools/staging-sanitize.php <tenant dir> [<db file>]`** (refuses a folder whose `.env` lacks `RPOS_STAGING=1`; one transaction; each
+  step skipped when its table or column is missing; safe to run twice): employees but `super` get `RPOS_STAGING_PASSWORD_HASH`
+  (bcrypt, hash_version 2; never the plain password; a `!radiance-id` marker is replaced even for `super`, it is not a password);
+  Radiance ID tables emptied and `retired_at`/back-step marker cleared; the `SECRET_CONFIG_KEYS` blanked (the only things sealed
+  with `ENCRYPTION_KEY` are `smtp_pass`, `mailchimp_api_key` and `mailchimp_list_id` in `app_config`, all in that list; the time clock
+  and BIR keys are derived, not stored), `gcaptcha_enable=0`, `company` prefixed "STAGING · " once; people's email, phone,
+  addresses, zip and comments masked; push tokens, push queue, passkeys, Google links cleared.
+- **Scripts** (`deploy/staging-refresh.sh`, `staging-deploy.sh`, `staging-check.sh`, header of each says the env they read): the refresh
+  only READS `/srv/data/backups` (never deletes, moves or writes there), fails loudly when a shop's newest copy is not from today
+  (Manila), and replaces only staging files. The deploy runs the real `activate.sh`; `RPOS_STAGING_DEPLOY=1` skips its shops-closed
+  guard only where `<RPOS_HOME>/STAGING` exists (production has none), and `activate.sh` now writes `core/<line>.previous`
+  (the release it switched away from; that release is kept from the clean-up) for a Rollback job.
