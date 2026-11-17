@@ -81,6 +81,30 @@ final class MigrateTest extends TestCase
         $this->assertSame([['config', 1, 'office'], ['items', 1, 'home']], array_map(static fn (array $r): array => [$r[0], (int) $r[1], $r[2]], $rows), 'orphans gone, the real grants placed');
     }
 
+    /** 0073 (#390) puts only the Reports module's own grant on 'both'; its parts, other modules and a second run are left */
+    public function test_0073_puts_the_reports_grant_on_both_and_nothing_else(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO modules (name_lang_key, desc_lang_key, sort, module_id) VALUES ('module_items', 'module_items_desc', 1, 'items'), ('module_reports', 'module_reports_desc', 2, 'reports')");
+        $db->exec("INSERT INTO permissions (permission_id, module_id) VALUES ('items', 'items'), ('reports', 'reports'), ('reports_sales', 'reports')");
+        $db->exec("INSERT INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (1, 'A', 'B', '', '', '', '', '', '', '', '', '')");
+        $db->exec("INSERT INTO employees (username, password, person_id) VALUES ('a', 'x', 1)");
+        $db->exec("INSERT INTO grants (permission_id, person_id, menu_group) VALUES ('items', 1, 'home'), ('reports', 1, 'home'), ('reports_sales', 1, '--')");
+        $db = null;
+        $lines = rpos_migrate($this->db(), dirname(__DIR__) . '/migrations');
+        $this->assertNotEmpty(preg_grep('/^applied 0073_reports_both/', $lines), implode("\n", $lines));
+        $groups = static fn (PDO $db): array => $db->query('SELECT permission_id, menu_group FROM grants ORDER BY permission_id')->fetchAll(PDO::FETCH_KEY_PAIR);
+        $this->assertSame(['items' => 'home', 'reports' => 'both', 'reports_sales' => '--'], $groups($this->db()));
+        // a second run changes nothing, and a Reports grant set back is written again
+        $sql = (string) file_get_contents(dirname(__DIR__) . '/migrations/0073_reports_both.sql');
+        $db = $this->db();
+        $db->exec($sql);
+        $this->assertSame(['items' => 'home', 'reports' => 'both', 'reports_sales' => '--'], $groups($db));
+        $db->exec("UPDATE grants SET menu_group = 'office' WHERE permission_id = 'reports'");
+        $db->exec($sql);
+        $this->assertSame('both', $groups($db)['reports']);
+    }
+
     public function test_0020_keeps_the_bir_days_and_marks_a_changed_day(): void
     {
         $dir = dirname(__DIR__) . '/migrations';

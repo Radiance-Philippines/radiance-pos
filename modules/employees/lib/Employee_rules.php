@@ -259,14 +259,14 @@ final class Employee_rules
         $office = false;
         foreach ($tree as $module) {
             $id = $module['module_id'];
-            if (isset($posted[$id]) && !in_array($id, self::AUTOMATIC, true) && (self::MENU_MAP[$id] ?? 'home') === 'office') {
+            if (isset($posted[$id]) && !in_array($id, self::AUTOMATIC, true) && in_array(self::MENU_MAP[$id] ?? 'home', ['office', 'both'], true)) {
                 $office = true;
             }
         }
         // an Office module the form does not list (a feature the admin has off for the shop, #326) that the employee
         // holds is kept (below), so Office stays theirs with it: it opens again when the feature is back
         foreach (array_keys($target) as $id) {
-            if (!isset($rows[$id]) && ($permission_modules[$id] ?? null) === $id && !in_array($id, self::AUTOMATIC, true) && (self::MENU_MAP[$id] ?? 'home') === 'office'
+            if (!isset($rows[$id]) && ($permission_modules[$id] ?? null) === $id && !in_array($id, self::AUTOMATIC, true) && in_array(self::MENU_MAP[$id] ?? 'home', ['office', 'both'], true)
                 && !\Radiance\Features::module_on($id)) {
                 $office = true;
             }

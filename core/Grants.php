@@ -21,12 +21,14 @@ final class Grants
      * menus place a module by this, never by a grant's stored menu_group (owner, 2026-11-09: Expense types showed on
      * /test's main menu, "dapat nasa office yun eh", "naka ilang sabe na ako": grants saved before #177, or brought in
      * from an old shop, kept their old groups); migrations/0044 writes the stored groups to match, for the devices.
+     * Reports is on both (owner, 2026-11-18, "baka magulat ang mga tao": it left the main menu at the #177 upgrade);
+     * migrations/0073 writes that to the stored groups.
      */
     public const MENU_MAP = [
         'home' => 'both', 'office' => 'home',
         'sales' => 'home', 'cashups' => 'home', 'giftcards' => 'home', 'customers' => 'home', 'items' => 'home', 'item_kits' => 'home',
         'suppliers' => 'home', 'receivings' => 'home', 'expenses' => 'home', 'messages' => 'home',
-        'reports' => 'office', 'employees' => 'office', 'config' => 'office', 'taxes' => 'office', 'notices' => 'office',
+        'reports' => 'both', 'employees' => 'office', 'config' => 'office', 'taxes' => 'office', 'notices' => 'office',
         'expenses_categories' => 'office', 'attributes' => 'office',
     ];
 

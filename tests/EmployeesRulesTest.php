@@ -111,7 +111,7 @@ final class EmployeesRulesTest extends TestCase
         $post = ['grants' => ['home', 'reports', 'reports_sales', \Radiance\Grants::SHOP_SALES], 'menu_group' => ['home' => 'both', 'reports' => 'home']];
         $modules_of = array_column($permissions, 'module_id', 'permission_id');
         // the menu groups are MENU_MAP's (#177), not the posted ones
-        $this->assertSame(['home' => 'both', 'reports' => 'office', 'reports_sales' => '--', 'reports_sales_all' => '--'], Employee_rules::parse_grants($post, $mine, [], $modules_of)['grants']);
+        $this->assertSame(['home' => 'both', 'reports' => 'both', 'reports_sales' => '--', 'reports_sales_all' => '--'], Employee_rules::parse_grants($post, $mine, [], $modules_of)['grants']);
         unset($editor[\Radiance\Grants::SHOP_SALES]);
         $theirs = Employee_rules::tree(self::MODULES, $permissions, [], $editor, false, static fn (string $p): ?string => $p);
         $this->assertSame(['rpos_people_grant_not_held', []], Employee_rules::parse_grants($post, $theirs, [], $modules_of)['errors']['grants']);

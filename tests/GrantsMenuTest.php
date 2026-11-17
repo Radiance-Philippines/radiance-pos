@@ -81,6 +81,24 @@ final class GrantsMenuTest extends TestCase
         }
     }
 
+    /** #390: Reports is on the main menu AND in Office for whoever holds it, on neither for whoever does not */
+    public function testReportsShowsOnTheMainMenuAndInOffice(): void
+    {
+        [$db, $file] = rpos_people_test_shop('grants_reports_both');
+        try {
+            $ids = static fn (array $menu): array => array_column($menu, 'module_id');
+            $this->assertSame('both', Radiance\Grants::MENU_MAP['reports']);
+            foreach ([1, 2, 3] as $person) {
+                $this->assertContains('reports', $ids(Radiance\Grants::menu($db, $person, 'home')), 'main menu, person ' . $person);
+                $this->assertContains('reports', $ids(Radiance\Grants::menu($db, $person, 'office')), 'Office, person ' . $person);
+            }
+            $this->assertNotContains('reports', $ids(Radiance\Grants::menu($db, 4, 'home')));
+            $this->assertNotContains('reports', $ids(Radiance\Grants::menu($db, 4, 'office')));
+        } finally {
+            rpos_people_test_drop($file);
+        }
+    }
+
     /** migrations/0044: the stored groups as MENU_MAP's, Office given with an Office module, nothing else touched */
     public function testTheMigrationWritesTheStoredGroupsAndGivesOffice(): void
     {
@@ -95,6 +113,9 @@ final class GrantsMenuTest extends TestCase
             $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
             $sql = (string) preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0044_menu_groups.sql'));
             $db->pdo()->exec($sql);
+            // 0073 (#390) then puts Reports on both, as MENU_MAP says; a part's grant stays '--'
+            $sql73 = (string) preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0073_reports_both.sql'));
+            $db->pdo()->exec($sql73);
             foreach ($db->select("SELECT g.permission_id, g.menu_group FROM {grants} g JOIN {modules} m ON m.module_id = g.permission_id") as $row) {
                 $this->assertSame(Radiance\Grants::MENU_MAP[$row['permission_id']] ?? $row['menu_group'], $row['menu_group'], $row['permission_id']);
             }
@@ -103,6 +124,7 @@ final class GrantsMenuTest extends TestCase
             // run again: nothing more to do
             $before = $db->select('SELECT * FROM {grants} ORDER BY person_id, permission_id');
             $db->pdo()->exec($sql);
+            $db->pdo()->exec($sql73);
             $this->assertSame($before, $db->select('SELECT * FROM {grants} ORDER BY person_id, permission_id'));
         } finally {
             rpos_people_test_drop($file);
