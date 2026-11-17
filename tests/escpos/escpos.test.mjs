@@ -182,6 +182,21 @@ check('void mark: = rules, centred lines, the title at double size', () => {
     assert.ok(hex(b).includes('1d2111' + '20'.repeat(6) + '1b4501' + Buffer.from('VOID').toString('hex')));
 });
 
+check('paper length from the bytes: 30 dots a line, double size twice, raster rows, ESC d lines; 8 dots to the mm, 60 mm/s', () => {
+    // two normal lines (60) + the 4-line feed (120) = 180 dots = 22.5 mm = 375 ms
+    assert.equal(escpos.paperDots(enc([line('a'), line('b')])), 180);
+    assert.equal(escpos.paperMm(enc([line('a'), line('b')])), 22.5);
+    assert.equal(escpos.feedMs(enc([line('a'), line('b')])), 375);
+    assert.equal(escpos.speed, 60);
+    // a double size line is 60 dots and does not make the next one tall; a wrapped one is two of them
+    assert.equal(escpos.paperDots(enc([line('a'.repeat(20), { size: 200 }), line('b')])), 60 * 2 + 30 + 120);
+    // a barcode: its rows (80 capped) then its text line; the logo: its rows
+    assert.equal(escpos.paperDots(enc([['B', 'POS 1', 110, 50, [0, 1]]])), 80 + 30 + 120);
+    assert.equal(escpos.paperDots(enc([['G', 'x']], { logo: { width: 8, height: 40, data: new Uint8Array(40) } })), 40 + 120);
+    // a raster whose data holds bytes that look like commands is skipped whole
+    assert.equal(escpos.paperDots(enc([['B', '', 20, 50, [0, 49]]])), 20 + 120);
+});
+
 // the pinned vectors: today's encoder must give the bytes the file holds
 const file = path.join(dir, 'escpos_vectors.json');
 if (fs.existsSync(file)) {

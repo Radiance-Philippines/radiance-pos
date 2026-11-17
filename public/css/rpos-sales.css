@@ -374,3 +374,15 @@ input#amount_tendered:disabled { display: none; }
 /* a scan that came from the person's phone (#172, ts/rpos-scan.ts): the item box glows a moment, soft and round */
 #rpos #rpos-register #item.is-phone-scan { box-shadow: 0 0 0 4px rgba(99, 102, 241, .35); transition: box-shadow .2s ease; }
 @media (prefers-reduced-motion: reduce) { #rpos #rpos-register #item.is-phone-scan { transition: none; } }
+
+/* The on-screen printer's feed together with the thermal print (#383, #388; ts/rpos-printer.ts): only when this device
+   prints straight to its printer. Motion only: at rest the receipt is where and as it always was. "wait": the receipt is
+   not out yet and the LED blinks while the printer connects; "run": it comes out in --rpos-sync-ms in --rpos-sync-steps
+   steps, as long as the paper takes; "done": the LED rests. Reduced motion: none of it (the page's own rules apply). */
+@media screen and (prefers-reduced-motion: no-preference) {
+    #rpos .radiance-printer.rpos-sync-wait .radiance-printer-feed #receipt_wrapper { animation: none; transform: translateY(-100%); }
+    #rpos .radiance-printer.rpos-sync-wait .radiance-printer-led,
+    #rpos .radiance-printer.rpos-sync-run:not(.rpos-sync-done) .radiance-printer-led { animation: radiance-printer-blink .3s steps(2) infinite; }
+    #rpos .radiance-printer.rpos-sync-run .radiance-printer-feed #receipt_wrapper { animation: radiance-printer-feed var(--rpos-sync-ms, 1500ms) steps(var(--rpos-sync-steps, 30)) both; }
+    #rpos .radiance-printer.rpos-sync-run.rpos-sync-done .radiance-printer-led { animation: none; }
+}

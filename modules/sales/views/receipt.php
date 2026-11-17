@@ -42,6 +42,8 @@ $template = in_array($r['template'], $templates, true) ? $r['template'] : 'recei
     </div>
 </div>
 
+<?php /* a print after the sale that goes to this device's thermal printer: the feed waits (public/css/rpos-sales.css, #388) */ ?>
+<script>try{var p=document.getElementById('rpos-receipt-page');if(p&&p.dataset.printAfterSale==='1'&&localStorage.getItem('rpos_direct_printer')){document.querySelector('.radiance-printer').classList.add('rpos-sync-wait')}}catch(e){}</script>
 <?php echo $dialog_html ?? ''; ?>
 
 <script src="<?php echo rpos_asset('js/rpos-escpos.js'); ?>" defer></script>

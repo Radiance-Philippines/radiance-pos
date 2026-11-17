@@ -79,9 +79,10 @@
         if (!prompt) { throw new Error('needs a tap'); }
         return nav.usb.requestDevice({ filters: [{ classCode: 7 }] });
     };
-    var usbSend = async function (saved: Saved | null, bytes: Uint8Array, prompt: boolean): Promise<Saved> {
+    var usbSend = async function (saved: Saved | null, bytes: Uint8Array, prompt: boolean, onStart?: () => void): Promise<Saved> {
         var device = await usbFind(saved, prompt);
         var found = await usbClaim(device);
+        if (onStart) { onStart(); }
         try {
             for (var at = 0; at < bytes.length; at += USB_CHUNK) {
                 await device.transferOut(found.ep.endpointNumber, bytes.slice(at, at + USB_CHUNK));
@@ -122,8 +123,9 @@
         ble = { device: device, char: char };
         return ble;
     };
-    var bleSend = async function (saved: Saved | null, bytes: Uint8Array, prompt: boolean): Promise<Saved> {
+    var bleSend = async function (saved: Saved | null, bytes: Uint8Array, prompt: boolean, onStart?: () => void): Promise<Saved> {
         var link = await bleConnect(saved, prompt);
+        if (onStart) { onStart(); }
         var chunk = BLE_CHUNK;
         var quick = !!link.char.properties.writeWithoutResponse && !!link.char.writeValueWithoutResponse;
         for (var at = 0; at < bytes.length;) {
@@ -152,9 +154,10 @@
         if (!prompt) { throw new Error('needs a tap'); }
         return nav.serial.requestPort({ allowedBluetoothServiceClassIds: [SPP] });
     };
-    var serialSend = async function (saved: Saved | null, bytes: Uint8Array, prompt: boolean): Promise<Saved> {
+    var serialSend = async function (saved: Saved | null, bytes: Uint8Array, prompt: boolean, onStart?: () => void): Promise<Saved> {
         var port = await serialFind(saved, prompt);
         await port.open({ baudRate: SERIAL_BAUD });
+        if (onStart) { onStart(); }
         try {
             var writer = port.writable.getWriter();
             try {
@@ -168,12 +171,12 @@
     };
 
     // ----------------------------------------------------------------- the door
-    var send = function (kind: Kind, saved: Saved | null, bytes: Uint8Array, prompt: boolean): Promise<Saved> {
+    var send = function (kind: Kind, saved: Saved | null, bytes: Uint8Array, prompt: boolean, onStart?: () => void): Promise<Saved> {
         var s = support();
-        if (kind === 'usb') { if (!s.usb) { return Promise.reject(new Error('WebUSB')); } return usbSend(saved, bytes, prompt); }
-        if (kind === 'ble') { if (!s.ble) { return Promise.reject(new Error('Web Bluetooth')); } return bleSend(saved, bytes, prompt); }
+        if (kind === 'usb') { if (!s.usb) { return Promise.reject(new Error('WebUSB')); } return usbSend(saved, bytes, prompt, onStart); }
+        if (kind === 'ble') { if (!s.ble) { return Promise.reject(new Error('Web Bluetooth')); } return bleSend(saved, bytes, prompt, onStart); }
         if (!s.serial) { return Promise.reject(new Error('Web Serial')); }
-        return serialSend(saved, bytes, prompt);
+        return serialSend(saved, bytes, prompt, onStart);
     };
 
     var message = function (e: Any): string { return e && e.name ? e.name + (e.message ? ': ' + e.message : '') : String(e); };
@@ -221,14 +224,14 @@
     };
 
     /** Sends bytes to the chosen printer; `prompt`: a tap is behind this call (the browser may ask which printer) */
-    var sendBytes = async function (bytes: Uint8Array, prompt: boolean, kind?: Kind): Promise<Saved> {
+    var sendBytes = async function (bytes: Uint8Array, prompt: boolean, kind?: Kind, onStart?: () => void): Promise<Saved> {
         var saved = read();
         var use = kind || (saved ? saved.kind : null);
         if (!use) { throw new Error('no printer set'); }
         if (saved && saved.kind !== use) { saved = null; }
         set('printing');
         try {
-            var done = await send(use, saved, bytes, prompt);
+            var done = await send(use, saved, bytes, prompt, onStart);
             write(done);
             set('idle');
             return done;
@@ -236,6 +239,49 @@
             set('error', message(e));
             throw e;
         }
+    };
+
+    // ----------------------------------------------------------------- the on-screen printer's feed, with the paper (#388)
+    // Only for a print that goes to the direct printer: the receipt waits at the printer's slit (LED blinking) while it
+    // connects, comes out the moment the bytes start going, and takes as long as the paper does (a step per 3 mm);
+    // if the sending is slower than the paper the feed holds one step short of the end until it is done. Classes on
+    // .radiance-printer (public/css/rpos-sales.css) do the motion; reduced motion: none of it. Any failure or fallback
+    // takes the classes off: the page's own animation, as it always was.
+    var STEP_MM = 3, STEPS_MIN = 8, STEPS_MAX = 400;
+    var calm = function () { return !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; };
+    var syncStart = function () {
+        var el = document.querySelector('.radiance-printer') as HTMLElement | null;
+        if (!el || calm()) { return null; }
+        el.classList.remove('rpos-sync-run', 'rpos-sync-done');
+        el.classList.add('rpos-sync-wait');
+        var sending = true, anim: Animation | null = null, held = false, resume: (() => void) | null = null, hold = 0;
+        var finished = new Promise<void>(function (done) { resume = done; });
+        return {
+            /** the bytes start going out: the feed runs for `ms` */
+            run: function (ms: number, mm: number) {
+                var steps = Math.max(STEPS_MIN, Math.min(STEPS_MAX, Math.round(mm / STEP_MM)));
+                el!.style.setProperty('--rpos-sync-ms', Math.max(200, ms) + 'ms');
+                el!.style.setProperty('--rpos-sync-steps', String(steps));
+                el!.classList.remove('rpos-sync-wait', 'rpos-sync-run');
+                void el!.offsetWidth; // a new run starts from the top
+                el!.classList.add('rpos-sync-run');
+                var wrapper = el!.querySelector('#receipt_wrapper') as HTMLElement | null;
+                anim = wrapper && wrapper.getAnimations ? (wrapper.getAnimations()[0] || null) : null;
+                var total = Math.max(200, ms);
+                if (anim) {
+                    // slower to send than the paper: hold at the last step but one until it is sent
+                    hold = window.setTimeout(function () { if (sending && anim) { anim.pause(); held = true; } }, total * (steps - 1) / steps);
+                    anim.finished.then(function () { finish(); }, function () { finish(); });
+                } else { window.setTimeout(finish, total); }
+            },
+            /** the sending is over (sent or not) */
+            sent: function () { sending = false; window.clearTimeout(hold); if (held && anim) { held = false; anim.play(); } },
+            /** the paper and the feed are both out */
+            done: finished,
+            /** it failed or the page prints itself: today's animation */
+            cancel: function () { sending = false; window.clearTimeout(hold); el!.classList.remove('rpos-sync-wait', 'rpos-sync-run', 'rpos-sync-done'); if (resume) { resume(); } }
+        };
+        function finish() { el!.classList.add('rpos-sync-done'); if (resume) { resume(); } }
     };
 
     window.RposPrinter = {
@@ -301,10 +347,16 @@
             var feed = feedOrNull || document.querySelector('.radiance-printer-feed, [data-rpos-escpos]');
             var blocks = window.RposEscpos.readFeed(feed);
             if (!feed || !blocks || blocks.length === 0) { return false; }
+            var sync = feed.classList.contains('radiance-printer-feed') ? syncStart() : null;
             try {
-                await sendBytes(bytesFor(blocks, await logoBitmap(feed)), prompt !== false);
+                var bytes = bytesFor(blocks, await logoBitmap(feed));
+                await sendBytes(bytes, prompt !== false, undefined, function () {
+                    if (sync) { sync.run(window.RposEscpos!.feedMs(bytes), window.RposEscpos!.paperMm(bytes)); }
+                });
+                if (sync) { sync.sent(); await sync.done; }
                 return true;
             } catch (e) {
+                if (sync) { sync.cancel(); }
                 if (!refused(e)) { failed(e); }
                 return false;
             }

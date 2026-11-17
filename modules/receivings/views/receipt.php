@@ -123,6 +123,8 @@ $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm phone:tw-block phone:tw-w-full'; //
 
 <?php echo $dialog_html ?? ''; ?>
 
+<?php /* a print after the sale that goes to this device's thermal printer: the feed waits (public/css/rpos-sales.css, #388) */ ?>
+<script>try{var p=document.getElementById('rpos-receipt-page');if(p&&p.dataset.printAfterSale==='1'&&localStorage.getItem('rpos_direct_printer')){document.querySelector('.radiance-printer').classList.add('rpos-sync-wait')}}catch(e){}</script>
 <script src="<?php echo rpos_asset('js/rpos-escpos.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-printer.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-receivings.js'); ?>" defer></script>

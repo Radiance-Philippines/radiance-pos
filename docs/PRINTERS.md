@@ -247,6 +247,27 @@ slips, one A4 slip, three e-wallet slips, en-US and tl-PH) read with every print
 Vectors: `tests/escpos/escpos_document_vectors.json` (16: `name`, `kind` x_reading / z_reading / cashup_slip /
 ewallet_slip, `language`, `blocks`, `bytes` for 58 and 80 mm).
 
+### 3.2 The on-screen printer's feed runs with the paper (#388)
+
+When this device prints straight to its printer, the receipt page's printer animation follows the real printer
+(`ts/rpos-printer.ts`, `public/css/rpos-sales.css`; motion only, the receipt at rest is unchanged):
+
+- while the printer connects, the receipt waits at the printer's slit and the LED blinks (`rpos-sync-wait` on
+  `.radiance-printer`; for a print after a sale a tiny inline script in the receipt page adds it before the first paint);
+- the feed starts the moment the bytes start going out (`onStart` of the sender: after the USB interface is claimed, the BLE
+  characteristic found, or the serial port opened) and lasts as long as the paper takes (`rpos-sync-run`,
+  `--rpos-sync-ms`), in `paperMm / 3` steps (8 to 400), the stepped look;
+- **paper length from the bytes** (`RposEscpos.paperDots`): every `0A` is one line of **30 dots** (Font A is 24 dots
+  high plus the printer's default line spacing); `GS ! n` makes a line `(n & 15) + 1` times as tall (a double size line is 60);
+  every `GS v 0` raster is its row count (the data is skipped); `ESC d n` is `n` lines; 8 dots to the mm;
+- **speed**: `PAPER_MM_PER_S = 60` mm/s (a named constant in `ts/rpos-escpos.ts`; the XP-58 class of printers is 50 to 90),
+  so a 120 mm receipt takes 2 s;
+- if sending is slower than the paper (BLE), the feed holds one step short of the end until the last byte is sent, then
+  finishes; the LED stops blinking when both are done (`rpos-sync-done`);
+- the Print button replays it with each direct print; any failure, a print with no printer set, `window.print()` or the
+  fallback after an error: the classes come off and the page's own animation and timing are exactly as before; reduced
+  motion: no motion at all.
+
 ## 4. Setup per system
 
 Chrome or Edge, at an address that is HTTPS (or `localhost`): the three APIs need a secure page. A page asks for the

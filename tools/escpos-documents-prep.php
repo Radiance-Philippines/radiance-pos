@@ -13,6 +13,7 @@ foreach (['proof-en' => 'en-US', 'proof-fil' => 'tl-PH'] as $slug => $code) {
     $db->prepare("UPDATE employees SET password = ?, hash_version = 2, language = '', language_code = '' WHERE username = 'admin'")->execute([password_hash('proof-password', PASSWORD_BCRYPT, ['cost' => 4])]);
     $ids = [
         'cashups' => $db->query('SELECT cashup_id FROM cash_up ORDER BY cashup_id DESC LIMIT 3')->fetchAll(PDO::FETCH_COLUMN),
+        'sale' => $db->query('SELECT sale_id FROM sales ORDER BY sale_id DESC LIMIT 1')->fetchAll(PDO::FETCH_COLUMN),
         'wallet' => $db->query("SELECT entry_id FROM rpos_wallet_entries WHERE kind IN ('cash_in','cash_out') AND voided_at IS NULL ORDER BY entry_id DESC LIMIT 3")->fetchAll(PDO::FETCH_COLUMN),
     ];
     file_put_contents($dir . '/ids.json', json_encode($ids));
