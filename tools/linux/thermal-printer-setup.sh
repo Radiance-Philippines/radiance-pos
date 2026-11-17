@@ -48,8 +48,10 @@ EOF
 
 reload() {
     udevadm control --reload-rules
-    udevadm trigger --subsystem-match=usb --action=add
-    echo "udev reloaded; plugged-in USB devices re-checked."
+    # Only the plugged-in printers are re-checked: replaying every USB device would also touch the Bluetooth adapter,
+    # keyboards and audio, and nothing there needs it.
+    udevadm trigger --subsystem-match=usb --property-match='ID_USB_INTERFACES=*:0701*' --action=add
+    echo "udev reloaded; plugged-in USB printers re-checked."
 }
 
 if [ "$REMOVE" -eq 1 ]; then
