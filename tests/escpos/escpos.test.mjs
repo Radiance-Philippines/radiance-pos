@@ -1,0 +1,163 @@
+// Unit checks of the ESC/POS reference encoder's fixed rules (#383, docs/PRINTERS.md), and its pinned vectors.
+//   npm run test:escpos        (builds public/js first; node tests/escpos/escpos.test.mjs alone needs it built)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { load, hex } from '../../tools/escpos-vectors.mjs';
+
+const escpos = load();
+const dir = path.dirname(fileURLToPath(import.meta.url));
+let passed = 0;
+const check = (name, fn) => {
+    try { fn(); passed++; } catch (e) { console.error('FAIL ' + name + '\n' + e.message); process.exitCode = 1; }
+};
+
+const cell = (text, o = {}) => [Array.isArray(text) ? text : [[text, o.bold ? 1 : 0]], o.span || 1, o.align || 'l', o.size || 100, o.above || '', o.below || '', ''];
+const line = (text, o) => ['L', cell(text, o)];
+const row = (table, ...cells) => ['R', table, cells, ''];
+const enc = (blocks, o = {}) => escpos.encode(blocks, { paper: 58, cut: true, ...o });
+const START = '1b40' + '1b7400', END = '1b6404' + '1d5601';
+/** The printed lines of a text-only receipt: the controls (bold, size) taken out */
+const lines = (bytes) => {
+    const s = Buffer.from(bytes).toString('latin1');
+    const body = s.slice(5, s.length - 3 - 3);
+    return body.replace(/\x1bE[\x00\x01]/g, '').replace(/\x1d![\x00\x11]/g, '').split('\n').slice(0, -1);
+};
+const body = (bytes) => hex(bytes).slice(START.length, hex(bytes).length - END.length);
+
+check('start and end bytes, cut on', () => {
+    const h = hex(enc([line('x')]));
+    assert.ok(h.startsWith(START));
+    assert.ok(h.endsWith('78' + '0a' + END));
+});
+check('cut off leaves out GS V', () => {
+    const h = hex(enc([line('x')], { cut: false }));
+    assert.ok(h.endsWith('780a1b6404'));
+});
+check('CP437: n-tilde, E-acute, N-tilde', () => {
+    assert.equal(body(enc([line('ñÑé')])), 'a4a582' + '0a');
+});
+check('NFC: n + combining tilde is one n-tilde', () => {
+    assert.equal(body(enc([line('ñ')])), 'a4' + '0a');
+});
+check('peso sign is P; U+00A0 a space; dashes and curly quotes ASCII; the rest ?', () => {
+    assert.equal(body(enc([line('₱ –—‘’“”€😀')])), Buffer.from('P --\'\'""??').toString('hex') + '0a');
+});
+check('bold runs: ESC E 1 ... ESC E 0', () => {
+    assert.equal(body(enc([line([['a', 0], ['B', 1], ['c', 0]])])), '61' + '1b4501' + '42' + '1b4500' + '63' + '0a');
+});
+check('a line that ends bold switches bold off before the line feed', () => {
+    assert.equal(body(enc([line([['B', 1]])])), '1b4501' + '42' + '1b4500' + '0a');
+});
+check('size 150 or more: GS ! 0x11, the line is half as wide, GS ! 0x00 after the line feed', () => {
+    const b = enc([line('a'.repeat(20), { size: 150 })]);
+    assert.equal(body(b), '1d2111' + '61'.repeat(16) + '0a' + '1d2100' + '1d2111' + '61'.repeat(4) + '0a' + '1d2100');
+});
+check('size 149 stays normal', () => {
+    assert.equal(lines(enc([line('a'.repeat(20), { size: 149 })])).length, 1);
+});
+check('double size is centred in half the width', () => {
+    assert.deepEqual(lines(enc([line('ab', { size: 200, align: 'c' })])), [' '.repeat(7) + 'ab']);
+});
+check('word wrap at 32; a word longer than the width breaks hard', () => {
+    assert.deepEqual(lines(enc([line('aaaa bbbb cccc dddd eeee ffff gggg hhhh')])), ['aaaa bbbb cccc dddd eeee ffff', 'gggg hhhh']);
+    assert.deepEqual(lines(enc([line('x'.repeat(70))])).map((l) => l.length), [32, 32, 6]);
+});
+check('80 mm is 48 characters wide', () => {
+    assert.deepEqual(lines(enc([line('x'.repeat(100))], { paper: 80 })).map((l) => l.length), [48, 48, 4]);
+});
+check('align by spaces: right, centre (floor)', () => {
+    assert.deepEqual(lines(enc([line('ab', { align: 'r' }), line('ab', { align: 'c' }), line('abc', { align: 'c' })])), [' '.repeat(30) + 'ab', ' '.repeat(15) + 'ab', ' '.repeat(14) + 'abc']);
+});
+check('line feeds in a cell break lines', () => {
+    assert.deepEqual(lines(enc([line('one\ntwo')])), ['one', 'two']);
+});
+check('rules: solid and thin are 32 dashes, dashed is "- " repeated, none twice in a row', () => {
+    const l = lines(enc([line('a', { above: 'solid', below: 'dashed' }), line('b', { above: 'dashed' })]));
+    assert.deepEqual(l, ['-'.repeat(32), 'a', '- '.repeat(15) + '-', 'b']);
+});
+check('table: columns after the first take their longest content, the first takes the rest', () => {
+    const l = lines(enc([
+        row(0, cell('Item', { bold: true }), cell('Price', { bold: true }), cell('Qty', { bold: true }), cell('Amount', { bold: true, align: 'r' })),
+        row(0, cell('Biogesic 500mg', { span: 4 })),
+        row(0, cell(''), cell('P6.50'), cell('1'), cell('P6.50', { align: 'r' })),
+        row(0, cell('CHANGE'), cell('', { span: 2 }), cell('P13.50', { align: 'r' }))
+    ]));
+    // widths: price 5, qty 3, amount 6; first = 32 - 14 - 3 = 15
+    assert.deepEqual(l, [
+        'Item            Price Qty Amount',
+        'Biogesic 500mg',
+        '                P6.50 1    P6.50',
+        'CHANGE' + ' '.repeat(20) + 'P13.50'
+    ]);
+});
+check('table: a first cell wraps in its own column', () => {
+    const l = lines(enc([row(0, cell('a'.repeat(20)), cell('9')), row(0, cell('x'), cell('12345678901234567'))]));
+    // second column 17: first = 32 - 17 - 1 = 14
+    assert.deepEqual(l, ['a'.repeat(14) + ' 9', 'a'.repeat(6), 'x' + ' '.repeat(14) + '12345678901234567']);
+});
+check('table: a first column under 10 characters stacks its cell above the others', () => {
+    const l = lines(enc([row(0, cell('Name'), cell('12345678901234', { align: 'r' }), cell('1234567890', { align: 'r' }))]));
+    // 14 + 10 + 2 separators = 26 -> first 6 (< 10): the name on its own line, the rest on the next, flush right
+    // (the two columns and the one space between them are 25 wide: 7 spaces lead)
+    assert.deepEqual(l, ['Name', ' '.repeat(7) + '12345678901234 1234567890']);
+});
+check('table: a stacked row whose first cell is empty prints only the second line', () => {
+    const l = lines(enc([row(0, cell('Name'), cell('12345678901234'), cell('1234567890')), row(0, cell(''), cell('1'), cell('2'))]));
+    assert.deepEqual(l, ['Name', ' '.repeat(7) + '12345678901234 1234567890', ' '.repeat(7) + '1' + ' '.repeat(14) + '2']);
+});
+check('table: a cell over several columns spans them; a table is the rows of one index', () => {
+    const l = lines(enc([row(0, cell('a'), cell('b')), row(1, cell('c'), cell('d')), row(1, cell('e', { span: 2 }))]));
+    // the second column is 1 wide and the first takes the other 30 (a table fills the paper's width)
+    assert.deepEqual(l, ['a' + ' '.repeat(30) + 'b', 'c' + ' '.repeat(30) + 'd', 'e']);
+});
+check('table: a rule below a row and above the next prints once', () => {
+    const l = lines(enc([row(0, cell('a', { below: 'solid' })), row(0, cell('b', { above: 'solid' }))]));
+    assert.deepEqual(l, ['a', '-'.repeat(32), 'b']);
+});
+check('barcode: GS v 0 raster header, height capped at 80, text centred under it', () => {
+    const b = enc([['B', 'POS 1', 110, 50, [0, 1, 3, 2]]]);
+    const h = hex(b);
+    assert.ok(h.startsWith(START + '1d7630' + '00' + '3000' + '5000'));
+    // 50 modules * 2 = 100 dots, left = 142: module 0 (dots 142, 143) black = byte 17, bits 0x03
+    const data = b.slice(5 + 8, 5 + 8 + 48);
+    assert.equal(data[17], 0x03);
+    const after = Buffer.from(b.slice(5 + 8 + 48 * 80)).toString('latin1');
+    assert.ok(after.startsWith(' '.repeat(13) + 'POS 1\n'));
+});
+check('barcode: 1 dot per module when 2 would not fit; 80 mm has a 72-byte row', () => {
+    const wide = hex(enc([['B', '', 20, 200, [0, 1]]]));
+    assert.ok(wide.startsWith(START + '1d763000' + '3000' + '1400'));
+    assert.ok(hex(enc([['B', '', 20, 50, [0, 1]]], { paper: 80 })).startsWith(START + '1d763000' + '4800' + '1400'));
+});
+check('logo prints nothing without a bitmap, and a centred raster with one', () => {
+    assert.equal(hex(enc([['G', 'logo.png']])), START + END);
+    const logo = { width: 8, height: 2, data: new Uint8Array([0xff, 0x80]) };
+    const b = enc([['G', 'logo.png']], { logo });
+    assert.ok(hex(b).startsWith(START + '1d763000' + '3000' + '0200'));
+    // 8 dots wide, left = 188 (byte 23, bit 4): the row of 8 black dots is 0x0f then 0xf0; the second row's one dot 0x08
+    assert.equal(b[5 + 8 + 23], 0x0f);
+    assert.equal(b[5 + 8 + 24], 0xf0);
+    assert.equal(b[5 + 8 + 48 + 23], 0x08);
+});
+check('void mark: = rules, centred lines, the title at double size', () => {
+    const b = enc([['V', [cell('VOID', { size: 200, bold: true }), cell('No. 7')]]]);
+    assert.deepEqual(lines(b), ['='.repeat(32), ' '.repeat(6) + 'VOID', ' '.repeat(13) + 'No. 7', '='.repeat(32)]);
+    assert.ok(hex(b).includes('1d2111' + '20'.repeat(6) + '1b4501' + Buffer.from('VOID').toString('hex')));
+});
+
+// the pinned vectors: today's encoder must give the bytes the file holds
+const file = path.join(dir, 'escpos_vectors.json');
+if (fs.existsSync(file)) {
+    const v = JSON.parse(fs.readFileSync(file, 'utf8'));
+    check('vectors: ' + v.vectors.length + ' receipts, 58 and 80 mm, match the encoder', () => {
+        assert.ok(v.vectors.length > 0);
+        for (const x of v.vectors) {
+            for (const paper of [58, 80]) {
+                assert.equal(hex(escpos.encode(x.blocks, { paper, cut: true })), x.bytes[paper], `${x.case} ${x.language} #${x.index} ${paper} mm`);
+            }
+        }
+    });
+}
+console.log(`escpos: ${passed} checks passed${process.exitCode ? ', some FAILED' : ''}`);
