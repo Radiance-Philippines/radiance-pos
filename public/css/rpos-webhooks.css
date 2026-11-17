@@ -100,6 +100,7 @@
 #rpos .rpos-wh-table tbody tr:last-child th, #rpos .rpos-wh-table tbody tr:last-child td { border-bottom: 0; }
 #rpos .rpos-wh-table td small { display: block; font-size: 12px; color: var(--r-muted); }
 #rpos .rpos-wh-table td .rpos-wh-chip { margin: 0 4px 4px 0; }
+#rpos .rpos-wh-table:not(.rpos-wh-headers) td:nth-child(2), #rpos .rpos-wh-table:not(.rpos-wh-headers) td:nth-child(4) { white-space: nowrap; }
 #rpos .rpos-wh-open { text-align: right; white-space: nowrap; }
 #rpos .rpos-wh-headers th { width: 220px; font-weight: 700; color: var(--r-ink); background: var(--r-wash); }
 #rpos .rpos-wh-headers code { font-size: 12.5px; word-break: break-all; }
@@ -123,6 +124,7 @@
     #rpos .rpos-wh-copyrow label { grid-column: 1 / -1; }
     #rpos .rpos-wh-nav .tw-btn { flex: 1 1 auto; justify-content: center; }
     #rpos .rpos-wh-nav-gap { display: none; }
+    #rpos .rpos-wh-table:not(.rpos-wh-headers) td:nth-child(2), #rpos .rpos-wh-table:not(.rpos-wh-headers) td:nth-child(4) { white-space: normal; }
     #rpos .rpos-wh-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     #rpos .rpos-wh-table, #rpos .rpos-wh-table tbody, #rpos .rpos-wh-table tr, #rpos .rpos-wh-table td { display: block; }
     #rpos .rpos-wh-table:not(.rpos-wh-headers) tr { padding: 8px 0; border-bottom: 1px solid var(--r-line); }

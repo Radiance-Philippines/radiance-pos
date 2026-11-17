@@ -112,10 +112,14 @@ final class HooksPathTest extends TestCase
         };
         try {
             $reset('tl-PH');
+            $kept = Actions::code('rpos_hooks_held', '65', '{lines:1}: Vitamin C × 12');
+            $this->assertSame('Naka-hold na benta POS 65: 1 linya: Vitamin C × 12.', Actions::words($kept), 'a result kept in English days ago is said in Filipino');
+            $this->assertSame('Naka-hold na benta POS 66: 2 linya: A × 1, B × 2.', Actions::words(Actions::code('rpos_hooks_held', '66', '{lines:2}: A × 1, B × 2')));
             $this->assertSame('Online store orders · Naka-hold na benta', Activity_list::summary($written_in_english));
             $this->assertSame('Online store orders · Nabigo', Activity_list::summary($replayed));
             $this->assertSame('Old store · notice', Activity_list::summary($old_row), 'a row from before keeps the text it was written with');
             $reset('en-US');
+            $this->assertSame('Held sale POS 65: 1 line: Vitamin C × 12.', Actions::words($kept));
             $this->assertSame('Online store orders · Held sale', Activity_list::summary($written_in_english));
             $this->assertSame('Online store orders · Failed', Activity_list::summary($replayed));
             $this->assertSame('x', Activity_list::summary(['action' => 'sale.completed', 'summary' => 'x', 'after_json' => '{"name":"n","action":"order"}']), 'only webhook rows are re-said');

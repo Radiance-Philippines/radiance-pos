@@ -94,6 +94,10 @@ final class Actions
             return $result;
         }
 
+        // a count of lines is kept as {lines:N} and said here, so "1 line" or "1 linya" is the reader's language, not the language of the day it came
+        $parts = array_map(static fn (string $part): string => (string) preg_replace_callback('/\{lines:(\d+)\}/', static fn (array $m): string => (int) $m[1] === 1
+            ? \Radiance\Lang::line('rpos_hooks_lines_one') : \Radiance\Lang::line('rpos_hooks_lines_many', $m[1]), $part), $parts);
+
         return \Radiance\Lang::line($key, ...$parts);
     }
 
@@ -166,7 +170,7 @@ final class Actions
             $customer,
             $note,
         ], static fn (?string $part): bool => $part !== null && $part !== '')), 0, 250);
-        $summary = (count($names) === 1 ? self::say('rpos_hooks_lines_one') : self::say('rpos_hooks_lines_many', (string) count($names))) . ': ' . implode(', ', array_slice($names, 0, 5)) . (count($names) > 5 ? ', …' : '');
+        $summary = '{lines:' . count($names) . '}: ' . implode(', ', array_slice($names, 0, 5)) . (count($names) > 5 ? ', …' : '');
         if ($dry) {
             return self::done('rpos_hooks_would_hold', '', $summary);
         }
