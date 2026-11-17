@@ -8,6 +8,9 @@
 (function () {
     'use strict';
 
+    if (window.rposPrinterSettings) { return; }
+    window.rposPrinterSettings = true;
+
     type Kind = 'usb' | 'ble' | 'serial';
     var KINDS: Kind[] = ['usb', 'ble', 'serial'];
     var APIS: Record<Kind, string> = { usb: 'WebUSB', ble: 'Web Bluetooth', serial: 'Web Serial' };
