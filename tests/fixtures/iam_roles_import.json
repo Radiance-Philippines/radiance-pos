@@ -1,0 +1,26 @@
+{
+    "v": 1,
+    "shop": "t33",
+    "epoch": "EPOCH",
+    "permissions": [
+        {"id": "employees", "module": "employees", "location": null},
+        {"id": "items", "module": "items", "location": null},
+        {"id": "items_old", "module": "items", "location": 3},
+        {"id": "sales", "module": "sales", "location": null},
+        {"id": "sales_branchb", "module": "sales", "location": 2},
+        {"id": "sales_main", "module": "sales", "location": 1}
+    ],
+    "branches": [
+        {"id": 1, "name": "Main", "deleted": 0},
+        {"id": 2, "name": "Branch B", "deleted": 0},
+        {"id": 3, "name": "Old branch", "deleted": 1}
+    ],
+    "people": [
+        {"person": 12, "grants": ["sales", "sales_main"], "deleted": 0},
+        {"person": 13, "grants": ["items", "items_old", "sales_branchb"], "deleted": 0},
+        {"person": 14, "grants": [], "deleted": 1},
+        {"person": 15, "grants": [], "deleted": 0}
+    ],
+    "counts": {"people": 4, "grants": 5, "permissions": 6},
+    "at": 0
+}

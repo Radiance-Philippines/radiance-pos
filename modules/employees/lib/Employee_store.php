@@ -197,6 +197,8 @@ final class Employee_store
         }
         // the admin mirrors who the shop's people are and what they may see: tell Flow once the response is out
         \Radiance\Flow\Notify::access_changed();
+        // IAM P5a (#386): this person's fingerprint compared by Radiance ID after the answer; best effort, never throws, never changes the save
+        \Radiance\RadianceIdRoles::after_save($this->db, $saved);
 
         return $saved;
     }

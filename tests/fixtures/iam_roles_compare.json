@@ -1,0 +1,10 @@
+{
+    "v": 1,
+    "shop": "t33",
+    "epoch": "EPOCH",
+    "people": [
+        {"person": 12, "fp": "19eae3c566e9b77cd13d5e2681dd9794ac3f0e5be26febd65fb39e7457e3e08c"},
+        {"person": 13, "fp": "e1e9d37da19311c5cf7e695d224dc1ab4afe3d7cca0bd41809985e7aa7b85caf"},
+        {"person": 15, "fp": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+    ]
+}
