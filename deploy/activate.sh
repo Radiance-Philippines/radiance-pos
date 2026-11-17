@@ -13,6 +13,14 @@ channel=${2:-current}
 case $channel in current|canary) ;; *) echo "line must be current or canary" >&2; exit 1 ;; esac
 link=$RPOS_HOME/core/$channel
 [ -f "$RELEASES/$release/public/boot.php" ] || { echo "no release $release" >&2; exit 1; }
+# tripwire (radiance-flow#16, PM review): <home>/STAGING makes every shop of this home act as the staging copy (core/Staging:
+# Radiance ID off, mail and Flow stopped). Only deploy/staging-deploy.sh on ribs02 makes it, and only it sets
+# RPOS_STAGING_DEPLOY=1. Anywhere else the file is a mistake: refuse on BOTH lines before anything changes.
+if [ -e "$RPOS_HOME/STAGING" ] && [ "${RPOS_STAGING_DEPLOY:-}" != 1 ]; then
+	echo "REFUSED: $RPOS_HOME/STAGING exists but this is not a staging deploy. A real host must never have that file" >&2
+	echo "(every shop here would act as staging). Check how it got there, remove it by hand, then run this again." >&2
+	exit 1
+fi
 previous=$(readlink "$link" 2>/dev/null || true)
 
 # the shop folders on this line: their index.php names core/<channel> (tools/shop-index.php's template: $rpos_line =

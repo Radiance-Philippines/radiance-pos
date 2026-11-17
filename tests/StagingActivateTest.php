@@ -66,11 +66,11 @@ final class StagingActivateTest extends TestCase
     }
 
     /** @return array{0: int, 1: string} */
-    private function activate(string $release, array $more_env = []): array
+    private function activate(string $release, array $more_env = [], string $line = 'current'): array
     {
         $env = $more_env + ['HOME' => $this->root, 'RPOS_HOME' => $this->home, 'PHP' => PHP_BINARY, 'RPOS_UPDATE_GRACE' => '0', 'RPOS_CHECK_URL' => 'http://127.0.0.1:' . $this->port, 'RPOS_SWITCH_WAIT' => '10'];
         $cmd = implode(' ', array_map(static fn (string $k, string $v): string => $k . '=' . escapeshellarg($v), array_keys($env), $env))
-            . ' bash ' . escapeshellarg($this->home . '/core/releases/' . $release . '/deploy/activate.sh') . ' ' . escapeshellarg($release) . ' current 2>&1';
+            . ' bash ' . escapeshellarg($this->home . '/core/releases/' . $release . '/deploy/activate.sh') . ' ' . escapeshellarg($release) . ' ' . escapeshellarg($line) . ' 2>&1';
         exec($cmd, $out, $code);
 
         return [$code, implode("\n", $out)];
@@ -91,6 +91,26 @@ final class StagingActivateTest extends TestCase
         [$code, $said] = $this->activate('r2');
         $this->assertSame(1, $code, $said);
         $this->assertSame('releases/r1', readlink($this->home . '/core/current'));
+    }
+
+    /** A stray STAGING file on a real host (a copied tree, a misdirected staging deploy) stops every deploy, on both lines */
+    public function test_a_stray_staging_marker_stops_every_deploy_before_anything_changes(): void
+    {
+        file_put_contents($this->home . '/STAGING', '');
+        foreach (['current', 'canary'] as $line) {
+            $before = @readlink($this->home . '/core/' . $line);
+            [$code, $said] = $this->activate('r2', [], $line);
+            $this->assertSame(1, $code, $said);
+            $this->assertStringContainsString('REFUSED: ' . $this->home . '/STAGING exists but this is not a staging deploy', $said);
+            $this->assertStringNotContainsString('not now', $said, 'refused before the open-shop guard, so canary is covered too');
+            $this->assertSame($before, @readlink($this->home . '/core/' . $line), "$line not moved");
+        }
+        $this->assertFileDoesNotExist($this->home . '/core/current.previous');
+        $this->assertFileDoesNotExist($this->home . '/core/canary.previous');
+        // the variable from anywhere but staging-deploy.sh is the only way past it, and only with the file (as before)
+        [$code, $said] = $this->activate('r2', ['RPOS_STAGING_DEPLOY' => '0']);
+        $this->assertSame(1, $code, $said);
+        $this->assertStringContainsString('REFUSED', $said);
     }
 
     public function test_staging_skips_the_guard_and_keeps_the_previous_release(): void

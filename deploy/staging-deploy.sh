@@ -17,6 +17,10 @@
 set -euo pipefail
 ROOT=${POSV3_STAGING_ROOT:-/srv/data/staging/posv3}
 STG_USER=${POSV3_STAGING_USER:-posv3stg}
+# only on ribs02 and only into its staging tree (PM review): run anywhere else, the STAGING marker this script makes would
+# turn a real home into "staging" (Radiance ID off, mail and Flow stopped for every shop there)
+case "$(readlink -m "$ROOT")/" in /srv/data/staging/?*) ;; *) echo "staging-deploy: REFUSED: $ROOT is not under /srv/data/staging/" >&2; exit 2 ;; esac
+[ "$(uname -n)" = ribs02 ] || { echo "staging-deploy: REFUSED: this host is $(uname -n), not ribs02" >&2; exit 2; }
 tgz=${1:?usage: staging-deploy.sh <release tgz> <REL>}
 REL=${2:?usage: staging-deploy.sh <release tgz> <REL>}
 [[ $REL =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "staging-deploy: bad release name $REL" >&2; exit 2; }
