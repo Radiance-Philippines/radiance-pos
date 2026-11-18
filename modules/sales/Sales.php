@@ -632,7 +632,8 @@ class Sales extends Trongate
             $employee_id = (int) $sale['employee_id'];
             $print = false;
         }
-        $data = $this->receipt_data($page, $sale, $time, $employee_id);
+        // a receipt (not an invoice, quote or work order) prints in English whatever the language (owner, 2026-11-18, #404)
+        $data = $this->receipt_data($page, $sale, $time, $employee_id, (string) ($page['view'] ?? 'sales/receipt') === 'sales/receipt');
         $data['void'] = $this->void_mark($sale);
         $data['can_send'] = $data['can_send'] && $data['void'] === null; // a voided sale is not emailed (#97)
         $data['animate'] = $fresh !== null && empty($fresh['shown']);
@@ -1797,10 +1798,12 @@ class Sales extends Trongate
         return $data;
     }
 
-    /** A printout's data (Sales_receipt::data) */
-    private function receipt_data(array $page, array $sale, string $time, int $employee_id): array
+    /** A printout's data (Sales_receipt::data); $english: a receipt's, whose words are English whatever the language (#404) */
+    private function receipt_data(array $page, array $sale, string $time, int $employee_id, bool $english = false): array
     {
-        return $this->receipts()->data($page, $sale, $time, $employee_id);
+        $data = fn (): array => $this->receipts()->data($page, $sale, $time, $employee_id);
+
+        return $english ? Lang::within(Sales_receipt::LANGUAGE, $data) : $data();
     }
 
     /** When a machine's invoice is printed again (#86): "REPRINT" and this, in the shop's date and time format */

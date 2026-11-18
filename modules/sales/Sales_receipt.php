@@ -21,6 +21,9 @@ use Radiance\Pos\SqliteStore;
  */
 final class Sales_receipt
 {
+    /** The language every receipt prints in, whatever the shop's or the person's (owner, 2026-11-18: "english lang ang resibo", #404) */
+    public const LANGUAGE = 'en-US';
+
     /** @param object $db modules/db Db */
     public function __construct(private object $db, private SqliteStore $store, private Register $register, private int $person_id)
     {
@@ -202,6 +205,10 @@ final class Sales_receipt
             'return_mark' => \Radiance\Pos\Returns::mark($this->db, $sale_id),
             'bir' => $template === 'receipt_bir' ? Sales_print::bir($this->store, $shop, $sale_id, $page, $vat_exempt) : null,
             'bir_settings' => $bir_settings,
+            // the default receipt's VAT breakdown (C1, #404): a VAT shop (Settings > Buwis) that shows taxes; null prints
+            // each tax as before
+            'vat_breakdown' => $template === 'receipt_default' && AppConfig::enabled('receipt_show_taxes') && AppConfig::get('bir_vat_status') !== 'non_vat'
+                ? Sales_print::vat_breakdown(Sales_print::bir($this->store, $shop, $sale_id, $page, $vat_exempt), $display) : null,
             // a reprint of a machine's invoice says so, with when (RR 7-2024 Sec. 6(B)(20)): Sales::receipt sets it
             'machine' => $machine !== null ? $machine + ['reprint' => null] : null,
             'can_takings' => Grants::has($this->db, $this->person_id, 'reports_sales'),

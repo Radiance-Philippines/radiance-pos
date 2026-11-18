@@ -1,6 +1,7 @@
 <?php
 
 use Radiance\Pos\Cart;
+use Radiance\Pos\Display;
 use Radiance\Pos\Line;
 use Radiance\Pos\Num;
 use Radiance\Pos\Schema;
@@ -87,6 +88,28 @@ final class Sales_print
             'discount' => ($page['discount'] ?? null) instanceof Num ? $page['discount'] : Num::zero(),
             'vat_exemption' => $exemption,
         ];
+    }
+
+    /**
+     * The default receipt's VAT breakdown (C1, owner 2026-11-18, #404): the BIR block's (bir()) VATable sales, VAT,
+     * VAT-exempt and zero-rated sales, in BIR's words (English in both languages, DECISIONS Q21), and the VAT
+     * exemption of a special discount when there is one. [label, amount as shown, element id] rows.
+     *
+     * @param array<string, Num> $b bir()
+     * @return list<array{0: string, 1: string, 2: string}>
+     */
+    public static function vat_breakdown(array $b, Display $display): array
+    {
+        $rows = [
+            ['VATable Sales', $display->currency($b['vat_sales']), 'rpos-receipt-vat-sales'],
+            ['VAT Amount (12%)', $display->currency($b['vat']), 'rpos-receipt-vat'],
+            ['VAT-Exempt Sales', $display->currency($b['non_vat']), 'rpos-receipt-non-vat'],
+            ['Zero-Rated Sales', $display->currency($b['zero_rated']), 'rpos-receipt-zero-rated'],
+        ];
+        if ($b['vat_exemption']->gt(0)) {
+            $rows[] = ['VAT Exemption', $display->currency($b['vat_exemption']), 'rpos-receipt-vat-exemption'];
+        }
+        return $rows;
     }
 
     /** The VAT a VAT-free line would carry: its price before discount x the VAT rates inside the item's price */

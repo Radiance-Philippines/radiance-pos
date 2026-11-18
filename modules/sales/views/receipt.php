@@ -36,7 +36,10 @@ $template = in_array($r['template'], $templates, true) ? $r['template'] : 'recei
         <div class="radiance-printer">
             <div class="radiance-printer-head print_hide" aria-hidden="true"><span class="radiance-printer-led"></span><span class="radiance-printer-slit"></span></div>
             <div class="radiance-printer-feed<?php echo !empty($r['void']) ? ' rpos-voided' : ''; ?>">
-                <?php require __DIR__ . '/' . $template . '.php'; ?>
+                <?php // a receipt prints in English whatever the language (owner, 2026-11-18, #404); the page around it does not
+                \Radiance\Lang::within(Sales_receipt::LANGUAGE, static function () use ($r, $template): void {
+                    require __DIR__ . '/' . $template . '.php';
+                }); ?>
             </div>
         </div>
     </div>

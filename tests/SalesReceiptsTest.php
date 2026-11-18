@@ -95,6 +95,54 @@ final class SalesReceiptsTest extends TestCase
         }
     }
 
+    public function test_the_default_receipt_is_c1(): void
+    {
+        // owner, 2026-11-18 (#404): picked sample C1 and "Palitan ang Default" ("yun ang gaweng default sa mga botika")
+        $r = $this->sale(Num::zero());
+        $text = static fn (string $html): string => trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        $plain = $text($this->render('receipt_default', $r));
+        $this->assertStringContainsString("TOTAL\u{a0} 0 Items ₱300.00 CASH ₱297.00 CHANGE ₱0.00", $plain, 'TOTAL and the items on one line, the payment positive and upper case');
+        $this->assertStringNotContainsString('Cash Payment', $plain);
+        $this->assertStringNotContainsString('-₱297.00', $plain);
+        foreach (['Item', 'Price', 'Qty', 'Amount'] as $title) {
+            $this->assertDoesNotMatchRegularExpression('#<th[^>]*>\s*' . $title . '\s*</th>#', $this->render('receipt_default', $r), 'no column titles');
+        }
+        $this->assertStringNotContainsString('VATable Sales', $plain, 'no breakdown without its rows (a non-VAT shop, or taxes not shown)');
+
+        $r['vat_breakdown'] = [['VATable Sales', '₱267.86', 'rpos-receipt-vat-sales'], ['VAT Amount (12%)', '₱32.14', 'rpos-receipt-vat'],
+            ['VAT-Exempt Sales', '₱0.00', 'rpos-receipt-non-vat'], ['Zero-Rated Sales', '₱0.00', 'rpos-receipt-zero-rated']];
+        $r['show_taxes'] = true;
+        $r['taxes'] = [['label' => '12% VAT', 'amount' => '₱32.14']];
+        $plain = $text($this->render('receipt_default', $r));
+        $this->assertStringContainsString('CHANGE ₱0.00 VATable Sales ₱267.86 VAT Amount (12%) ₱32.14 VAT-Exempt Sales ₱0.00 Zero-Rated Sales ₱0.00', $plain);
+        $this->assertStringNotContainsString('12% VAT', $plain, 'the breakdown takes the place of the tax lines');
+    }
+
+    public function test_a_receipt_prints_in_english_on_a_filipino_page(): void
+    {
+        // owner, 2026-11-18 (#404): "english lang ang resibo"; dialog: "Lahat ng resibo, English"
+        Lang::within('tl-PH', function (): void {
+            $this->assertSame('SUKLI', Lang::line('rpos_sales_receipt_change'), 'the page is in Filipino');
+            $html = Lang::within(Sales_receipt::LANGUAGE, fn (): string => $this->render('receipt_default', $this->sale(Num::zero())));
+            $this->assertStringContainsString('CHANGE', $html);
+            $this->assertStringContainsString('Cashier: Ana R', $html);
+            $this->assertStringNotContainsString('SUKLI', $html);
+            $this->assertStringNotContainsString('Kahera', $html);
+            $this->assertSame('SUKLI', Lang::line('rpos_sales_receipt_change'), 'the page keeps its own words after the receipt');
+        });
+        $this->assertSame('CHANGE', Lang::line('rpos_sales_receipt_change'));
+    }
+
+    public function test_the_vat_breakdown_names_birs_rows_and_an_exemption_only_when_there_is_one(): void
+    {
+        $display = new Display(new Shop(['currency_decimals' => '2', 'currency_symbol' => '₱', 'thousands_separator' => '1']));
+        $b = $this->sale(Num::zero())['bir'];
+        $this->assertSame(['VATable Sales', 'VAT Amount (12%)', 'VAT-Exempt Sales', 'Zero-Rated Sales'], array_column(Sales_print::vat_breakdown($b, $display), 0));
+        $this->assertSame(['₱267.86', '₱32.14', '₱0.00', '₱0.00'], array_column(Sales_print::vat_breakdown($b, $display), 1));
+        $b['vat_exemption'] = Num::of('12');
+        $this->assertSame(['VAT Exemption', '₱12.00'], array_slice(Sales_print::vat_breakdown($b, $display)[4], 0, 2));
+    }
+
     public function test_the_invoice_always_has_the_withholding_line_under_its_total(): void
     {
         $r = $this->sale(Num::zero()) + ['kind' => 'invoice'];
