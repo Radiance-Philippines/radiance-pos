@@ -27,7 +27,6 @@ $rpos_body = '<div class="' . Form::ROW . '">'
     . '</div>'
     . Form::checkbox_row('config_thousands_separator', 'thousands_separator', !in_array($v('thousands_separator', '1'), ['', '0'], true), null, 'tw-col-6', help: 'rpos_setup_help_thousands_separator')
     . Form::text_row('config_currency_symbol', 'currency_symbol', $v('currency_symbol'), 'tw-col-1', false, ['class' => 'tw-input tw-input-sm number_locale'], help: 'rpos_setup_help_currency_symbol')
-    . Form::text_row('config_currency_code', 'currency_code', $v('currency_code'), 'tw-col-1', false, ['class' => 'tw-input tw-input-sm number_locale'], help: 'rpos_setup_help_currency_code')
     . Form::select_row('config_tax_decimals', 'tax_decimals', Form::keep($rpos_digits(0, 4), $v('tax_decimals')), $v('tax_decimals'), 'tw-col-2', help: 'rpos_setup_help_tax_decimals')
     . Form::select_row('config_quantity_decimals', 'quantity_decimals', Form::keep($rpos_digits(0, 3), $v('quantity_decimals')), $v('quantity_decimals'), 'tw-col-2', help: 'rpos_setup_help_quantity_decimals')
     . Form::text_row('config_country_codes', 'country_codes', $v('country_codes'), 'tw-col-1', false, ['autocapitalize' => 'off'], help: 'rpos_setup_help_country_codes');

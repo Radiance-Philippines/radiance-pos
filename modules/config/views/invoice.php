@@ -17,7 +17,6 @@ echo Form::open('save_invoice', 'invoice_config_form');
 
             <?php echo Form::checkbox_row('config_invoice_enable', 'invoice_enable', $v('invoice_enable') === '1'); ?>
             <?php echo Form::select_row('config_invoice_type', 'invoice_type', Options::invoice_types(), $v('invoice_type'), 'tw-col-3'); ?>
-            <?php echo Form::text_row('config_recv_invoice_format', 'recv_invoice_format', $v('recv_invoice_format')); ?>
             <?php echo Form::textarea_row('config_invoice_default_comments', 'invoice_default_comments', $v('invoice_default_comments'), 'tw-col-5'); ?>
             <?php echo Form::textarea_row('config_invoice_email_message', 'invoice_email_message', $v('invoice_email_message'), 'tw-col-5'); ?>
             <?php echo Form::select_row('config_line_sequence', 'line_sequence', Options::line_sequences(), $v('line_sequence')); ?>

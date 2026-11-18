@@ -53,6 +53,10 @@ $lang["rpos_config_upload_failed"] = "Hindi na-save ang larawan. Subukan ulit.";
 $lang["rpos_config_backup_unavailable"] = "Makaka-download lang ng backup mula sa sariling database file ng shop.";
 $lang["rpos_config_backup_failed"] = "Hindi nagawa ang backup. Subukan ulit.";
 $lang["rpos_config_password_saved"] = "May naka-save nang password. Iwanang blangko para hindi ito mapalitan.";
+// Settings > Setup > Email kapag ang Radiance Flow ang nagtakda ng email settings ng shop (core/DeployedConfig, #393)
+$lang["rpos_config_set_by_radiance"] = "Itinakda ng Radiance";
+$lang["rpos_config_set_by_radiance_note"] = "Ang Radiance ang nagtatakda kung paano magpapadala ng email ang shop na ito. Hindi mababago rito ang mga field na itinakda ng Radiance.";
+$lang["rpos_config_email_sent_from"] = "Ipinapadala mula sa";
 $lang["rpos_config_items_selected"] = "{0} ang napili";
 $lang["rpos_config_live"] = "Live na anunsyo at chat";
 $lang["rpos_config_live_tooltip"] = "Agad lumalabas ang bagong anunsyo at mensahe sa chat, kahit hindi i-reload ang page.";
