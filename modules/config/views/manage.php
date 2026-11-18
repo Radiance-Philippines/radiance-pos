@@ -13,6 +13,7 @@
 <script src="<?php echo rpos_asset('js/rpos-config.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-printer-settings.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-spot.js'); ?>" defer></script>
+<script src="<?php echo rpos_asset('js/rpos-mesa.js'); ?>" defer></script>
 <div id="config_page" class="rpos-config"
      data-rpos-base="<?php echo rpos_e(rpos_url()); ?>"
      data-rpos-failed="<?php echo rpos_t('config_saved_unsuccessfully'); ?>"

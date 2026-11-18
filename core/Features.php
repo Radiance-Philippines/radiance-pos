@@ -100,6 +100,10 @@ final class Features
             'save_ewallets' => 'ewallets', 'wallet' => 'ewallets', 'save_wallet' => 'ewallets', 'wallet_fees' => 'ewallets', 'save_wallet_fees' => 'ewallets', 'archive_wallet' => 'ewallets',
             'save_invoice' => 'invoices',
             'save_tables' => 'tables',
+            // the Table tab's list, areas and forms (#392, T2)
+            'mesa_rows' => 'tables', 'mesa_table' => 'tables', 'save_mesa_table' => 'tables', 'mesa_areas' => 'tables', 'mesa_area' => 'tables', 'save_mesa_area' => 'tables',
+            'move_mesa_area' => 'tables', 'archive_mesa_area' => 'tables', 'restore_mesa_area' => 'tables', 'archive_mesa_tables' => 'tables', 'restore_mesa_tables' => 'tables',
+            'mesa_move' => 'tables', 'move_mesa_tables' => 'tables',
         ],
     ];
 
