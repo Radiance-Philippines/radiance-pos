@@ -549,7 +549,7 @@ final class TimeClockHttpTest extends TestCase
             $this->assertStringContainsString('Only someone with Settings can turn it on or off.', $tab);
             $this->assertStringNotContainsString('data-rpos-time-clock-next', $tab, 'no next step while off');
             $this->assertStringNotContainsString('id="rpos-clock-spots"', $tab, 'nor the spots');
-            $this->assertMatchesRegularExpression('#<a href="[^"]*/config/tab/clock" hx-get="[^"]*/config/tab/clock"[^>]*>Time clock</a>#', $tab, 'its own tab');
+            $this->assertMatchesRegularExpression('#<a href="[^"]*/config/tab/clock" hx-get="[^"]*/config/tab/clock"[^>]*>(?:<span[^>]*></span>)?Time clock</a>#', $tab, 'its own tab');
 
             // a cashier: the timesheet says it's off and to ask; the switch is not theirs to see or flip
             [$cashier, $cashier_csrf] = self::sign_in('carla', 'cashier-password');
