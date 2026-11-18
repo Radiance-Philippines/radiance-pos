@@ -165,7 +165,8 @@ interface CountText {
 
 	// ------------------------------------------------------------ enable / disable
 	function setDisabled(el: ConfigField | null, disabled: boolean) {
-		if (!el) {
+		// a field Radiance Flow sets (data-rpos-locked, Settings > Email, #393) stays greyed, whatever the form's rules say
+		if (!el || el.hasAttribute('data-rpos-locked')) {
 			return;
 		}
 		el.disabled = disabled;
