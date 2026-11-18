@@ -12,6 +12,7 @@ $period = date(\Radiance\AppConfig::get('dateformat', 'm/d/Y'), strtotime($filte
 ?><!doctype html><html lang="<?php echo rpos_e(\Radiance\Lang::code()); ?>" id="rpos"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><?php echo $theme; ?>
 <title><?php echo rpos_e($shop->get('company') . ' | ' . \Radiance\Lang::line('rpos_activity_title')); ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght;500;600;700&display=swap">
 <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-icons.css'); ?>">
 <link rel="stylesheet" href="<?php echo rpos_asset('css/tailwind.css'); ?>">

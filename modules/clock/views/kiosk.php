@@ -13,11 +13,12 @@ $rpos_branch = (string) ($this->db->value('SELECT location_name FROM {stock_loca
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title><?php echo rpos_t('rpos_clock_title'); ?> · <?php echo rpos_e($rpos_branch); ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght;500;600;700&display=swap">
 <style>
     :root { color-scheme: light dark; --ink: #1c1917; --muted: #57534e; --page: #fafaf9; --card: #fff; --line: #e7e5e4; --brand: #d97706; }
     @media (prefers-color-scheme: dark) { :root { --ink: #f5f5f4; --muted: #d6d3d1; --page: #0c0a09; --card: #1c1917; --line: #292524; --brand: #fbbf24; } }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 18px/1.5 "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: radial-gradient(ellipse at 50% 110%, rgba(251, 191, 36, .25), transparent 60%), var(--page); }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 18px/1.5 "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); background: radial-gradient(ellipse at 50% 110%, rgba(251, 191, 36, .25), transparent 60%), var(--page); }
     main { display: grid; gap: 12px; justify-items: center; padding: 16px; text-align: center; }
     h1 { margin: 0; font-size: clamp(24px, 3.4vw, 40px); }
     .branch { margin: -8px 0 0; font-size: clamp(17px, 2.2vw, 24px); color: var(--muted); }

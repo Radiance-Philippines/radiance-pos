@@ -28,7 +28,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="icon" type="image/x-icon" sizes="16x16 32x32" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
     <link rel="apple-touch-icon" href="<?php echo rpos_asset('images/apple-touch-icon.png'); ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-icons.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-layout.css'); ?>">
