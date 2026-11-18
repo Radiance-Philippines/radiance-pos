@@ -63,8 +63,6 @@ final class Options
 
     public const SMTP_CRYPTO = ['' => 'None', 'tls' => 'TLS', 'ssl' => 'SSL'];
 
-    public const LOGIN_FORMS = ['floating_labels' => 'config_floating_labels', 'input_groups' => 'config_input_groups'];
-
     public const GIFTCARD_NUMBERS = ['series' => 'config_giftcard_series', 'random' => 'config_giftcard_random'];
 
     public const BARCODE_CONTENT = ['id' => 'config_barcode_id', 'number' => 'config_barcode_number'];

@@ -64,8 +64,6 @@ echo Form::open('save_general', 'general_config_form');
                 <?php echo Form::checkbox_row('rpos_config_attributes_shown', \Radiance\ItemAttributes::KEY, $v(\Radiance\ItemAttributes::KEY) === '1', 'rpos_config_attributes_shown_tip'); ?>
             <?php endif; ?>
 
-            <?php echo Form::select_row('config_login_form', 'login_form', Options::translated(Options::LOGIN_FORMS), $v('login_form')); ?>
-
             <?php echo $rpos_discount('default_sales_discount', 'config_default_sales_discount', $v('default_sales_discount'), $v('default_sales_discount_type') === '1'); ?>
             <?php echo $rpos_discount('default_receivings_discount', 'config_default_receivings_discount', $v('default_receivings_discount'), $v('default_receivings_discount_type') === '1'); ?>
 

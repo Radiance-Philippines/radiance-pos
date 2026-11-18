@@ -14,7 +14,7 @@ use Radiance\Lang;
  * (C-052, C-056, C-057, C-058):
  *
  * - a key that was not posted at all is not written: the stored value stays. That is how a field the page disabled
- *   (destination-based tax, jsPrintSetup's margins, a disabled invoice type) keeps its value, never saved empty.
+ *   (destination-based tax, a disabled invoice type) keeps its value, never saved empty.
  * - a checkbox posts a hidden '' first and its own value when ticked (a disabled checkbox posts neither), so an
  *   unticked box saves its "off" value: '0' for a boolean setting, '' for a raw-value one (never NULL);
  * - Application status and its notice are written only for person 1, the super user (Radiance support, core/Support;
@@ -68,7 +68,6 @@ final class Rules
                 $r->set('application_notice', htmlspecialchars($notice, ENT_QUOTES, 'UTF-8'));
             }
         }
-        $r->choice('login_form', Options::LOGIN_FORMS, 'config_login_form');
         $r->flag('default_sales_discount_type');
         $r->number('default_sales_discount', 'config_default_sales_discount', true, 0, 100, 'config_default_sales_discount_required', 'config_default_sales_discount_number');
         $r->flag('default_receivings_discount_type');
@@ -192,7 +191,6 @@ final class Rules
                     $r->error('phone', Lang::line('rpos_config_phone_invalid'));
                 }
                 $r->text('website');
-                $r->text('fax');
                 $email = $r->text('email');
                 if ($email !== null && $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
                     $r->error('email', Lang::line('common_email_invalid_format'));
@@ -235,7 +233,7 @@ final class Rules
                 $r->flag('sc_pwd_vat_exempt');
                 break;
             case 'bir_machine':
-                foreach (['business_min', 'business_sn', 'provider_ptu_no', 'bir_ptu_date', 'bir_terminal_no'] as $key) {
+                foreach (['business_min', 'business_sn', 'provider_ptu_no', 'bir_terminal_no'] as $key) {
                     $r->text($key);
                 }
                 break;
@@ -329,7 +327,6 @@ final class Rules
                 }
                 $r->flag('thousands_separator');
                 $r->text('currency_symbol');
-                $r->text('currency_code');
                 $r->choice('tax_decimals', ['0' => 0, '1' => 1, '2' => 2, '3' => 3, '4' => 4], 'config_tax_decimals');
                 $r->choice('quantity_decimals', ['0' => 0, '1' => 1, '2' => 2, '3' => 3], 'config_quantity_decimals');
                 $r->text('country_codes');
@@ -375,11 +372,8 @@ final class Rules
         $r->number('print_delay_autoreturn', 'config_print_delay_autoreturn', true, 0, 30, 'config_print_delay_autoreturn_required', 'config_print_delay_autoreturn_number');
         $r->choice('email_receipt_check_behaviour', array_flip(Options::CHECK_BEHAVIOURS), 'config_email_receipt_check_behaviour');
         $r->choice('print_receipt_check_behaviour', array_flip(Options::CHECK_BEHAVIOURS), 'config_print_receipt_check_behaviour');
-        foreach (['receipt_show_company_name', 'receipt_show_taxes', 'receipt_show_tax_ind', 'receipt_show_total_discount', 'receipt_show_description', 'receipt_show_serialnumber', 'print_silently', 'print_header', 'print_footer'] as $key) {
+        foreach (['receipt_show_company_name', 'receipt_show_taxes', 'receipt_show_tax_ind', 'receipt_show_total_discount', 'receipt_show_description', 'receipt_show_serialnumber'] as $key) {
             $r->flag($key);
-        }
-        foreach (['top', 'left', 'bottom', 'right'] as $side) {
-            $r->number('print_' . $side . '_margin', 'config_print_' . $side . '_margin', true, 0, 20, 'config_print_' . $side . '_margin_required', 'config_print_' . $side . '_margin_number');
         }
         $written = $r->pending();
         if (($written['receipt_template'] ?? '') === Checks::BIR_RECEIPT) {
@@ -396,7 +390,7 @@ final class Rules
     {
         $r = new Batch($post);
         $r->flag('invoice_enable');
-        foreach (['sales_invoice_format', 'sales_quote_format', 'recv_invoice_format', 'invoice_default_comments', 'invoice_email_message', 'quote_default_comments', 'work_order_format'] as $key) {
+        foreach (['sales_invoice_format', 'sales_quote_format', 'invoice_default_comments', 'invoice_email_message', 'quote_default_comments', 'work_order_format'] as $key) {
             $r->text($key);
         }
         $r->choice('line_sequence', Options::line_sequences(), 'config_line_sequence');

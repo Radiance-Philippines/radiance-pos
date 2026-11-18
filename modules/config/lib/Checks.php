@@ -260,7 +260,7 @@ final class Checks
 
     /**
      * The Locale tab's problems (Settings > Wika at rehiyon): a clock that is not Philippine time puts the wrong date
-     * and time on every invoice and reading; an amount that is not in pesos
+     * and time on every invoice and reading.
      * @return list<array{id: string, level: string, fields: list<string>, message: string}>
      */
     public static function locale(array $config, ?int $now = null): array
@@ -273,11 +273,6 @@ final class Checks
                 $out[] = ['id' => 'timezone_not_ph', 'level' => 'warn', 'fields' => ['timezone'], 'message' => Lang::line('rpos_setup_check_timezone_not_ph', $zone)];
             }
         }
-        $code = strtoupper(trim((string) ($config['currency_code'] ?? '')));
-        if ($code !== '' && $code !== 'PHP') {
-            $out[] = ['id' => 'currency_not_php', 'level' => 'warn', 'fields' => ['currency_code'], 'message' => Lang::line('rpos_setup_check_currency_not_php', $code)];
-        }
-
         return $out;
     }
 

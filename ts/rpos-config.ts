@@ -36,7 +36,6 @@ interface NumberLocaleAnswer {
 	save_number_locale: string;
 	number_locale_example: string;
 	currency_symbol: string;
-	currency_code: string;
 }
 /** config/check_mailchimp_api_key's answer: the key's lists, id => name (none: []) */
 interface MailchimpAnswer {
@@ -221,7 +220,7 @@ interface CountText {
 		invoice_config_form: {
 			apply: function (form, changed) {
 				var invoice = checked(form, 'invoice_enable');
-				var all = ['sales_invoice_format', 'recv_invoice_format', 'invoice_default_comments', 'invoice_email_message', 'invoice_type', 'sales_quote_format', 'line_sequence', 'last_used_invoice_number', 'last_used_quote_number', 'quote_default_comments', 'work_order_enable', 'work_order_format', 'last_used_work_order_number'];
+				var all = ['sales_invoice_format', 'invoice_default_comments', 'invoice_email_message', 'invoice_type', 'sales_quote_format', 'line_sequence', 'last_used_invoice_number', 'last_used_quote_number', 'quote_default_comments', 'work_order_enable', 'work_order_format', 'last_used_work_order_number'];
 				all.forEach(function (name) { setDisabled(field(form, name), !invoice); });
 				if (invoice) {
 					var wo = checked(form, 'work_order_enable');
@@ -231,7 +230,7 @@ interface CountText {
 				}
 			},
 			before: function (form) {
-				['sales_invoice_format', 'sales_quote_format', 'recv_invoice_format', 'invoice_default_comments', 'invoice_email_message', 'last_used_invoice_number', 'last_used_quote_number', 'quote_default_comments', 'work_order_enable', 'work_order_format', 'last_used_work_order_number'].forEach(function (name) { setDisabled(field(form, name), false); });
+				['sales_invoice_format', 'sales_quote_format', 'invoice_default_comments', 'invoice_email_message', 'last_used_invoice_number', 'last_used_quote_number', 'quote_default_comments', 'work_order_enable', 'work_order_format', 'last_used_work_order_number'].forEach(function (name) { setDisabled(field(form, name), false); });
 			}
 		},
 		// email_config.php: sendmail uses its path, smtp its server fields, mail neither
@@ -709,7 +708,7 @@ interface CountText {
 	// locale_config.php: the example (and, for a new locale, its currency) follows the locale and the symbols
 	document.addEventListener('change', function (e) {
 		var form = (e.target as HTMLInputElement).form;
-		if (!form || form.id !== 'locale_config_form' || ['number_locale', 'currency_symbol', 'currency_code', 'thousands_separator'].indexOf((e.target as HTMLInputElement).name) < 0) {
+		if (!form || form.id !== 'locale_config_form' || ['number_locale', 'currency_symbol', 'thousands_separator'].indexOf((e.target as HTMLInputElement).name) < 0) {
 			return;
 		}
 		// the example is worked out again on the server: it shimmers until it comes (public/js/rpos-motion.js)
@@ -719,13 +718,11 @@ interface CountText {
 			number_locale: field(form, 'number_locale')!.value,
 			save_number_locale: byName(form, 'save_number_locale')!.value,
 			currency_symbol: field(form, 'currency_symbol')!.value,
-			currency_code: field(form, 'currency_code')!.value,
 			thousands_separator: checked(form, 'thousands_separator') ? 'true' : 'false'
 		}).then(function (r) {
 			byName(form!, 'save_number_locale')!.value = r.save_number_locale;
 			$('#number_locale_example')!.textContent = '  ' + r.number_locale_example;
 			field(form!, 'currency_symbol')!.value = r.currency_symbol;
-			field(form!, 'currency_code')!.value = r.currency_code;
 			field(form!, 'number_locale')!.closest('.form-group')!.classList.toggle('has-error', !r.success);
 			stop();
 		}).catch(stop);

@@ -16,6 +16,7 @@ declare(strict_types=1);
  * - rpos_migrations (tools/new-shop.php records them);
  * - notices and notice_persons: the install's 2024 "Radiance POS: Update Version 3.4.3" notice (owner, 2026-10-25:
  *   "leave it out on new shops.", #63), and their counters, so a new shop's first notice is number 1.
+ * - app_config keys nothing reads any more (RPOS_SEED_DROP_CONFIG, #393; migration 0077 removes them from running shops).
  * Changed: super's password is core/Support::NO_PASSWORD, not the install's hash (#124: Radiance support signs in from
  * admin.radianceph.com, never with a password; owner, 2026-10-26: "super seperate account from their db").
  */
@@ -27,6 +28,10 @@ if (PHP_SAPI !== 'cli') {
 require_once dirname(__DIR__) . '/core/Support.php';
 
 const RPOS_SEED_SKIP = ['sessions', 'rpos_migrations', 'sqlite_sequence', 'notices', 'notice_persons'];
+
+/** app_config keys left out of the seed: the Configuration screens and the code no longer have them (migration 0077) */
+const RPOS_SEED_DROP_CONFIG = ['login_form', 'fax', 'currency_code', 'recv_invoice_format', 'bir_ptu_date',
+    'print_silently', 'print_header', 'print_footer', 'print_top_margin', 'print_left_margin', 'print_bottom_margin', 'print_right_margin'];
 
 function rpos_seed_value(mixed $v): string
 {
@@ -53,6 +58,9 @@ function rpos_seed_sql(PDO $db, string $source): string
         }
         $st = $db->query('SELECT * FROM "' . $table . '" ORDER BY rowid');
         $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        if ($table === 'app_config') {
+            $rows = array_values(array_filter($rows, static fn (array $row): bool => !in_array($row['key'], RPOS_SEED_DROP_CONFIG, true)));
+        }
         if ($rows === []) {
             continue;
         }
