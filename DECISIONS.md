@@ -712,6 +712,13 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   (Flow keeps the lease until the job's deadline) and the wrapper, when the tool is done, claims and sends `Work/Complete`
   (`jobId`, `lease`, `ok` = exit 0, `outputs {exit}`) with the app token. Fenced is logged and dropped; a network failure is retried
   (4 tries, 2/5/10 s), then given up. Files older than 7 days are removed.
+- **Re-delivery (#415)**: a jobId Flow delivers again is adopted, not refused. `<job>.exit` there: the request claims `.reported` and
+  answers with that result. Log but no exit (tool still running): the request writes its NEW lease to `<job>.lease` (0600, atomic
+  rename), removes `.closed`, and follows exactly like the first one; the wrapper's late Complete reads `.lease` first, so it is never
+  fenced for a run that succeeded. Only `.reported` with no `.exit` is still refused ("started before").
+- **Outputs, both paths**: `exit`, `summary` (the tool's last non-empty line, 200 chars at most) and `skipped=lock` (the tool printed
+  `iam-send: another run is sending`, exit 0, still a success). **Exit 1** is `no_retry` with the error "a shop needs a person to look
+  (exit 1)" on both paths. A request that claims at 15 s because no wrapper started writes a line to the `.log`.
 - With no real app token in `run/flow.json` a detached job refuses at its start (no retry). Lock semantics are unchanged:
   `tools/iam-send.php` takes `run/iam-send.lock` itself, so a second run while one holds it leaves as the cron's does today.
 
