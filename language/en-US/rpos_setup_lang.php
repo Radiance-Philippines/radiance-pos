@@ -84,7 +84,6 @@ $lang["rpos_setup_machine_when"] = "The BIR receipt (Settings > Receipt) prints 
 $lang["rpos_setup_help_business_min"] = "The Machine Identification Number on your PTU, printed at the top of every BIR receipt.";
 $lang["rpos_setup_help_business_sn"] = "The serial number on your PTU: the machine's own, or for a POS on a computer the hard disk's serial or the software licence number.";
 $lang["rpos_setup_help_provider_ptu_no"] = "The PTU number BIR issued for this POS (the machine's permit, not Radiance's; a machine registered lately may have an Acknowledgment Certificate number instead), printed at the bottom of every BIR receipt. PTUs no longer expire (RR 6-2022).";
-$lang["rpos_setup_help_ptu_date"] = "The date the PTU was issued, as written on it. BIR asks for it with the PTU number; the BIR forms print it.";
 $lang["rpos_setup_help_terminal_no"] = "The POS terminal number on your PTU, if BIR gave one; printed on the BIR Sales Summary Report. Empty if none.";
 // The POS provider
 $lang["rpos_setup_help_provider_name"] = "The accredited supplier's registered name.";
@@ -140,7 +139,6 @@ $lang["rpos_setup_choice_pay_cards_first"] = "The same Cash, Debit Card and Cred
 $lang["rpos_setup_help_number_locale"] = "The number format's code: en_PH for the Philippines (₱1,234.56). The (i) opens the list of codes.";
 $lang["rpos_setup_help_thousands_separator"] = "Ticked: a comma between thousands (1,234.56).";
 $lang["rpos_setup_help_currency_symbol"] = "The sign before amounts: ₱.";
-$lang["rpos_setup_help_currency_code"] = "The three-letter code of the currency: PHP.";
 $lang["rpos_setup_help_tax_decimals"] = "Decimals of tax rates, and of the VAT worked out while prices include it (2, as usual). It changes how VAT amounts are rounded: change it only with Radiance.";
 $lang["rpos_setup_help_quantity_decimals"] = "Decimals of quantities: 0 for whole pieces, more to sell by weight or length.";
 $lang["rpos_setup_help_country_codes"] = "The countries an address is looked up in (OpenStreetMap): ph for the Philippines. A list with in also offers India's UPI payment.";
@@ -173,7 +171,6 @@ $lang["rpos_setup_check_twa_since_missing"] = "Top withholding agent is ticked b
 $lang["rpos_setup_check_method_fallback"] = "The inventory list says Weighted Average because Calc avg. Price (Settings > General) is ticked, but the POS does not average costs: it keeps each item's latest cost. Choose the method your books use.";
 $lang["rpos_setup_check_method_not_pos"] = "The inventory list values each item at its latest cost, not by %s: have your accountant adjust the values before filing, or choose the method your books really use.";
 $lang["rpos_setup_check_timezone_not_ph"] = "The time zone %s is not Philippine time (UTC+8): every receipt, reading and report would carry the wrong date and time. Choose Asia/Manila.";
-$lang["rpos_setup_check_currency_not_php"] = "The currency code is %s: BIR documents are in Philippine pesos (PHP).";
 // Your shop, the receipt, the cash drawer (sections of the setup, #91)
 $lang["rpos_setup_info_business"] = "Your shop";
 $lang["rpos_setup_info_business_intro"] = "What every receipt prints at its top.";
@@ -278,8 +275,8 @@ $lang["rpos_setup_check_machine_incomplete"] = "The BIR machine %1\$s lacks: %2\
 // Return policy on the receipt (#414): four lawful choices; "No return, no exchange" is never offered (RA 7394)
 $lang["rpos_setup_return_policy_label"] = "Return policy";
 $lang["rpos_setup_return_policy_mode_custom"] = "Own text";
-$lang["rpos_setup_return_policy_mode_no_change_of_mind"] = "No refund or exchange for change of mind";
-$lang["rpos_setup_return_policy_mode_exchange_only"] = "Exchange only, no refund, for change of mind";
+$lang["rpos_setup_return_policy_mode_no_change_of_mind"] = "No refund or exchange";
+$lang["rpos_setup_return_policy_mode_exchange_only"] = "Exchange only, no refund";
 $lang["rpos_setup_return_policy_mode_none"] = "None";
 $lang["rpos_setup_return_policy_text_no_change_of_mind"] = "No refund or exchange for change of mind. Defective items are replaced or refunded under the Consumer Act (RA 7394).";
 $lang["rpos_setup_return_policy_text_exchange_only"] = "Change of mind: exchange only, no refund. Defective items are replaced or refunded under the Consumer Act (RA 7394).";

@@ -67,10 +67,8 @@ final class ConfigRulesTest extends TestCase
         $this->assertArrayNotHasKey('default_tax_1_rate', $tax['values']);
         $this->assertSame('1', $tax['values']['default_tax_code']);
 
-        // the receipt's jsPrintSetup margins and boxes, disabled without the add-on
+        // the receipt's boxes: an unticked one is saved off
         $receipt = Rules::receipt(['receipt_font_size' => '16', 'print_delay_autoreturn' => '0', 'receipt_show_taxes' => '']);
-        $this->assertArrayNotHasKey('print_top_margin', $receipt['values']);
-        $this->assertArrayNotHasKey('print_silently', $receipt['values']);
         $this->assertSame('0', $receipt['values']['receipt_show_taxes']);
     }
 
@@ -106,7 +104,7 @@ final class ConfigRulesTest extends TestCase
     public function test_general_tab_values(): void
     {
         $r = Rules::general([
-            'login_form' => 'floating_labels', 'default_sales_discount' => '5', 'default_sales_discount_type' => '',
+            'default_sales_discount' => '5', 'default_sales_discount_type' => '',
             'default_receivings_discount' => '0', 'default_receivings_discount_type' => '1', 'image_allowed_types_shown' => '1',
             'image_allowed_types' => ['png', 'jpg', 'exe'], 'image_max_width' => '640', 'image_max_height' => '480', 'image_max_size' => '128',
             'gcaptcha_enable' => '', 'gcaptcha_site_key' => '', 'show_office_group' => 'show_office_group', 'category_dropdown' => '',
@@ -191,7 +189,6 @@ final class ConfigRulesTest extends TestCase
 
     public function test_a_choice_must_be_offered(): void
     {
-        $this->assertArrayHasKey('login_form', Rules::general(['login_form' => 'evil'], true)['errors']);
         $this->assertArrayHasKey('barcode_type', Rules::barcode(['barcode_type' => 'QR'], ['0' => 'none'])['errors']);
         $this->assertArrayHasKey('protocol', Rules::email(['protocol' => 'ftp'], '')['errors']);
         $this->assertSame('h:i:s A', Rules::locale(['timeformat' => 'H:i:s'])['values']['timeformat'], 'no 24-hour time (C-054)');
@@ -245,7 +242,7 @@ final class ConfigRulesTest extends TestCase
 
     public function test_saving_information_without_a_new_logo_does_not_touch_the_logo(): void
     {
-        $r = Rules::info(['company' => 'PGT', 'address' => 'Bago City', 'phone' => '0966 763 8737', 'email' => '', 'return_policy' => 'No returns', 'website' => '', 'fax' => '']);
+        $r = Rules::info(['company' => 'PGT', 'address' => 'Bago City', 'phone' => '0966 763 8737', 'email' => '', 'return_policy' => 'No returns', 'website' => '']);
         $this->assertSame([], $r['errors']);
         $this->assertArrayNotHasKey('company_logo', $r['values']);
         $this->assertSame([null, null], Logo::store(['name' => '', 'error' => UPLOAD_ERR_NO_FILE], sys_get_temp_dir()), 'no file chosen: nothing to store, no error');

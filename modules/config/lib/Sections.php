@@ -18,7 +18,7 @@ final class Sections
         // Settings > Buwis (#89): the shop's BIR registration, in BIR's terms
         'bir_business' => ['bir_registered_name', 'business_tin', 'bir_branch_code', 'tax_id', 'bir_rdo_code', 'bir_zip_code', 'bir_vat_status', 'bir_taxpayer_class', 'bir_twa', 'bir_twa_since'],
         'bir_vat' => ['tax_included', 'sc_pwd_vat_exempt'],
-        'bir_machine' => ['business_min', 'business_sn', 'provider_ptu_no', 'bir_ptu_date', 'bir_terminal_no', 'machines'],
+        'bir_machine' => ['business_min', 'business_sn', 'provider_ptu_no', 'bir_terminal_no', 'machines'],
         'bir_provider' => ['provider_name', 'provider_address', 'provider_tin', 'provider_accreditation', 'provider_issue_date', 'provider_expire_date'],
         'bir_books' => ['bir_signatory_name', 'bir_signatory_title', 'bir_signatory_tin', 'bir_inventory_method', 'bir_income_tax_option'],
         'tax_advanced' => ['default_tax_1_name', 'default_tax_1_rate', 'default_tax_2_name', 'default_tax_2_rate', 'use_destination_based_tax', 'default_tax_code', 'default_tax_category', 'default_tax_jurisdiction'],
@@ -27,7 +27,7 @@ final class Sections
         'locale_money' => ['currency_decimals', 'cash_decimals', 'cash_rounding_code'],
         'locale_time' => ['timezone', 'dateformat', 'timeformat', 'date_or_time_format', 'financial_year'],
         'locale_payments' => ['payment_options_order'],
-        'locale_advanced' => ['number_locale', 'thousands_separator', 'currency_symbol', 'currency_code', 'tax_decimals', 'quantity_decimals', 'country_codes'],
+        'locale_advanced' => ['number_locale', 'thousands_separator', 'currency_symbol', 'tax_decimals', 'quantity_decimals', 'country_codes'],
         // the cash drawer (owner, 2026-10-25: "we should make the opening cash before operating."; the keys are #94's)
         'cash_open' => ['rpos_cash_open_required', 'rpos_cash_open_default'],
     ];

@@ -99,6 +99,14 @@ class Config extends Trongate
         'license' => ['config_license', 'config_license_configuration'],
     ];
 
+    /** the Lucide icon (a glyphicon class of public/css/rpos-icons.css) before each tab's and sub-pill's name (#393) */
+    public const TAB_ICONS = [
+        'info' => 'store', 'general' => 'sliders-horizontal', 'tax' => 'landmark', 'locale' => 'languages',
+        'barcode' => 'barcode', 'stock' => 'warehouse', 'receipt' => 'receipt', 'invoice' => 'file-text',
+        'reward' => 'gift', 'table' => 'armchair', 'clock' => 'time', 'ewallets' => 'wallet', 'system' => 'cog',
+        'system_info' => 'info-sign', 'email' => 'envelope', 'integrations' => 'plug', 'license' => 'badge-check',
+    ];
+
     private ?Db $db = null;
 
     /**
@@ -216,7 +224,6 @@ class Config extends Trongate
             (string) ($_POST['number_locale'] ?? ''),
             (string) ($_POST['save_number_locale'] ?? ''),
             (string) ($_POST['currency_symbol'] ?? ''),
-            (string) ($_POST['currency_code'] ?? ''),
             ($_POST['thousands_separator'] ?? 'true') !== 'false'
         );
         $this->json($result);
@@ -244,7 +251,8 @@ class Config extends Trongate
     public function save_email(): void
     {
         $this->allow_post(__FUNCTION__);
-        $this->save_values('email', $this->write_values(Rules::email($_POST, Crypt::key())));
+        // a field Radiance Flow deploys (core/DeployedConfig) is never written from here, posted or not: the shop's own value stays
+        $this->save_values('email', $this->write_values(Rules::email(array_diff_key($_POST, \Radiance\DeployedConfig::locks()), Crypt::key())));
     }
 
     public function save_mailchimp(): void
@@ -1125,6 +1133,12 @@ class Config extends Trongate
         switch ($data['sub'] ?? $tab) {
             case 'general':
                 $data['office_group'] = Store::office_group_shown($db);
+                break;
+            case 'email':
+                // the fields Radiance Flow sets (never the password's value), as the page shows them (views/email.php)
+                $data['deployed'] = \Radiance\DeployedConfig::locks();
+                $data['deployed_values'] = \Radiance\DeployedConfig::app_config();
+                $data['deployed_from'] = (string) (\Radiance\DeployedConfig::get('smtp_from') ?? '');
                 break;
             case 'tax':
                 $data['tax_codes'] = Store::tax_code_options($db);

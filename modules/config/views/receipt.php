@@ -1,7 +1,7 @@
 <?php
 /*
- * Settings > Resibo. The printer lists, margins, header / footer and silent
- * printing need Firefox's jsPrintSetup add-on: without it they are disabled (the printers show N/A) and saving first
+ * Settings > Resibo. The printer lists need Firefox's jsPrintSetup add-on: without it they are disabled (the printers show
+ * N/A) and saving first
  * asks. A disabled field is not posted, so it keeps its value. The printers are this browser's own choice
  * (localStorage), never saved in the shop.
  * Direct printer (this device, #383): the same kind of device-local choice for a 58 / 80 mm thermal printer that takes
@@ -69,17 +69,10 @@ echo Form::open('save_receipt', 'receipt_config_form');
             <?php foreach (['receipt_show_company_name', 'receipt_show_taxes', 'receipt_show_tax_ind', 'receipt_show_total_discount', 'receipt_show_description', 'receipt_show_serialnumber'] as $rpos_key) : ?>
                 <?php echo Form::checkbox_row('config_' . $rpos_key, $rpos_key, $v($rpos_key) === '1'); ?>
             <?php endforeach; ?>
-            <?php foreach (['print_silently', 'print_header', 'print_footer'] as $rpos_key) : ?>
-                <?php echo Form::row(Form::label('config_' . $rpos_key, $rpos_key), Form::col('tw-col-1', Form::checkbox($rpos_key, $v($rpos_key) === '1', ['data-rpos-jsprint' => true]))); ?>
-            <?php endforeach; ?>
 
             <?php echo $rpos_printer('config_receipt_printer', 'receipt_printer'); ?>
             <?php echo $rpos_printer('config_invoice_printer', 'invoice_printer'); ?>
             <?php echo $rpos_printer('config_takings_printer', 'takings_printer'); ?>
-
-            <?php foreach (['top', 'left', 'bottom', 'right'] as $rpos_side) : ?>
-                <?php echo $rpos_px('config_print_' . $rpos_side . '_margin', 'print_' . $rpos_side . '_margin', 20, 'px', true); ?>
-            <?php endforeach; ?>
 
             <?php echo $rpos_direct(); ?>
 

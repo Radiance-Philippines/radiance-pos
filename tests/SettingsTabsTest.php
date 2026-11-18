@@ -48,6 +48,24 @@ final class SettingsTabsTest extends TestCase
         $this->assertSame(SettingsTabs::SHOP, \RposConfig\Saves::TABS);
     }
 
+    /** #393 (owner, 2026-11-18): every Configuration tab and Setup pill leads with an icon the app's CSS draws */
+    public function test_every_tab_and_pill_has_a_leading_icon_that_exists(): void
+    {
+        $tabs = self::config_tabs();
+        $source = (string) file_get_contents(__DIR__ . '/../modules/config/Config.php');
+        preg_match('/public const TAB_ICONS = \[(.*?)\n    \];/s', $source, $block);
+        preg_match_all("/'([a-z_]+)' => '([a-z-]+)'/", $block[1] ?? '', $m);
+        $icons = array_combine($m[1], $m[2]);
+        $css = (string) file_get_contents(__DIR__ . '/../public/css/rpos-icons.css') . (string) file_get_contents(__DIR__ . '/../public/css/radiance-base.css');
+        foreach (array_merge($tabs['TABS'], $tabs['SYSTEM_TABS']) as $tab) {
+            $this->assertArrayHasKey($tab, $icons, $tab . ' has an icon');
+            $this->assertMatchesRegularExpression('/\.glyphicon-' . preg_quote($icons[$tab], '/') . '[{,: ]/', $css, $tab . ': the icon ' . $icons[$tab] . ' is drawn');
+        }
+        foreach (['page.php', 'system.php'] as $view) {
+            $this->assertStringContainsString('rpos_icon(Config::TAB_ICONS[$rpos_id]', (string) file_get_contents(__DIR__ . '/../modules/config/views/' . $view), $view);
+        }
+    }
+
     public function test_every_settings_write_is_named_with_its_tab(): void
     {
         $source = (string) file_get_contents(__DIR__ . '/../modules/config/Config.php');

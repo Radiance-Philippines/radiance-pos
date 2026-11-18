@@ -9,7 +9,7 @@
     <ul class="tw-tabs" id="myTabs" role="tablist" aria-label="<?php echo rpos_t('config_system_conf'); ?>">
         <?php foreach (Config::SYSTEM_TABS as $rpos_id => [$rpos_name, $rpos_title]) : ?>
             <li class="<?php echo $rpos_id === $sub ? 'active' : ''; ?>" role="presentation">
-                <a href="<?php echo rpos_e(rpos_url('config/tab/' . $rpos_id)); ?>" hx-get="<?php echo rpos_e(rpos_url('config/tab/' . $rpos_id)); ?>" hx-target="#config_page" hx-push-url="true" role="tab" aria-selected="<?php echo $rpos_id === $sub ? 'true' : 'false'; ?>" title="<?php echo rpos_t($rpos_title); ?>"><?php echo rpos_t($rpos_name); ?></a>
+                <a href="<?php echo rpos_e(rpos_url('config/tab/' . $rpos_id)); ?>" hx-get="<?php echo rpos_e(rpos_url('config/tab/' . $rpos_id)); ?>" hx-target="#config_page" hx-push-url="true" role="tab" aria-selected="<?php echo $rpos_id === $sub ? 'true' : 'false'; ?>" title="<?php echo rpos_t($rpos_title); ?>"><?php echo rpos_icon(Config::TAB_ICONS[$rpos_id] ?? 'cog'); ?><?php echo rpos_t($rpos_name); ?></a>
             </li>
         <?php endforeach; ?>
     </ul>

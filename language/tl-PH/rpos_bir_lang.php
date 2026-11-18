@@ -144,7 +144,6 @@ $lang["rpos_bir_setting_zip_code"] = "ZIP code";
 $lang["rpos_bir_setting_taxpayer_class"] = "Klasipikasyon ng taxpayer";
 $lang["rpos_bir_setting_income_tax"] = "Rate ng income tax (indibidwal)";
 $lang["rpos_bir_setting_terminal_no"] = "POS terminal no.";
-$lang["rpos_bir_setting_ptu_date"] = "Petsa ng PTU";
 $lang["rpos_bir_setting_twa"] = "Top withholding agent";
 $lang["rpos_bir_setting_twa_tooltip"] = "I-check kapag inilathala na ng BIR ang shop na ito bilang Top Withholding Agent: nagkakaltas na ito sa mga binibili sa regular na supplier at binibigyan sila ng BIR Form 2307.";
 $lang["rpos_bir_setting_twa_since"] = "Nagkakaltas mula";

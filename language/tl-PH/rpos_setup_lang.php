@@ -84,7 +84,6 @@ $lang["rpos_setup_machine_when"] = "Ini-print ng BIR receipt (Mga setting > Resi
 $lang["rpos_setup_help_business_min"] = "Ang Machine Identification Number sa PTU mo, naka-print sa itaas ng bawat BIR receipt.";
 $lang["rpos_setup_help_business_sn"] = "Ang serial number sa PTU mo: ang sa makina mismo, o sa POS na nasa computer, ang serial ng hard disk o ang software licence number.";
 $lang["rpos_setup_help_provider_ptu_no"] = "Ang PTU number na ibinigay ng BIR para sa POS na ito (permit ng makina, hindi ng Radiance; ang makinang bagong rehistro ay maaaring may Acknowledgment Certificate number sa halip), naka-print sa ibaba ng bawat BIR receipt. Hindi na nag-e-expire ang PTU (RR 6-2022).";
-$lang["rpos_setup_help_ptu_date"] = "Ang petsa ng pagkakabigay ng PTU, ayon sa nakasulat dito. Hinihingi ito ng BIR kasama ang PTU number; ini-print ito ng mga BIR form.";
 $lang["rpos_setup_help_terminal_no"] = "Ang POS terminal number sa PTU mo, kung binigyan ka ng BIR; naka-print sa BIR Sales Summary Report. Blangko kung wala.";
 // The POS provider
 $lang["rpos_setup_help_provider_name"] = "Ang rehistradong pangalan ng accredited na supplier.";
@@ -140,7 +139,6 @@ $lang["rpos_setup_choice_pay_cards_first"] = "Parehong Cash, Debit Card at Credi
 $lang["rpos_setup_help_number_locale"] = "Ang code ng format ng numero: en_PH para sa Pilipinas (₱1,234.56). Binubuksan ng (i) ang listahan ng mga code.";
 $lang["rpos_setup_help_thousands_separator"] = "Naka-check: may kuwit sa pagitan ng libo (1,234.56).";
 $lang["rpos_setup_help_currency_symbol"] = "Ang simbolo bago ang halaga: ₱.";
-$lang["rpos_setup_help_currency_code"] = "Ang tatlong-letrang code ng currency: PHP.";
 $lang["rpos_setup_help_tax_decimals"] = "Decimal ng mga rate ng buwis, at ng VAT na kinukuwenta habang kasama ito sa presyo (2, gaya ng dati). Binabago nito ang pag-round off ng VAT: baguhin lang kasama ang Radiance.";
 $lang["rpos_setup_help_quantity_decimals"] = "Decimal ng dami: 0 para sa buong piraso, higit pa para magbenta ayon sa timbang o haba.";
 $lang["rpos_setup_help_country_codes"] = "Ang mga bansang hinahanapan ng address (OpenStreetMap): ph para sa Pilipinas. Ang listahang may in ay nag-aalok din ng UPI na bayad ng India.";
@@ -173,7 +171,6 @@ $lang["rpos_setup_check_twa_since_missing"] = "Naka-check ang Top withholding ag
 $lang["rpos_setup_check_method_fallback"] = "Weighted Average ang nakasulat sa listahan ng Imbentaryo dahil naka-check ang Kuwentahin ang avg. na presyo (Mga setting > Pangkalahatan), pero hindi nag-a-average ng cost ang POS: ang pinakahuling cost ng bawat item ang itinatago nito. Piliin ang paraang ginagamit ng libro mo.";
 $lang["rpos_setup_check_method_not_pos"] = "Ang halaga ng bawat item sa listahan ng Imbentaryo ay ang pinakahuling cost nito, hindi ayon sa %s: ipaayos sa accountant mo ang mga halaga bago ipasa, o piliin ang paraang talagang ginagamit ng libro mo.";
 $lang["rpos_setup_check_timezone_not_ph"] = "Hindi oras sa Pilipinas (UTC+8) ang time zone na %s: mali ang petsa at oras ng bawat resibo, reading at report. Piliin ang Asia/Manila.";
-$lang["rpos_setup_check_currency_not_php"] = "%s ang code ng currency: nasa piso ng Pilipinas (PHP) ang mga dokumento sa BIR.";
 // Your shop, the receipt, the cash drawer (sections of the setup, #91)
 $lang["rpos_setup_info_business"] = "Ang shop mo";
 $lang["rpos_setup_info_business_intro"] = "Ang ini-print sa itaas ng bawat resibo.";
@@ -277,9 +274,9 @@ $lang["rpos_setup_check_permit_missing"] = "Hindi pa naka-set ang permit ng POS:
 $lang["rpos_setup_check_machine_incomplete"] = "Kulang ang BIR machine na %1\$s: %2\$s. I-type mula sa PTU nito (Mga BIR machine, sa ibaba).";
 // Return policy on the receipt (#414): four lawful choices; "No return, no exchange" is never offered (RA 7394)
 $lang["rpos_setup_return_policy_label"] = "Patakaran sa pagbalik";
-$lang["rpos_setup_return_policy_mode_custom"] = "Sariling teksto";
-$lang["rpos_setup_return_policy_mode_no_change_of_mind"] = "Walang refund o palit kung nagbago lang ang isip";
-$lang["rpos_setup_return_policy_mode_exchange_only"] = "Palit lang, walang refund, kung nagbago ang isip";
+$lang["rpos_setup_return_policy_mode_custom"] = "Sariling text";
+$lang["rpos_setup_return_policy_mode_no_change_of_mind"] = "Walang refund o palit";
+$lang["rpos_setup_return_policy_mode_exchange_only"] = "Palit lang, walang refund";
 $lang["rpos_setup_return_policy_mode_none"] = "Wala";
 $lang["rpos_setup_return_policy_text_no_change_of_mind"] = "Walang refund o palit kung nagbago lang ang isip. Ang may sira ay papalitan o ire-refund ayon sa Consumer Act (RA 7394).";
 $lang["rpos_setup_return_policy_text_exchange_only"] = "Kung nagbago ang isip: palit lang, walang refund. Ang may sira ay papalitan o ire-refund ayon sa Consumer Act (RA 7394).";

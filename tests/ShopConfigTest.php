@@ -29,7 +29,7 @@ final class ShopConfigTest extends TestCase
         'sc_pwd_vat_exempt' => '1', 'tax_included' => '0', 'use_destination_based_tax' => '1', 'default_tax_code' => '1', 'default_tax_category' => '1', 'default_tax_jurisdiction' => '0',
         'receipt_template' => 'receipt_default', 'return_policy' => "No returns\nThank you", 'language_code' => 'tl-PH', 'language' => 'talong', 'timezone' => 'Asia/Manila',
         'dateformat' => 'm/d/Y', 'timeformat' => 'h:i:s A', 'currency_decimals' => '2', 'cash_decimals' => '2', 'cash_rounding_code' => '1', 'payment_options_order' => 'cashgcash',
-        'tax_decimals' => '2', 'quantity_decimals' => '0', 'financial_year' => '1', 'number_locale' => 'en_PH', 'thousands_separator' => '1', 'currency_symbol' => '₱', 'currency_code' => 'PHP',
+        'tax_decimals' => '2', 'quantity_decimals' => '0', 'financial_year' => '1', 'number_locale' => 'en_PH', 'thousands_separator' => '1', 'currency_symbol' => '₱',
         'rpos_cash_open_required' => '1', 'rpos_cash_open_default' => '150000', 'bir_taxpayer_class' => 'micro', 'bir_twa' => '0',
     ];
 
