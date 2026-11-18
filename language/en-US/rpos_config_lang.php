@@ -157,6 +157,7 @@ $lang["rpos_config_direct_status_error"] = "Could not print: {error}. Receipts u
 $lang["rpos_config_direct_status_denied"] = "The browser did not allow it. Allow USB, Bluetooth or serial for this site, then try again.";
 $lang["rpos_config_direct_status_cancelled"] = "No printer was chosen.";
 $lang["rpos_config_direct_no_api"] = "This browser has no {api}. Use Chrome or Edge, or keep the browser's print window.";
+$lang["rpos_config_direct_no_ble_linux"] = "Chrome on Linux keeps Bluetooth printing off. Use USB, or pair the printer in Ubuntu's Bluetooth settings and use Connect by serial or Bluetooth classic. To turn it on, open chrome://flags and enable Experimental Web Platform features.";
 $lang["rpos_config_direct_no_api_any"] = "This browser can't print straight to a printer: it has no USB, Bluetooth or serial printing. Use Chrome or Edge on Ubuntu, Android or Windows. Receipts keep using the browser's print window.";
 $lang["rpos_config_direct_test_sent"] = "The test slip was sent to the printer.";
 $lang["rpos_config_direct_forgotten"] = "This device forgot its printer.";

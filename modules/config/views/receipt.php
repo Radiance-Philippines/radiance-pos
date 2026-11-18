@@ -31,7 +31,7 @@ $rpos_direct = static function (): string {
     $texts = [
         'none' => 'status_none', 'ready' => 'status_ready', 'away' => 'status_away', 'printing' => 'status_printing',
         'error' => 'status_error', 'denied' => 'status_denied', 'cancelled' => 'status_cancelled', 'usbheld' => '=common_direct_print_usb_held', 'usbbusy' => '=common_direct_print_usb_busy',
-        'nobluetooth' => '=common_direct_print_no_bluetooth', 'noapi' => 'no_api',
+        'nobluetooth' => '=common_direct_print_no_bluetooth', 'serialopen' => '=common_direct_print_serial_open', 'nolinuxble' => 'no_ble_linux', 'noapi' => 'no_api',
         'noapiany' => 'no_api_any', 'sent' => 'test_sent', 'forgotten' => 'forgotten', 'kindusb' => 'kind_usb',
         'kindble' => 'kind_ble', 'kindserial' => 'kind_serial',
     ];

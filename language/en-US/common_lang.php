@@ -21,6 +21,7 @@ $lang["common_direct_print_failed"] = "Could not print straight to the thermal p
 $lang["common_direct_print_usb_held"] = "Windows is using this USB printer, so the browser can't reach it. On Windows, print with the Radiance POS Windows app, or connect the printer by Bluetooth.";
 $lang["common_direct_print_usb_busy"] = "Another program is using this USB printer. Close it (or a print job waiting for it), then try again.";
 $lang["common_direct_print_no_bluetooth"] = "This device has no Bluetooth, or Bluetooth is off. Turn it on, or connect the printer by USB.";
+$lang["common_direct_print_serial_open"] = "That port didn't open. Pick the printer's own name in the list (for example JP58H…), not a ttyS or COM port with nothing on it. If the printer isn't in the list, pair it in the computer's Bluetooth settings first.";
 $lang["common_download_import_template"] = "Download the CSV template";
 $lang["common_edit"] = "edit";
 $lang["common_email"] = "Email";

@@ -157,6 +157,7 @@ $lang["rpos_config_direct_status_error"] = "Hindi nakapag-print: {error}. Sa pri
 $lang["rpos_config_direct_status_denied"] = "Hindi ito pinayagan ng browser. Payagan ang USB, Bluetooth o serial para sa site na ito, tapos subukan ulit.";
 $lang["rpos_config_direct_status_cancelled"] = "Walang napiling printer.";
 $lang["rpos_config_direct_no_api"] = "Walang {api} ang browser na ito. Gumamit ng Chrome o Edge, o ang print window ng browser.";
+$lang["rpos_config_direct_no_ble_linux"] = "Naka-off ang Bluetooth printing ng Chrome sa Linux. Gumamit ng USB, o i-pair ang printer sa Bluetooth settings ng Ubuntu at gamitin ang Connect by serial or Bluetooth classic. Para i-on ito, buksan ang chrome://flags at i-enable ang Experimental Web Platform features.";
 $lang["rpos_config_direct_no_api_any"] = "Hindi makapag-print nang diretso sa printer ang browser na ito: walang USB, Bluetooth o serial printing. Gumamit ng Chrome o Edge sa Ubuntu, Android o Windows. Sa print window ng browser pa rin lalabas ang mga resibo.";
 $lang["rpos_config_direct_test_sent"] = "Naipadala na sa printer ang test slip.";
 $lang["rpos_config_direct_forgotten"] = "Nakalimutan na ng device na ito ang printer.";

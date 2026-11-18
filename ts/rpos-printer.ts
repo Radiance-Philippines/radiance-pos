@@ -175,7 +175,16 @@
     };
     var serialSend = async function (saved: Saved | null, bytes: Uint8Array, prompt: boolean, onStart?: () => void): Promise<Saved> {
         var port = await serialFind(saved, prompt);
-        await port.open({ baudRate: SERIAL_BAUD });
+        // a port that won't open (a ttyS or COM port with nothing on it, one another program holds): SerialOpen (#402)
+        try { await port.open({ baudRate: SERIAL_BAUD }); } catch (err: Any) {
+            var e = err;
+            if (e && (e.name === 'NetworkError' || e.name === 'InvalidStateError')) {
+                var shut = new Error(e.name + ': ' + String(e.message || '')) as Any;
+                shut.name = 'SerialOpen';
+                throw shut;
+            }
+            throw e;
+        }
         if (onStart) { onStart(); }
         try {
             var writer = port.writable.getWriter();
@@ -215,6 +224,7 @@
      */
     var reason = function (e: Any): string {
         var name = e && e.name ? String(e.name) : '', why = e && e.message ? String(e.message) : '';
+        if (name === 'SerialOpen') { return 'serial_open'; }
         if (name === 'UsbHeld') { return windows() ? 'usb_held' : 'usb_busy'; }
         if (noRadio(e)) { return 'no_bluetooth'; }
         if (name === 'SecurityError') { return 'denied'; }
@@ -282,7 +292,7 @@
         var hint = typeof lines[why] === 'string' ? lines[why] as string : '';
         if (!hint) {
             hint = why === 'usb_held' ? 'Windows is using this USB printer; use Bluetooth or the Windows app' : why === 'usb_busy' ? 'another program is using this USB printer'
-                : why === 'no_bluetooth' ? 'this device has no Bluetooth, or it is off' : '';
+                : why === 'no_bluetooth' ? 'this device has no Bluetooth, or it is off' : why === 'serial_open' ? 'that port did not open; pick the printer by its own name' : '';
         }
         var text = hint && typeof lines[why] === 'string' ? words + ' ' + hint : words + ' (' + (hint || message(e)) + ')';
         if (window.rposToast) { window.rposToast(text, 'danger'); } else { banner(text); }

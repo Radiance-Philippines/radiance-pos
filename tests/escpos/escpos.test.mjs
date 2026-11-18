@@ -293,6 +293,55 @@ checkAsync('a plain permission refusal stays denied; the rest is error', async (
     assert.equal(printer.reason(err('AbortError', 'The user aborted a request.')), 'cancelled');
     assert.equal(printer.reason(new Error('boom')), 'error');
 });
+// ---- the settings section's status line (#402): one message at a time, serial_open, Chrome on Linux without Web Bluetooth
+const settingsBox = (nav, { saved = null, api = { usb: true, ble: false, serial: true }, connect = async () => {} } = {}) => {
+    const clicks = {};
+    const el = (id) => ({ textContent: '', style: {}, disabled: false, value: '', checked: false, dataset: {}, classList: { add() {}, remove() {} }, addEventListener(ev, fn) { if (ev === 'click') { clicks[id] = fn; } } });
+    const els = {};
+    ['rpos_direct_status', 'rpos_direct_usb', 'rpos_direct_ble', 'rpos_direct_serial', 'rpos_direct_test', 'rpos_direct_forget', 'rpos_direct_paper', 'rpos_direct_cut'].forEach((id) => { els[id] = el(id); });
+    const box = { dataset: { noapi: 'No {api}. Use Chrome or Edge.', nolinuxble: 'Chrome on Linux keeps Bluetooth printing off.', ready: 'Connected: {name}.', away: 'Away.', none: 'No printer chosen.', error: 'Could not print: {error}.', serialopen: 'That port did not open.', kindusb: 'USB' } };
+    const document = { getElementById: (id) => els[id] || null, body: { addEventListener() {} }, addEventListener() {}, readyState: 'complete', querySelectorAll: () => [box] };
+    const printer = printerWith(nav, {});
+    const P = { support: () => api, saved: () => saved, state: () => ({ state: 'idle', error: '' }), present: async () => true, paper: () => 58, cut: () => true, reason: printer.reason, connect, test: async () => {}, forget: async () => {}, setPaper() {}, setCut() {} };
+    const window = { RposPrinter: P, rposPage: (fn) => fn(document) };
+    vm.runInNewContext(fs.readFileSync(path.join(dir, '../../public/js/rpos-printer-settings.js'), 'utf8'), { window, document, navigator: nav, console });
+    return { els, clicks };
+};
+const settle = () => new Promise((r) => setTimeout(r, 0));
+checkAsync('status line: no printer chosen shows the API note; a connected USB printer does not', async () => {
+    const a = settingsBox(win);
+    await settle();
+    assert.equal(a.els.rpos_direct_status.textContent, 'No printer chosen. No Web Bluetooth. Use Chrome or Edge.');
+    const b = settingsBox(win, { saved: { kind: 'usb', name: 'POS58 Printer' } });
+    await settle();
+    assert.equal(b.els.rpos_direct_status.textContent, 'Connected: POS58 Printer.');
+    assert.equal(b.els.rpos_direct_ble.disabled, true);
+});
+checkAsync('status line: Chrome on Linux without Web Bluetooth gets the Linux note, other browsers the Chrome-or-Edge one', async () => {
+    const chromeLinux = { userAgent: 'x', userAgentData: { platform: 'Linux', brands: [{ brand: 'Chromium' }, { brand: 'Google Chrome' }] } };
+    const a = settingsBox(chromeLinux);
+    await settle();
+    assert.equal(a.els.rpos_direct_status.textContent, 'No printer chosen. Chrome on Linux keeps Bluetooth printing off.');
+    const firefox = settingsBox({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0' });
+    await settle();
+    assert.match(firefox.els.rpos_direct_status.textContent, /Use Chrome or Edge/);
+    const chromeWin = settingsBox(win);
+    await settle();
+    assert.match(chromeWin.els.rpos_direct_status.textContent, /Use Chrome or Edge/);
+});
+checkAsync('serial port that will not open: reason serial_open, and the status is that sentence alone', async () => {
+    const printer = printerWith({ ...linux, serial: { getPorts: async () => [], requestPort: async () => ({ open: async () => { throw err('NetworkError', "Failed to execute 'open' on 'SerialPort': Failed to open serial port."); }, getInfo: () => ({}) }) } });
+    const e = await rejection(printer, 'serial');
+    assert.equal(e.name, 'SerialOpen');
+    assert.equal(printer.reason(e), 'serial_open');
+    assert.equal(printer.refused(e), false);
+    const chromeLinux = { userAgent: 'x', userAgentData: { platform: 'Linux', brands: [{ brand: 'Chromium' }] } };
+    const { els, clicks } = settingsBox(chromeLinux, { connect: async () => { throw e; } });
+    await settle();
+    clicks.rpos_direct_serial();
+    await settle(); await settle();
+    assert.equal(els.rpos_direct_status.textContent, 'That port did not open.');
+});
 checkAsync('the receipt-time toast shows the page\'s own line (tl) for a Windows-held USB printer, English only without the attribute', async () => {
     const tl = 'Hawak ng Windows ang USB printer na ito, kaya hindi ito maabot ng browser.';
     const good = JSON.stringify({ usb_held: tl });

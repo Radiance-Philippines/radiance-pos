@@ -17,7 +17,7 @@ declare global {
             state: () => { state: string; error: string };
             present: () => Promise<boolean>;
             refused: (e: unknown) => boolean;
-            /** The words a failure gets: usb_held, usb_busy, no_bluetooth, cancelled, denied or error (#402) */
+            /** The words a failure gets: usb_held, usb_busy, no_bluetooth, serial_open, cancelled, denied or error (#402) */
             reason: (e: unknown) => string;
             connect: (kind: 'usb' | 'ble' | 'serial') => Promise<RposPrinterSaved>;
             test: (shop: string, time: string) => Promise<RposPrinterSaved>;

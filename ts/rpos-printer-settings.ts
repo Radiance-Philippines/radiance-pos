@@ -44,6 +44,12 @@
         var missing = KINDS.filter(function (k) { return !api[k]; });
         var none = missing.length === 3;
 
+        // Chrome on Linux keeps Web Bluetooth behind a flag, so "Use Chrome or Edge" would be wrong there
+        var chromeOnLinux = function (): boolean {
+            var data = (navigator as Navigator & { userAgentData?: { platform?: string; brands?: { brand: string }[] } }).userAgentData;
+            return !!data && data.platform === 'Linux' && (data.brands || []).some(function (b) { return b.brand === 'Chromium'; });
+        };
+
         var draw = function () {
             var saved = P!.saved();
             var busy = P!.state().state === 'printing';
@@ -59,8 +65,12 @@
             } else {
                 text = fill(present ? words.ready : words.away, { name: saved.name, kind: words['kind' + saved.kind] || saved.kind });
             }
-            if (!none && missing.length > 0) {
-                text += ' ' + missing.map(function (k) { return fill(words.noapi, { api: APIS[k] }); }).join(' ');
+            // one message in the status line: the state (connected, printing, a refusal or error), or, only when no printer is
+            // chosen and nothing failed, the note on a missing API; with a printer, the greyed-out button is enough
+            if (!none && missing.length > 0 && sentence === null && !busy && !saved) {
+                text += ' ' + missing.map(function (k) {
+                    return k === 'ble' && chromeOnLinux() && words.nolinuxble ? words.nolinuxble : fill(words.noapi, { api: APIS[k] });
+                }).join(' ');
             }
             status.textContent = text;
             // a refusal or an error reads in red (the theme's danger ink)
