@@ -28,7 +28,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-icons.css'); ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/login.min.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/tailwind.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-brand.css'); ?>">
