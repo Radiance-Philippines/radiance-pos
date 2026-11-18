@@ -456,6 +456,42 @@ final class SqliteStore implements Store
         });
     }
 
+    public function table_order(int $sale_id): ?array
+    {
+        return $this->db->row('SELECT * FROM {rpos_table_orders} WHERE sale_id = :id', ['id' => $sale_id]);
+    }
+
+    public function active_table_order(int $table_id, int $bill_no = 1): ?array
+    {
+        return $this->db->row("SELECT * FROM {rpos_table_orders} WHERE dinner_table_id = :t AND bill_no = :b AND state IN ('open', 'bill_asked')", ['t' => $table_id, 'b' => $bill_no]);
+    }
+
+    public function active_table_orders(): array
+    {
+        return $this->db->select("SELECT * FROM {rpos_table_orders} WHERE state IN ('open', 'bill_asked') ORDER BY order_id");
+    }
+
+    public function save_table_order(int $sale_id, int $table_id, int $by, string $now): void
+    {
+        if ($this->table_order($sale_id) !== null) {
+            return;
+        }
+        $busy = $this->active_table_order($table_id);
+        if ($busy !== null) {
+            throw new StoreError('radiance-pos: table ' . $table_id . ' already has an open order (sale ' . $busy['sale_id'] . ')');
+        }
+        $this->guard(fn () => $this->db->insert('rpos_table_orders', ['sale_id' => $sale_id, 'dinner_table_id' => $table_id, 'bill_no' => 1,
+            'opened_by' => $by, 'opened_at' => $now, 'channel' => 'table', 'reference' => '', 'state' => 'open']));
+    }
+
+    public function end_table_order(int $sale_id, string $state): void
+    {
+        if ($state !== 'closed' && $state !== 'canceled') {
+            throw new StoreError('radiance-pos: an order ends closed or canceled');
+        }
+        $this->guard(fn () => $this->db->exec("UPDATE {rpos_table_orders} SET state = :s WHERE sale_id = :id AND state IN ('open', 'bill_asked')", ['s' => $state, 'id' => $sale_id]));
+    }
+
     // ---- helpers ----
 
     /** The kits whose id (as text) or number is this text, in table order */

@@ -73,6 +73,12 @@ $lang["rpos_sales_no_branch_open"] = "Open Employees";
 $lang["rpos_sales_held_not_yours"] = "This sale was put on hold by another cashier. Only that cashier, or the owner, can resume it.";
 // and opened by its number anywhere else (#219: Return, its receipt, invoice and email, Daily Sales' Update), refused
 $lang["rpos_sales_held_not_yours_open"] = "This sale was put on hold by another cashier. Only that cashier, or the owner, can open it.";
+// a table's order (#392, T5; owner, 2026-11-18: any cashier or server with the table grant), the register's words
+$lang["rpos_sales_table_off"] = "This shop does not use tables.";
+$lang["rpos_sales_table_unknown"] = "That table is not one of this shop's tables.";
+$lang["rpos_sales_table_cart_busy"] = "Finish or hold the sale on the register first, then open %1.";
+$lang["rpos_sales_table_busy"] = "%1 already has an open order. Open the table to add to it.";
+$lang["rpos_sales_table_not_served"] = "Only people who serve tables can open or change a table's order.";
 // owner, 2026-11-09: an item just made in Add item was never sold, so it is never returned (Sales::add)
 $lang["rpos_sales_new_item_no_return"] = "A new item was never sold, so it can't be returned. Switch to Sale to sell it.";
 

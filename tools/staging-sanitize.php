@@ -30,7 +30,7 @@ declare(strict_types=1);
  * - contacts ("Itago ang contacts"): customers and suppliers tax_id (a TIN-shaped 000-000-<id>, so the BIR reports still
  *   read a TIN) and account_number (STG-<id>, unique); SC/PWD/SP buyers' id_number (STG-<sale>), tin, child_name and
  *   child_birth_date (the year kept, 1 January); the BIR supplier's registered address and zip; the free-text notes
- *   (sales, receivings, inventory, supplier orders, supplier papers, cash moves, wallet counts) blank, an order's sent_to an
+ *   (sales, receivings, inventory, supplier orders, supplier papers, cash moves, wallet counts, a table order's reference) blank, an order's sent_to an
  *   order-<id>@staging.invalid; the activity log's
  *   ip and before/after JSON (but item.price rows, the investigation reads them); sessions and Wi-Fi sightings deleted;
  *   events deleted; the sync log's data, cols and delta and the sync conflicts' lost_value emptied
@@ -274,6 +274,8 @@ function rpos_staging_sanitize(PDO $db, string $password_hash, string $prefix = 
         $change('contacts', 'rpos_cash_moves', ['note'], "note = ''", "note <> ''");
         $change('contacts', 'rpos_supplier_papers', ['note'], "note = ''", "note <> ''");
         $change('contacts', 'rpos_wallet_counts', ['remark'], "remark = ''", "remark <> ''");
+        // an online order's own reference (a customer's name or number, #392: docs/KITCHEN.md section 6; the table orders' free text)
+        $change('contacts', 'rpos_table_orders', ['reference'], "reference = ''", "reference <> ''");
         foreach (['sessions', 'rpos_clock_seen', 'rpos_events'] as $table) {
             $remove('contacts', $table);
         }

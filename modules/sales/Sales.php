@@ -58,6 +58,10 @@ use Radiance\RegisterView;
  *   POST sales/send_receipt/<id>, send_pdf/<id>/<type>: email
  *   POST sales/open_cash               the opening cash (#94): opens the cashier's cash count, then the register
  *   POST sales/set_return, check_return  a return's original receipt and reason (#350), kept as typed / checked now
+ *   POST sales/open_table              (tables on, tables_serve; #392, docs/KITCHEN.md 3.2) the register works on a table's
+ *                                      order: its active order comes into the cart, or a free table takes the cart; Hold
+ *                                      (sales/suspend) saves it as the table's order, Complete closes it
+ *   GET  sales/table_orders            (the same) the floor as JSON: every table, free or with its active order
  *
  * With Settings > General > Cash count "Ask for the opening cash before selling" on (Cashup_settings, off by default),
  * while the shop has no shift open the register shows "I-verify ang opening cash - Shift n" in place of the sale
@@ -78,6 +82,11 @@ use Radiance\RegisterView;
  * id is refused (403, said plainly, logged). So is opening one by its number anywhere else (#219; owner's dialog,
  * 2026-11-07), by the same rule (held_by_another): Return by its number, its receipt, invoice and email, and Daily Sales'
  * Update (for whoever sees the whole shop's sales too, so a hold is never handed over to another cashier there).
+ *
+ * A table's order (#392, T5; owner, 2026-11-18: "any cashier/server with the table grant", shared by the floor) is a held sale
+ * with a row in rpos_table_orders: whoever holds tables_serve opens it, adds to it (Hold saves it again: still one order),
+ * completes it or cancels it, whoever opened it; whoever does not is refused (403) and never sees it in On hold. Plain
+ * holds stay each cashier's own. With the tables feature off none of this exists: no address, no query, no grant.
  *
  * The register shows the items as a List (the table under "Find or scan") or as Tiles to tap (#188): the person's own
  * choice in their Profile, else the shop's default in Configuration > General, else List (core/RegisterView).
@@ -574,9 +583,15 @@ class Sales extends Trongate
         // never a scan of every sale (6 ms at 133,000 sales, 0.1 ms now)
         $params = [];
         $own = $this->own_holds_only();
+        // a table's order is the floor's (#392): shown to whoever serves tables, to no one else; only while the shop uses tables
+        $tables = AppConfig::enabled('dinner_table_enable');
+        $serves = $tables && $this->serves_tables();
+        $order = "EXISTS (SELECT 1 FROM {rpos_table_orders} o WHERE o.sale_id = s.sale_id AND o.state IN ('open', 'bill_asked'))";
         if ($own !== null) {
-            $sql .= ' AND (s.sale_type IN (' . implode(', ', self::SHARED_HOLDS) . ') OR s.employee_id = :own)';
+            $sql .= ' AND (s.sale_type IN (' . implode(', ', self::SHARED_HOLDS) . ') OR (s.employee_id = :own' . ($tables ? ' AND NOT ' . $order : '') . ')' . ($serves ? ' OR ' . $order : '') . ')';
             $params['own'] = $own;
+        } elseif ($tables && !$serves) {
+            $sql .= ' AND NOT ' . $order;
         }
         if ($this->register->customer_id !== -1) {
             $sql .= ' AND s.customer_id = :customer';
@@ -977,6 +992,7 @@ class Sales extends Trongate
     {
         $this->require_post();
         $this->open();
+        $this->table_gate(false);
         if (empty($_SESSION[self::CAN_COMPLETE])) {
             // the register on screen did not offer Complete (e.g. a line edit cleared the payments meanwhile)
             $this->respond($this->register->index());
@@ -1019,7 +1035,51 @@ class Sales extends Trongate
 
     public function suspend(): void
     {
-        $this->act(fn () => $this->register->suspend(), true);
+        $this->act(fn () => $this->register->suspend(), true, 'register');
+    }
+
+    /**
+     * POST sales/open_table (#392, T5): the register works on the table_id posted: its active order comes into the cart (a
+     * second open of a busy table resumes that one order, never a second), or a free table takes the cart; refused 403 without
+     * tables_serve, and in a shop without tables (core/Features: 403 "not in this shop" while the admin has them off)
+     */
+    public function open_table(): void
+    {
+        $this->act(function (): array {
+            // the opening cash first (#94), as Resume: the held order stays held until the cash count is open
+            if ($this->cash_blocked()) {
+                return $this->register->index();
+            }
+
+            return $this->register->open_table((int) $this->post('table_id'));
+        }, true, 'always');
+    }
+
+    /**
+     * GET sales/table_orders (#392, T5): the floor as JSON for the register's Mesa picker (T6): every table of the shop in its
+     * area's order, with its active order (who opened it, when, how many lines) or none. 403 without tables_serve.
+     */
+    public function table_orders(): void
+    {
+        $this->open(false);
+        $this->table_gate(true);
+        $rows = $this->db->select("SELECT t.dinner_table_id, t.name, t.area_id, t.seats, t.shape, o.order_id, o.sale_id, o.bill_no, o.state, o.channel, o.opened_by, o.opened_at,
+                   p.first_name, p.last_name, (SELECT COUNT(*) FROM {sales_items} i WHERE i.sale_id = o.sale_id) AS lines
+            FROM {dinner_tables} t
+            LEFT JOIN {rpos_table_orders} o ON o.dinner_table_id = t.dinner_table_id AND o.state IN ('open', 'bill_asked')
+            LEFT JOIN {people} p ON p.person_id = o.opened_by
+            WHERE t.deleted = 0 ORDER BY t.area_id, t.sort, t.dinner_table_id, o.bill_no");
+        $tables = [];
+        foreach ($rows as $r) {
+            $tables[] = ['table_id' => (int) $r['dinner_table_id'], 'name' => (string) $r['name'], 'area_id' => $r['area_id'] === null ? null : (int) $r['area_id'],
+                'seats' => (int) $r['seats'], 'shape' => (string) $r['shape'],
+                'status' => $r['order_id'] === null ? 'free' : ($r['state'] === 'bill_asked' ? 'bill_asked' : 'ordering'),
+                'order' => $r['order_id'] === null ? null : ['order_id' => (int) $r['order_id'], 'sale_id' => (int) $r['sale_id'], 'bill_no' => (int) $r['bill_no'],
+                    'channel' => (string) $r['channel'], 'opened_by' => (int) $r['opened_by'], 'server' => trim($r['first_name'] . ' ' . $r['last_name']),
+                    'opened_at' => (string) $r['opened_at'], 'lines' => (int) $r['lines']]];
+        }
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['tables' => $tables], JSON_UNESCAPED_UNICODE);
     }
 
     public function unsuspend(): void
@@ -1032,8 +1092,9 @@ class Sales extends Trongate
             // another cashier's held sale is never taken by its id (#218): refused, said plainly and logged; the cart
             // on this register stays as it was
             if ($this->held_by_another($sale)) {
-                \Radiance\Activity::log($this->db, 'sale.refused', 'sales', $sale_id, 'POS ' . $sale_id . ' · held by another cashier');
-                $this->refuse(403, Lang::line('rpos_sales_held_not_yours'));
+                $table = $this->is_table_order($sale);
+                \Radiance\Activity::log($this->db, 'sale.refused', 'sales', $sale_id, 'POS ' . $sale_id . ($table ? ' · table order, no tables_serve' : ' · held by another cashier'));
+                $this->refuse(403, Lang::line($table ? 'rpos_sales_table_not_served' : 'rpos_sales_held_not_yours'));
             }
             // the opening cash first (#94): the suspended sale stays suspended until the cash count is open
             if ($this->cash_blocked()) {
@@ -1046,7 +1107,7 @@ class Sales extends Trongate
 
     public function cancel(): void
     {
-        $this->act(fn () => $this->register->cancel(), true);
+        $this->act(fn () => $this->register->cancel(), true, 'register');
     }
 
     // =========================================================================================================
@@ -1121,9 +1182,42 @@ class Sales extends Trongate
         return Grants::has_module($this->db, $this->person_id, 'employees') ? null : $this->person_id;
     }
 
+    /** Whether this person may serve tables (#392): the grant tables_serve, which counts for nothing while the tables feature is off */
+    private function serves_tables(): bool
+    {
+        return Grants::has($this->db, $this->person_id, Grants::TABLES_SERVE);
+    }
+
+    /** Whether a sale (its sales row) is a table's active order (#392); a sale with no table, or a shop with tables off, never touches rpos_table_orders */
+    private function is_table_order(?array $sale): bool
+    {
+        if ($sale === null || ($sale['dinner_table_id'] ?? null) === null || !AppConfig::enabled('dinner_table_enable')) {
+            return false;
+        }
+        $order = $this->store->table_order((int) $sale['sale_id']);
+
+        return $order !== null && in_array($order['state'], ['open', 'bill_asked'], true);
+    }
+
+    /**
+     * A table's order is the floor's, never anyone's (#392): $always (a table address), or the register's sale being one
+     * (its table_id), needs tables_serve; refused 403, said plainly and logged, and nothing changes
+     */
+    private function table_gate(bool $always): void
+    {
+        if (($always || $this->register->table_id !== null) && !$this->serves_tables()) {
+            \Radiance\Activity::log($this->db, 'sale.refused', 'sales', (int) $this->register->sale_id, 'tables · no tables_serve');
+            $this->refuse(403, Lang::line('rpos_sales_table_not_served'));
+        }
+    }
+
     /** Whether this person may resume a suspended sale (its sales row): a quote or work order anyone, a plain hold own_holds_only() */
     private function may_resume(array $sale): bool
     {
+        // a table's order (#392): the floor's, for whoever has tables_serve, whoever opened it; for no one else
+        if ($this->is_table_order($sale)) {
+            return $this->serves_tables();
+        }
         $own = $this->own_holds_only();
 
         return $own === null || in_array((int) $sale['sale_type'], self::SHARED_HOLDS, true) || (int) $sale['employee_id'] === $own;
@@ -1558,10 +1652,13 @@ class Sales extends Trongate
     }
 
     /** A register action: the engine's page drawn again (the register partial for HTMX, else back to the page) */
-    private function act(callable $action, bool $write = false): void
+    private function act(callable $action, bool $write = false, string $gate = ''): void
     {
         $this->require_post();
         $this->open();
+        if ($gate !== '') {
+            $this->table_gate($gate === 'always');
+        }
         $page = $write ? $this->write($action) : $action();
         $this->save_state();
         $this->respond($page);

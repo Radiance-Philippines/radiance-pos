@@ -386,6 +386,55 @@ final class MemoryStore implements Store
         }
     }
 
+    public function table_order(int $sale_id): ?array
+    {
+        foreach ($this->tables['rpos_table_orders'] ?? [] as $row) {
+            if ($row['sale_id'] === $sale_id) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
+    public function active_table_order(int $table_id, int $bill_no = 1): ?array
+    {
+        foreach ($this->active_table_orders() as $row) {
+            if ($row['dinner_table_id'] === $table_id && $row['bill_no'] === $bill_no) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
+    public function active_table_orders(): array
+    {
+        return array_values(array_filter($this->tables['rpos_table_orders'] ?? [], static fn (array $r): bool => in_array($r['state'], ['open', 'bill_asked'], true)));
+    }
+
+    public function save_table_order(int $sale_id, int $table_id, int $by, string $now): void
+    {
+        if ($this->table_order($sale_id) !== null) {
+            return;
+        }
+        if ($this->active_table_order($table_id) !== null) {
+            throw new StoreError('radiance-pos: table ' . $table_id . ' already has an open order');
+        }
+        $id = count($this->tables['rpos_table_orders'] ?? []) + 1;
+        $this->tables['rpos_table_orders'][$id] = ['order_id' => $id, 'sale_id' => $sale_id, 'dinner_table_id' => $table_id, 'bill_no' => 1,
+            'opened_by' => $by, 'opened_at' => $now, 'channel' => 'table', 'reference' => '', 'state' => 'open'];
+    }
+
+    public function end_table_order(int $sale_id, string $state): void
+    {
+        foreach ($this->tables['rpos_table_orders'] ?? [] as $id => $row) {
+            if ($row['sale_id'] === $sale_id && in_array($row['state'], ['open', 'bill_asked'], true)) {
+                $this->tables['rpos_table_orders'][$id]['state'] = $state;
+            }
+        }
+    }
+
     /** Every row of every table, as stored */
     public function dump(): array
     {

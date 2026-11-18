@@ -68,8 +68,9 @@ final class SaveRows
      * @param array<string, Payment> $payments
      * @param array{0: array, 1: array} $taxes [groups, line taxes]
      */
-    public function save(int $sale_id, int $status, array $lines, int $customer_id, int $employee_id, string $comment, ?string $invoice_number, ?string $work_order_number, ?string $quote_number, int $sale_type, array $payments, array $taxes): int
+    public function save(int $sale_id, int $status, array $lines, int $customer_id, int $employee_id, string $comment, ?string $invoice_number, ?string $work_order_number, ?string $quote_number, int $sale_type, array $payments, array $taxes, ?int $table_id = null): int
     {
+        $stored = null;
         if ($sale_id !== -1) {
             // only a suspended sale (a quote, an open work order) is saved again: a completed or voided one never (#97)
             $stored = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
@@ -85,22 +86,25 @@ final class SaveRows
         $sale = [
             'sale_time' => $this->now,
             'customer_id' => $customer !== null ? $customer_id : null,
-            'employee_id' => $employee_id,
+            // a table's order keeps the server who opened it, whoever adds to it or closes it (KITCHEN.md 3.3)
+            'employee_id' => $table_id !== null && $stored !== null ? (int) $stored['employee_id'] : $employee_id,
             'comment' => $comment,
             'sale_status' => $status,
             'invoice_number' => $invoice_number,
             'quote_number' => $quote_number,
             'work_order_number' => $work_order_number,
-            'dinner_table_id' => null,
+            // a table's order (#392, T5): the table of a held sale opened from one; a sale already at a table keeps it; no table: null, as ever
+            'dinner_table_id' => $table_id ?? (($stored['dinner_table_id'] ?? null) !== null ? (int) $stored['dinner_table_id'] : null),
             'sale_type' => $sale_type,
         ];
         try {
-            return $this->store->transaction(function () use ($sale_id, $sale, $status, $lines, $customer_id, $employee_id, $payments, $taxes, $customer) {
+            return $this->store->transaction(function () use ($sale_id, $sale, $status, $lines, $customer_id, $employee_id, $payments, $taxes, $customer, $table_id) {
                 if ($sale_id === -1) {
                     $sale_id = $this->store->insert('sales', $sale);
                 } else {
                     $this->store->update('sales', ['sale_id' => $sale_id], $sale);
                 }
+                $this->table_order($sale_id, $status, $table_id, $employee_id);
                 $this->discount_buyer($sale_id, $status, $customer_id);
                 // before the machine numbers it: Bir_sales reads the coverage for the figures it keeps (#99)
                 $this->store->save_sale_coverage($sale_id, $this->coverage);
@@ -229,6 +233,23 @@ final class SaveRows
     }
 
     /**
+     * A sale at a table (#392, T5; docs/KITCHEN.md M2), in the sale's own transaction: held, it is the table's order (one
+     * row, kept when the sale is saved again; a table with another sale's active order refuses it); completed, the order is
+     * closed. A sale with no table never touches rpos_table_orders, so a shop without tables writes exactly what it wrote
+     */
+    private function table_order(int $sale_id, int $status, ?int $table_id, int $employee_id): void
+    {
+        if ($table_id === null) {
+            return;
+        }
+        if ($status === self::SUSPENDED) {
+            $this->store->save_table_order($sale_id, $table_id, $employee_id, $this->now);
+        } elseif ($status === self::COMPLETED) {
+            $this->store->end_table_order($sale_id, 'closed');
+        }
+    }
+
+    /**
      * A sale saved again starts clean. What its stored payments took from gift cards and what its points did to the
      * customer are given back first (behaviour 18).
      */
@@ -296,6 +317,9 @@ final class SaveRows
                 }
             }
             $this->store->update('sales', ['sale_id' => $sale_id], ['sale_status' => self::CANCELED]);
+            if (($sale['dinner_table_id'] ?? null) !== null) {
+                $this->store->end_table_order($sale_id, 'canceled');
+            }
             \Radiance\Activity::log($this->store, (int) $sale['sale_status'] === self::COMPLETED ? 'sale.voided' : 'sale.canceled', 'sales', $sale_id, self::void_summary($sale_id, $void, $reason), ['status' => (int) $sale['sale_status']], ['status' => self::CANCELED, 'void_id' => $void['void_id'] ?? null, 'void_number' => $void['number'] ?? null, 'reason' => $reason], $voided_by ?? $employee_id);
         });
 
@@ -324,6 +348,9 @@ final class SaveRows
                 $void = Voids::record($this->store, $sale_id, $by, $this->now);
             }
             $this->store->update('sales', ['sale_id' => $sale_id], ['sale_status' => $status]);
+            if ($status === self::CANCELED && ($this->store->rows('sales', ['sale_id' => $sale_id])[0]['dinner_table_id'] ?? null) !== null) {
+                $this->store->end_table_order($sale_id, 'canceled');
+            }
             \Radiance\Activity::log($this->store, $status === self::CANCELED ? 'sale.canceled' : 'sale.status', 'sales', $sale_id, 'POS ' . $sale_id, ['status' => $was !== null ? (int) $was : null], ['status' => $status, 'void_id' => $void['void_id'] ?? null], $by);
         });
     }

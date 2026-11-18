@@ -44,6 +44,11 @@ final class Register
     public ?int $suspended_id = null;
     public int $location = 1;
     public int $employee = -1;
+    /**
+     * #392 (T5): the table this sale is the order of (dinner_tables.dinner_table_id), or null (every sale of a shop without
+     * tables). Set by open_table() while the shop has tables on, and by resuming a held table order; kept with the sale
+     */
+    public ?int $table_id = null;
     /** In return mode, the receipt ("POS 123") the lines came from: a machine's return document names it (#86) */
     public ?int $return_of = null;
     /**
@@ -633,7 +638,7 @@ final class Register
             }
             $data['invoice_number'] = $invoice_number;
             $data['sale_status'] = SaveRows::COMPLETED;
-            $id = $saver->save($sale_id, SaveRows::COMPLETED, $lines, $customer_id, $this->person_id, $this->comment, $invoice_number, $work_order_number, $quote_number, SaveRows::SALE_TYPE_INVOICE, $payments, $item_taxes);
+            $id = $saver->save($sale_id, SaveRows::COMPLETED, $lines, $customer_id, $this->person_id, $this->comment, $invoice_number, $work_order_number, $quote_number, SaveRows::SALE_TYPE_INVOICE, $payments, $item_taxes, $this->table_id);
             $data['sale_id_num'] = $id;
             $data['sale_id'] = 'POS ' . $id;
             if ($id === -1) {
@@ -689,7 +694,7 @@ final class Register
 
         $data['sale_status'] = SaveRows::COMPLETED;
         $sale_type = $this->get_mode() === 'return' ? SaveRows::SALE_TYPE_RETURN : SaveRows::SALE_TYPE_POS;
-        $id = $saver->save($sale_id, SaveRows::COMPLETED, $lines, $customer_id, $this->person_id, $this->comment, $invoice_number, $work_order_number, $quote_number, $sale_type, $payments, $item_taxes);
+        $id = $saver->save($sale_id, SaveRows::COMPLETED, $lines, $customer_id, $this->person_id, $this->comment, $invoice_number, $work_order_number, $quote_number, $sale_type, $payments, $item_taxes, $this->table_id);
         $data['sale_id_num'] = $id;
         $data['sale_id'] = 'POS ' . $id;
         if ($id === -1) {
@@ -701,18 +706,73 @@ final class Register
         return $page;
     }
 
-    /** Sales::suspend(): saved with its payments (cards and points charged) but no taxes and no stock change */
+    /**
+     * Sales::suspend(): saved with its payments (cards and points charged) but no taxes and no stock change. At a table
+     * (#392, T5) it is the table's order: saved again it stays one order; a table that another sale holds is refused here,
+     * inside the write lock, and nothing is saved (the cart stays)
+     */
     public function suspend(): array
     {
         $this->boot();
         $this->sync_vat_exemption();
+        if ($this->table_id !== null) {
+            if (!$this->shop->on('dinner_table_enable')) {
+                return $this->reload(['error' => ['key' => 'rpos_sales_table_off']]);
+            }
+            $busy = $this->store->active_table_order($this->table_id);
+            if ($busy !== null && (int) $busy['sale_id'] !== $this->sale_id) {
+                return $this->reload(['error' => ['key' => 'rpos_sales_table_busy', 'args' => [$this->table_name($this->table_id)]]]);
+            }
+        }
         $saver = new SaveRows($this->shop, $this->store, $this->now->format('Y-m-d H:i:s'));
         $saver->coverage = $this->coverage_record();
-        $id = $saver->save($this->sale_id, SaveRows::SUSPENDED, $this->cart->lines, $this->get_customer(), $this->person_id, $this->comment, $this->invoice_number, $this->work_order_number, $this->quote_number, $this->sale_type ?? SaveRows::SALE_TYPE_POS, $this->payments->list, [[], []]);
+        $id = $saver->save($this->sale_id, SaveRows::SUSPENDED, $this->cart->lines, $this->get_customer(), $this->person_id, $this->comment, $this->invoice_number, $this->work_order_number, $this->quote_number, $this->sale_type ?? SaveRows::SALE_TYPE_POS, $this->payments->list, [[], []], $this->table_id);
         $data = $id === -1 ? ['error' => ['key' => 'sales_unsuccessfully_suspended_sale']] : ['success' => ['key' => 'sales_successfully_suspended_sale']];
         $this->clear_all();
 
         return $this->reload($data);
+    }
+
+    /**
+     * POST sales/open_table (#392, T5; docs/KITCHEN.md 3.2): the register works on a table's order. A table with an active
+     * order brings that order into the cart (the same as Resume: one open order per table, so a second open resumes the
+     * first); a free table takes the cart as its order's start (an empty cart: a new order; saved by Hold, it becomes the
+     * order). Refused (nothing changes) when the shop has no tables on, the table is not one of its tables, or the cart
+     * holds another sale (finish or hold it first). The caller has checked the person may serve tables.
+     */
+    public function open_table(int $table_id): array
+    {
+        $this->boot();
+        if (!$this->shop->on('dinner_table_enable')) {
+            return $this->reload(['error' => ['key' => 'rpos_sales_table_off']]);
+        }
+        $table = $this->store->rows('dinner_tables', ['dinner_table_id' => $table_id])[0] ?? null;
+        if ($table === null || (int) $table['deleted'] === 1) {
+            return $this->reload(['error' => ['key' => 'rpos_sales_table_unknown']]);
+        }
+        $order = $this->store->active_table_order($table_id);
+        if ($order !== null) {
+            if ($this->sale_id === (int) $order['sale_id']) {
+                return $this->reload();
+            }
+            if ($this->sale_id !== -1 || $this->cart->lines !== []) {
+                return $this->reload(['error' => ['key' => 'rpos_sales_table_cart_busy', 'args' => [(string) $table['name']]]]);
+            }
+
+            return $this->unsuspend((int) $order['sale_id']);
+        }
+        if ($this->sale_id !== -1 && $this->table_id !== $table_id) {
+            return $this->reload(['error' => ['key' => 'rpos_sales_table_cart_busy', 'args' => [(string) $table['name']]]]);
+        }
+        $this->table_id = $table_id;
+
+        return $this->reload();
+    }
+
+    /** A table's name (for the words), or its number */
+    private function table_name(int $table_id): string
+    {
+        return (string) ($this->store->rows('dinner_tables', ['dinner_table_id' => $table_id])[0]['name'] ?? $table_id);
     }
 
     /** Sales::unsuspend(): the saved sale back in the cart, in the register mode of its type */
@@ -995,6 +1055,7 @@ final class Register
         $this->quote_number = null;
         $this->work_order_number = null;
         $this->sale_type = null;
+        $this->table_id = null;
         $this->giftcard_remainder = null;
         $this->payments->clear();
         $this->customer_id = -1;
@@ -1206,6 +1267,8 @@ final class Register
         $this->sale_type = (int) $sale['sale_type'];
         $this->comment = (string) ($sale['comment'] ?? '');
         $this->sale_id = $sale_id;
+        // a held table order comes back at its table (#392); a shop with tables off reads a stray table id as none
+        $this->table_id = $this->shop->on('dinner_table_enable') && ($sale['dinner_table_id'] ?? null) !== null ? (int) $sale['dinner_table_id'] : null;
         $this->load_buyer($sale_id);
     }
 
