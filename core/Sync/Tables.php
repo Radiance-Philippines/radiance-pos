@@ -38,6 +38,8 @@ namespace Radiance\Sync;
  * Migration 0074 (#392, tables and kitchen T1) writes dinner_tables' three triggers again with its four new columns
  * (area_id, seats, shape, sort) and gives the new rpos_table_areas its three: both are shop settings (the Settings grant,
  * `config`, and the admin's `tables` feature, core/Features::TABLES).
+ * Migration 0076 (#392, T9) gives rpos_kitchen_stations and rpos_kitchen_routes their triggers (shop settings, `config`, the
+ * `kitchen` feature); its sends, tickets, lines and voids are the kitchen's live state, not synced (SKIP, COPY_EMPTY).
  */
 final class Tables
 {
@@ -57,7 +59,7 @@ final class Tables
      * tests/SyncReviewTest checks it against migrations/.
      * @var array<string, int>
      */
-    public const SHAPE_SINCE = ['dinner_tables' => 74, 'rpos_cash_moves' => 43, 'rpos_cash_shifts' => 43, 'rpos_kits' => 45, 'rpos_sale_kit_lines' => 45, 'rpos_sale_kits' => 45, 'rpos_table_areas' => 74];
+    public const SHAPE_SINCE = ['dinner_tables' => 74, 'rpos_cash_moves' => 43, 'rpos_cash_shifts' => 43, 'rpos_kitchen_routes' => 76, 'rpos_kitchen_stations' => 76, 'rpos_kits' => 45, 'rpos_sale_kit_lines' => 45, 'rpos_sale_kits' => 45, 'rpos_table_areas' => 74];
 
     /** @var array<string, string> table => why it is not synced */
     public const SKIP = [
@@ -100,6 +102,10 @@ final class Tables
         'rpos_device_sigs' => 'the sync\'s own',
         'rpos_devices' => 'the sync\'s own',
         'rpos_events' => 'the browsers\' live push, the server\'s',
+        'rpos_kitchen_lines' => 'the kitchen\'s live state (migrations/0076, #392): the server\'s; an app\'s Send goes up as an operation, never as rows',
+        'rpos_kitchen_sends' => 'the kitchen\'s live state (migrations/0076, #392): the server\'s',
+        'rpos_kitchen_tickets' => 'the kitchen\'s live state (migrations/0076, #392): the server\'s',
+        'rpos_kitchen_voids' => 'the kitchen\'s voided lines (migrations/0076, #392): the server\'s, never deleted',
         'rpos_migrations' => 'each file\'s own record of its migrations',
         'rpos_notice_seen' => 'a browser\'s own mark of the notices seen',
         'rpos_phone_links' => 'Kasama\'s pairing',
@@ -171,7 +177,7 @@ final class Tables
     public const COPY_EMPTY = [
         'radiance_nonces', 'rpos_cert_attempts', 'rpos_chat_files', 'rpos_chat_mentions', 'rpos_chat_messages', 'rpos_chat_people',
         'rpos_chat_reads', 'rpos_chat_threads', 'rpos_clock_devices', 'rpos_clock_seen', 'rpos_clock_spots', 'rpos_device_copies',
-        'rpos_device_copy_makes', 'rpos_device_links', 'rpos_device_people', 'rpos_device_sigs', 'rpos_devices', 'rpos_events', 'rpos_google_challenges', 'rpos_iam_banned', 'rpos_iam_cache', 'rpos_iam_cache_state', 'rpos_iam_cache_tries', 'rpos_iam_cache_undo', 'rpos_iam_compare', 'rpos_iam_decide', 'rpos_iam_epoch', 'rpos_iam_mismatch', 'rpos_iam_outbox', 'rpos_item_scan_photos', 'rpos_notice_seen',
+        'rpos_device_copy_makes', 'rpos_device_links', 'rpos_device_people', 'rpos_device_sigs', 'rpos_devices', 'rpos_events', 'rpos_google_challenges', 'rpos_iam_banned', 'rpos_iam_cache', 'rpos_iam_cache_state', 'rpos_iam_cache_tries', 'rpos_iam_cache_undo', 'rpos_iam_compare', 'rpos_iam_decide', 'rpos_iam_epoch', 'rpos_iam_mismatch', 'rpos_iam_outbox', 'rpos_item_scan_photos', 'rpos_kitchen_lines', 'rpos_kitchen_sends', 'rpos_kitchen_tickets', 'rpos_kitchen_voids', 'rpos_notice_seen',
         'rpos_person_google',
         'rpos_phone_links', 'rpos_phone_sigs', 'rpos_phones', 'rpos_presence', 'rpos_punch_fixes', 'rpos_punch_refusals', 'rpos_punches',
         'rpos_push_queue', 'rpos_sync_conflicts', 'rpos_sync_ctx', 'rpos_sync_ids', 'rpos_sync_log', 'rpos_sync_marks', 'rpos_sync_sale_checks',
@@ -228,6 +234,8 @@ final class Tables
         'rpos_wallets' => ['cashups', 'sales'], 'rpos_wallet_entries' => ['cashups', 'sales'], 'rpos_wallet_counts' => ['cashups', 'sales'],
         // the floor (migration 0074, #392): Settings > Table's areas and tables
         'dinner_tables' => ['config'], 'rpos_table_areas' => ['config'],
+        // the kitchen's stations and category routes (migration 0076, #392): Settings > Kitchen
+        'rpos_kitchen_stations' => ['config'], 'rpos_kitchen_routes' => ['config'],
         // the BIR readings, the taxes
         'rpos_z_readings' => ['reports'],
         'tax_codes' => ['taxes'], 'tax_categories' => ['taxes'], 'tax_jurisdictions' => ['taxes'], 'tax_rates' => ['taxes'],

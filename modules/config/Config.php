@@ -24,6 +24,7 @@ use Radiance\SettingsTabs;
 use RposConfig\Checks;
 use RposConfig\Crypt;
 use RposConfig\Form;
+use RposConfig\Kitchen_store;
 use RposConfig\Licenses;
 use RposConfig\Logo;
 use RposConfig\Mailchimp;
@@ -64,7 +65,7 @@ use RposConfig\SystemInfo;
  * Only an employee with the "config" grant may open it (others get the no-access page, 403). Every write is a POST with
  * the CSRF token (modules/guard) and runs in one Db::transaction(), by whoever may save its tab (core/SettingsTabs,
  * #320; owner, 2026-11-11: "Ilang tab lang", "Anyone with Settings"): the shop's tabs (Information, General, Language
- * and region, Barcode, Receipt, Invoice, Reward, Table, Time clock, E-wallets) by anyone with the Settings permission,
+ * and region, Barcode, Receipt, Invoice, Reward, Table, Kitchen, Time clock, E-wallets) by anyone with the Settings permission,
  * Tax, Stock and Setup by Radiance support alone (#275, "only system users"): to the rest those are read-only, a save
  * refused 403. The shop's tabs save through RposConfig\Saves, as a paired device does (POST sync/office/settings).
  */
@@ -85,6 +86,8 @@ class Config extends Trongate
         'invoice' => ['config_invoice', 'config_invoice_configuration'],
         'reward' => ['config_reward', 'config_reward_configuration'],
         'table' => ['config_table', 'config_table_configuration'],
+        // the kitchen's stations and where each category goes (#392, T9; only while the admin's `kitchen` feature is on)
+        'kitchen' => ['rpos_kitchen_tab', 'rpos_kitchen_tab_title'],
         // the shop's Time clock switch (#210; owner, 2026-11-02: "only show if the time clock feature is enabled")
         'clock' => ['rpos_config_clock_tab', 'rpos_config_clock_tab_title'],
         // the shop's GCash / e-wallets switch and its wallets (#212; owner, 2026-11-02: optional, off by default)
@@ -906,6 +909,288 @@ class Config extends Trongate
 
     // ---------------------------------------------------------------- helpers
 
+    // ---------------------------------------------------------------- Settings > Kitchen (#392, docs/KITCHEN.md 4.1; T9)
+    // The stations (Kusina, Bar, Ihawan), where each item category goes, and the default station for categories with
+    // none. A tab only while the admin's `kitchen` feature is on (core/Features::TABS and ROUTES: off = gone from Settings
+    // and 403 here); anyone with the Settings permission saves it (core/SettingsTabs::SHOP). The rules: Kitchen_store,
+    // the routing itself: core/KitchenRouting. Ticket sending and the Kitchen screen are T10 and T11.
+
+    /** GET config/kitchen_routes: the category routing list's rows again (search, sort, page, the "no station" filter), HTMX */
+    public function kitchen_routes(): void
+    {
+        $this->allow();
+        $this->kitchen_lang();
+        $list = $this->kitchen_list($_GET);
+        echo $list->body($list->fetch($this->db(), $_GET), true);
+    }
+
+    /** GET config/station/<id>: a station's form (0: a new one), in the slide-over */
+    public function station(): void
+    {
+        $this->allow();
+        $this->kitchen_lang();
+        $id = $this->segment_id();
+        $station = $id > 0 ? Kitchen_store::station($this->db(), $id) : null;
+        if ($id > 0 && ($station === null || (int) $station['deleted'] === 1)) {
+            http_response_code(404);
+            echo rpos_t('rpos_kitchen_err_missing');
+
+            return;
+        }
+        echo $this->view_html('station_form', ['station' => $station, 'values' => [], 'errors' => []]);
+    }
+
+    /** POST config/save_station/<id>: the form again with what to fix, or a toast and the stations again (the dialog closes) */
+    public function save_station(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        $this->kitchen_lang();
+        $db = $this->db();
+        $id = $this->segment_id();
+        $station = $id > 0 ? Kitchen_store::station($db, $id) : null;
+        if ($id > 0 && ($station === null || (int) $station['deleted'] === 1)) {
+            $this->kitchen_answer('danger', Lang::line('rpos_kitchen_err_missing'), 404);
+
+            return;
+        }
+        $parsed = Kitchen_store::parse($_POST, static fn (string $name): bool => Kitchen_store::name_taken($db, $name, $station !== null ? $id : null));
+        if ($parsed['errors'] !== []) {
+            echo $this->view_html('station_form', ['station' => $station, 'values' => ['name' => $parsed['name'], 'copies' => (string) ($_POST['copies'] ?? '1')],
+                'errors' => $parsed['errors']]);
+
+            return;
+        }
+        $saved = Kitchen_store::save_station($db, $station !== null ? $id : null, $parsed['name'], $parsed['copies'], $this->person_id());
+        if ($saved['error'] !== null) {
+            $this->kitchen_answer('danger', Lang::line($saved['error']), 409);
+
+            return;
+        }
+        $this->kitchen_answer('success', Lang::line('rpos_kitchen_saved_station', $parsed['name']), 200, true);
+    }
+
+    /** POST config/archive_station/<id> (archived = 1 or 0): archived or brought back; nothing is deleted */
+    public function archive_station(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        $this->kitchen_lang();
+        $db = $this->db();
+        $id = $this->segment_id();
+        $station = Kitchen_store::station($db, $id);
+        $archive = ($_POST['archived'] ?? '1') !== '0';
+        $error = Kitchen_store::archive_station($db, $id, $archive, $this->person_id());
+        if ($error !== null) {
+            $this->kitchen_answer('danger', Lang::line($error), $station === null ? 404 : 409);
+
+            return;
+        }
+        $this->kitchen_answer('success', Lang::line($archive ? 'rpos_kitchen_archived' : 'rpos_kitchen_restored', (string) $station['name']));
+    }
+
+    /** POST config/move_station/<id> (dir = up or down): one place in the order */
+    public function move_station(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        $this->kitchen_lang();
+        Kitchen_store::move_station($this->db(), $this->segment_id(), ($_POST['dir'] ?? '') === 'up' ? 'up' : 'down');
+        $this->kitchen_answer('success', '', 200, false, false);
+    }
+
+    /** POST config/save_route (category, station_id: empty for none): where a category goes; the row is lit again */
+    public function save_route(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        $this->kitchen_lang();
+        $db = $this->db();
+        $category = trim((string) ($_POST['category'] ?? ''));
+        $station_text = trim((string) ($_POST['station_id'] ?? ''));
+        $station_id = ctype_digit($station_text) && (int) $station_text > 0 ? (int) $station_text : null;
+        if ($station_text !== '' && $station_id === null) {
+            $this->kitchen_answer('danger', Lang::line('rpos_kitchen_err_missing'), 422);
+
+            return;
+        }
+        $error = Kitchen_store::set_route($db, $category, $station_id, $this->person_id());
+        if ($error !== null) {
+            $this->kitchen_answer('danger', Lang::line($error), 422);
+
+            return;
+        }
+        $station = $station_id !== null ? Kitchen_store::station($db, $station_id) : null;
+        $this->kitchen_answer('success', $station !== null ? Lang::line('rpos_kitchen_route_set', $category, (string) $station['name']) : Lang::line('rpos_kitchen_route_cleared', $category),
+            200, false, true, $category);
+    }
+
+    /** POST config/save_kitchen (kitchen_default_station): the default station, saved as it is chosen */
+    public function save_kitchen(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        $this->kitchen_lang();
+        $result = Saves::save($this->db(), 'kitchen', $_POST, $this->person_id());
+        if (!$result['saved']) {
+            $this->kitchen_answer('danger', (string) (array_values($result['errors'])[0] ?? ''), 422);
+
+            return;
+        }
+        $given = (string) ($result['values'][\Radiance\KitchenRouting::DEFAULT_KEY] ?? '');
+        $station = $given !== '' ? Kitchen_store::station($this->db(), (int) $given) : null;
+        $this->kitchen_answer('success', $station !== null ? Lang::line('rpos_kitchen_default_set', (string) $station['name']) : Lang::line('rpos_kitchen_default_cleared'));
+    }
+
+    private function kitchen_lang(): void
+    {
+        foreach (['rpos_kitchen', 'rpos_table', 'bootstrap_tables', 'datepicker', 'common'] as $file) {
+            Lang::load($file);
+        }
+    }
+
+    /**
+     * The routing list: the categories found in the shop's items (without case) with the station each is routed to; a
+     * category with no route (or whose station is archived) is "unrouted" and says where it goes instead
+     */
+    private function kitchen_list(array $get): Table_list
+    {
+        $db = $this->db();
+        $can = $this->may_kitchen();
+        $only_unrouted = ($get['unrouted'] ?? '') === '1';
+        $default = \Radiance\KitchenRouting::default_station($db);
+        $names = [];
+        foreach (\Radiance\KitchenRouting::stations($db) as $station) {
+            $names[$station['station_id']] = $station['name'];
+        }
+        $unrouted_sql = '(s.station_id IS NULL OR s.deleted = 1)';
+        $query = $this->table->query([
+            'select' => 'c.category AS category, c.item_count AS item_count, r.station_id AS station_id, s.name AS station_name, s.deleted AS station_deleted',
+            'from' => "(SELECT MIN(i.category) AS category, COUNT(*) AS item_count FROM {items} i WHERE i.deleted = 0 AND TRIM(i.category) <> '' GROUP BY i.category COLLATE NOCASE) c
+                LEFT JOIN {rpos_kitchen_routes} r ON r.category = c.category LEFT JOIN {rpos_kitchen_stations} s ON s.station_id = r.station_id",
+            'where' => $only_unrouted ? [$unrouted_sql] : [],
+            'sortable' => ['category' => 'c.category COLLATE NOCASE', 'item_count' => 'c.item_count', 'station' => "COALESCE(CASE WHEN s.deleted = 0 THEN s.name END, '~')"],
+            'search' => ['c.category', 's.name'],
+            'default_sort' => ['category', 'asc'],
+            'tiebreak' => 'c.category',
+        ]);
+        $action = rpos_url('config/save_route');
+        $L = static fn (string $key, string ...$args): string => Lang::line($key, ...$args);
+
+        return $this->table->define([
+            'id' => 'kitchen_routes',
+            'url' => rpos_url('config/kitchen_routes'),
+            'clear_url' => rpos_url('config/tab/kitchen'),
+            'query' => $query,
+            'key' => 'category',
+            'selectable' => false,
+            'filtered' => $only_unrouted,
+            'page_size' => (int) AppConfig::get('lines_per_page', '25'),
+            'storage_key' => (string) $this->person_id(),
+            'no_rows' => $L('rpos_kitchen_no_categories'),
+            'columns' => [
+                'category' => ['title' => $L('rpos_kitchen_col_category')],
+                'item_count' => ['title' => $L('rpos_kitchen_col_items')],
+                'station' => [
+                    'title' => $L('rpos_kitchen_col_station'),
+                    'value' => static function (array $r) use ($can, $names, $action, $L): string {
+                        $category = (string) $r['category'];
+                        $current = (int) $r['station_deleted'] === 0 && $r['station_id'] !== null ? (int) $r['station_id'] : null;
+                        if (!$can) {
+                            return rpos_e($current !== null ? ($names[$current] ?? '') : '');
+                        }
+                        $html = '<select name="station_id" class="tw-input tw-input-sm rpos-kitchen-pick" aria-label="' . rpos_e($L('rpos_kitchen_picker_label', $category)) . '"'
+                            . ' hx-post="' . rpos_e($action) . '" hx-vals=\'' . rpos_e((string) json_encode(['category' => $category], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '\''
+                            . ' hx-trigger="change" hx-swap="none" hx-sync="this:replace" hx-disabled-elt="this">'
+                            . '<option value=""' . ($current === null ? ' selected' : '') . '>' . rpos_e($L('rpos_kitchen_pick_none')) . '</option>';
+                        foreach ($names as $id => $name) {
+                            $html .= '<option value="' . $id . '"' . ($current === $id ? ' selected' : '') . '>' . rpos_e($name) . '</option>';
+                        }
+
+                        return $html . '</select>';
+                    },
+                ],
+                'goes' => [
+                    'title' => $L('rpos_kitchen_col_goes'),
+                    'sortable' => false,
+                    'value' => static function (array $r) use ($names, $default, $L): string {
+                        $current = (int) $r['station_deleted'] === 0 && $r['station_id'] !== null ? (int) $r['station_id'] : null;
+                        if ($current !== null) {
+                            return '<span class="rpos-kitchen-goes">' . rpos_icon('circle-check') . rpos_e($names[$current] ?? '') . '</span>';
+                        }
+                        $archived = $r['station_id'] !== null ? ' ' . rpos_e($L('rpos_kitchen_archived_suffix', (string) $r['station_name'])) : '';
+                        if ($default !== null) {
+                            return '<span class="rpos-kitchen-goes is-default">' . rpos_icon('star') . rpos_e($L('rpos_kitchen_goes_default', $names[$default] ?? '')) . '</span>' . ($archived !== '' ? '<small class="rpos-kitchen-archived">' . $archived . '</small>' : '');
+                        }
+
+                        return '<span class="rpos-kitchen-goes is-none">' . rpos_icon('eye-off') . rpos_e($L('rpos_kitchen_goes_nowhere')) . '</span>' . ($archived !== '' ? '<small class="rpos-kitchen-archived">' . $archived . '</small>' : '');
+                    },
+                ],
+            ],
+        ]);
+    }
+
+    /** What the stations card and the unrouted note show (views/kitchen_stations.php, kitchen_unrouted.php) */
+    private function kitchen_stations_data(): array
+    {
+        $db = $this->db();
+        $this->kitchen_lang();
+        $unrouted = (int) $db->value("SELECT COUNT(*) FROM (SELECT MIN(i.category) AS category FROM {items} i WHERE i.deleted = 0 AND TRIM(i.category) <> '' GROUP BY i.category COLLATE NOCASE) x
+            WHERE NOT EXISTS (SELECT 1 FROM {rpos_kitchen_routes} r JOIN {rpos_kitchen_stations} s ON s.station_id = r.station_id AND s.deleted = 0 WHERE r.category = x.category)");
+
+        return ['stations' => \Radiance\KitchenRouting::stations($db, true), 'default_station' => \Radiance\KitchenRouting::default_station($db), 'can_kitchen' => $this->may_kitchen(), 'unrouted_count' => $unrouted];
+    }
+
+    /** What the Kitchen tab shows (views/kitchen.php) */
+    private function kitchen_data(): array
+    {
+        $list = $this->kitchen_list($_GET);
+        $toolbar = $this->view_html('kitchen_toolbar', ['unrouted_only' => ($_GET['unrouted'] ?? '') === '1']);
+
+        return $this->kitchen_stations_data() + ['routes_html' => $list->render($toolbar, $list->fetch($this->db(), $_GET))];
+    }
+
+    /** Who changes it: the Settings grant on this tab (allow_post), never someone seeing the shop as one of its people (#130) */
+    private function may_kitchen(): bool
+    {
+        return SettingsTabs::may_edit($this->db(), $this->person_id(), 'kitchen') && \Radiance\Support::viewing() === 0;
+    }
+
+    /**
+     * A Kitchen write's answer: a toast ($message '' for none), the stations again out of band and the routing list told to
+     * reload (it keeps its search, filter and page; $highlight lights the row just set), $close the dialog; $toast false:
+     * no toast (a move)
+     */
+    private function kitchen_answer(string $type, string $message, int $status = 200, bool $close = false, bool $toast = true, ?string $highlight = null): void
+    {
+        http_response_code($status);
+        if (!$this->htmx()) {
+            if ($status >= 400) {
+                header('Content-Type: text/plain; charset=utf-8');
+                echo $message;
+
+                return;
+            }
+            redirect(rpos_url('config/tab/kitchen'));
+
+            return;
+        }
+        $events = [];
+        if ($toast && $message !== '') {
+            $events['rpos-toast'] = ['message' => $message, 'type' => $type];
+        }
+        if ($status < 400) {
+            $events['rpos-table-refresh'] = ['table' => 'kitchen_routes'] + ($highlight !== null ? ['highlight' => $highlight] : []);
+        }
+        if ($close) {
+            $events['rpos-dialog-close'] = true;
+        }
+        if ($events !== []) {
+            header('HX-Trigger: ' . json_encode($events, JSON_HEX_TAG | JSON_HEX_AMP));
+        }
+        header('HX-Reswap: none');
+        header('Content-Type: text/html; charset=utf-8');
+        if ($status < 400) {
+            $data = $this->kitchen_stations_data() + ['oob' => true];
+            echo $this->view_html('kitchen_stations', $data), $this->view_html('kitchen_unrouted', $data);
+        }
+    }
+
     private function db(): Db
     {
         return $this->db ??= new Db();
@@ -1151,6 +1436,9 @@ class Config extends Trongate
                 break;
             case 'table':
                 $data['tables'] = Store::tables($db);
+                break;
+            case 'kitchen':
+                $data += $this->kitchen_data();
                 break;
             case 'clock':
                 $data += $this->clock_data();

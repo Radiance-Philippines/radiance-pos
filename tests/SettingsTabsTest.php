@@ -40,7 +40,7 @@ final class SettingsTabsTest extends TestCase
         $this->assertEqualsCanonicalizing(array_merge($tabs['TABS'], $tabs['SYSTEM_TABS']), array_merge(SettingsTabs::SHOP, SettingsTabs::SUPPORT), 'every tab, once');
         $this->assertSame([], array_intersect(SettingsTabs::SHOP, SettingsTabs::SUPPORT));
         // the owner's list (2026-11-11), and what stays Radiance support's
-        $this->assertSame(['info', 'general', 'locale', 'barcode', 'receipt', 'invoice', 'reward', 'table', 'clock', 'ewallets'], SettingsTabs::SHOP);
+        $this->assertSame(['info', 'general', 'locale', 'barcode', 'receipt', 'invoice', 'reward', 'table', 'kitchen', 'clock', 'ewallets'], SettingsTabs::SHOP);
         $this->assertSame(['tax', 'stock', 'system', 'system_info', 'email', 'integrations', 'license'], SettingsTabs::SUPPORT);
         // the shop's tabs in Settings' own order
         $this->assertSame(SettingsTabs::SHOP, array_values(array_intersect($tabs['TABS'], SettingsTabs::SHOP)));

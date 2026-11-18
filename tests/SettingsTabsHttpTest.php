@@ -20,7 +20,7 @@ require_once __DIR__ . '/fixtures/support_pass.php';
 
 final class SettingsTabsHttpTest extends TestCase
 {
-    private const SHOP = ['info', 'general', 'locale', 'barcode', 'receipt', 'invoice', 'reward', 'table', 'clock', 'ewallets'];
+    private const SHOP = ['info', 'general', 'locale', 'barcode', 'receipt', 'invoice', 'reward', 'table', 'kitchen', 'clock', 'ewallets'];
     private const REFUSED = 'Only Radiance can change this. Ask Radiance support.';
 
     private static ?array $server = null;
@@ -211,6 +211,7 @@ final class SettingsTabsHttpTest extends TestCase
             'invoice' => ['config/save_invoice', ['invoice_default_comments' => 'Salamat po'], ['invoice_default_comments' => 'Salamat po']],
             'reward' => ['config/save_rewards', ['customer_reward_enable' => '1', 'customer_reward_new' => ['Gold'], 'reward_points_new' => ['5']], ['customer_reward_enable' => '1']],
             'table' => ['config/save_tables', ['dinner_table_enable' => '1', 'dinner_table_new' => ['Table 1']], ['dinner_table_enable' => '1']],
+            'kitchen' => ['config/save_kitchen', ['kitchen_default_station' => ''], ['kitchen_default_station' => '']],
             'clock' => ['config/save_clock', ['rpos_time_clock' => '1'], ['rpos_time_clock' => '1']],
             'ewallets' => ['config/save_ewallets', ['rpos_ewallets' => '1'], ['rpos_ewallets' => '1']],
         ];

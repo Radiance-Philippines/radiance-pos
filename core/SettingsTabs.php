@@ -24,7 +24,7 @@ namespace Radiance;
 final class SettingsTabs
 {
     /** The tabs the shop saves (anyone with the Settings permission), in Settings' order */
-    public const SHOP = ['info', 'general', 'locale', 'barcode', 'receipt', 'invoice', 'reward', 'table', 'clock', 'ewallets'];
+    public const SHOP = ['info', 'general', 'locale', 'barcode', 'receipt', 'invoice', 'reward', 'table', 'kitchen', 'clock', 'ewallets'];
 
     /** The tabs Radiance support alone saves: Tax, Stock, and Setup with its pills */
     public const SUPPORT = ['tax', 'stock', 'system', 'system_info', 'email', 'integrations', 'license'];
@@ -46,6 +46,7 @@ final class SettingsTabs
         'save_invoice' => 'invoice',
         'save_rewards' => 'reward',
         'save_tables' => 'table',
+        'save_kitchen' => 'kitchen', 'save_station' => 'kitchen', 'archive_station' => 'kitchen', 'move_station' => 'kitchen', 'save_route' => 'kitchen',
         'save_clock' => 'clock', 'save_spot' => 'clock',
         'save_ewallets' => 'ewallets', 'save_wallet' => 'ewallets', 'archive_wallet' => 'ewallets', 'save_wallet_fees' => 'ewallets',
         'save_email' => 'email',
