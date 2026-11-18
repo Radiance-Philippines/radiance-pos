@@ -35,6 +35,9 @@ namespace Radiance\Sync;
  * opened it (DESIGN §8), so it travels with that shift's row, as the shift's other closing columns do.
  * Migration 0045 (Kits v2, #256) carries the triggers of its three tables: rpos_kits (a catalogue table, as item_kits:
  * the Item kits grant, refused in linked mode), rpos_sale_kits and rpos_sale_kit_lines (a sale's own rows, insert-only).
+ * Migration 0074 (#392, tables and kitchen T1) writes dinner_tables' three triggers again with its four new columns
+ * (area_id, seats, shape, sort) and gives the new rpos_table_areas its three: both are shop settings (the Settings grant,
+ * `config`, and the admin's `tables` feature, core/Features::TABLES).
  */
 final class Tables
 {
@@ -54,7 +57,7 @@ final class Tables
      * tests/SyncReviewTest checks it against migrations/.
      * @var array<string, int>
      */
-    public const SHAPE_SINCE = ['rpos_cash_moves' => 43, 'rpos_cash_shifts' => 43, 'rpos_kits' => 45, 'rpos_sale_kit_lines' => 45, 'rpos_sale_kits' => 45];
+    public const SHAPE_SINCE = ['dinner_tables' => 74, 'rpos_cash_moves' => 43, 'rpos_cash_shifts' => 43, 'rpos_kits' => 45, 'rpos_sale_kit_lines' => 45, 'rpos_sale_kits' => 45, 'rpos_table_areas' => 74];
 
     /** @var array<string, string> table => why it is not synced */
     public const SKIP = [
@@ -223,6 +226,8 @@ final class Tables
         'cash_up' => ['cashups', 'sales'], 'rpos_cash_shifts' => ['cashups', 'sales'], 'rpos_cash_counts' => ['cashups', 'sales'], 'rpos_cash_rules' => ['cashups', 'sales'],
         'rpos_cash_moves' => ['cashups', 'sales'],
         'rpos_wallets' => ['cashups', 'sales'], 'rpos_wallet_entries' => ['cashups', 'sales'], 'rpos_wallet_counts' => ['cashups', 'sales'],
+        // the floor (migration 0074, #392): Settings > Table's areas and tables
+        'dinner_tables' => ['config'], 'rpos_table_areas' => ['config'],
         // the BIR readings, the taxes
         'rpos_z_readings' => ['reports'],
         'tax_codes' => ['taxes'], 'tax_categories' => ['taxes'], 'tax_jurisdictions' => ['taxes'], 'tax_rates' => ['taxes'],

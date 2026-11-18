@@ -23,7 +23,7 @@ The admin writes `~/radiance-pos/run/features/<slug>.json`, atomically (`run/fea
 
 | Group | May be off | Always on (never switchable) |
 |---|---|---|
-| selling | `ewallets`, `giftcards`, `invoices` | `register` |
+| selling | `ewallets`, `giftcards`, `invoices`, `tables`, `kitchen` | `register` |
 | stock | `item_kits`, `supplier_orders` | `items` |
 | money | `expenses` | `cashups`, `reports` |
 | team | `time_clock`, `chat`, `notices` | `employees` |
@@ -58,6 +58,8 @@ The admin writes `~/radiance-pos/run/features/<slug>.json`, atomically (`run/fea
 | `expenses` Expenses | the menu's Expenses, Office's Expense types; Home's setup lines about expenses | `expenses/*`, `expenses_categories/*` | Expenses, Expense types, Reports > Expenses (`reports_expenses_categories`) | none | Help: expenses, recurring; tutorial: expenses | none | Reports: the Expenses report and "After expenses" | a push to `expenses`, `expense_categories`, `rpos_expense_schedules`, `rpos_expense_schedule_done` 403 |
 | `supplier_orders` Supplier orders | Receiving's Order mode, Start from low stock and Supplier orders; Home's low stock Start an order | `orders/*`, `receivings/save_order`, `from_order`, `edit_order`, `unlink_order` | none (part of Receivings) | General: lead time and days of cover | Help: what-to-order, short-delivery; tutorials: supplier-order, receive-order | none | a cart left in Order mode is a receiving; a receiving filled from an order is a plain one, the order untouched | a push to `rpos_orders`, `rpos_order_items`, `rpos_order_received` 403 |
 | `refer` Refer & earn | Home's Refer & earn card; the Profile's link | `refer/*` | none | none | Help: refer | none | the Referrer badges (Employees, the person card, the Profile) | `sync/office/refer`, `refer/gcash` 403 `feature_off` |
+| `tables` Tables (#392) | none (the Mesa button in the Register comes with T6) | `config/save_tables` (the table methods of `sales` join it with T5) | Serve tables (`tables_serve`), Void sent items (`tables_void`): also offered only while the shop's own Table switch is on | the Table tab (`dinner_table_enable` reads as off) | none yet | none | the held list's table column; a shop with tables off sees none of it | `settings.editable` without `table`; a push to `dinner_tables`, `rpos_table_areas` 403 |
+| `kitchen` Kitchen (#392) | the menu's Kitchen, on Home (`Grants::MENU_MAP`) | `kitchen/*` | Kitchen screen (`kitchen`) | none yet (the Kitchen tab comes with T9) | none yet | none yet | the kitchen takes counter and online orders too: it does not need `tables` | none yet (the kitchen tables join `Features::TABLES` with T9) |
 
 The Certified Radiance trainings follow the tutorials: a tutorial that's hidden is not asked to be watched
 (core/Certification reads `Tutorials::for_person`). The exams' questions are unchanged.

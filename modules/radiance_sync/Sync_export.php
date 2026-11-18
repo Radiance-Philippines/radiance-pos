@@ -72,10 +72,14 @@ final class Sync_export
 
     /**
      * Columns that never leave the server: the password hashes, and radiance-pos's own column on employees (a
-     * person's Sales register view, migrations/0030, #188), so the table goes out in the shape Radiance Store's importer
-     * expects
+     * person's Sales register view, migrations/0030, #188) and dinner_tables' area, seats, shape and sort (migrations/0074,
+     * #392), so the tables go out in the shape Radiance Store's importer expects
      */
-    public const REDACTED_COLUMNS = ['employees' => ['password', 'hash_version', 'register_view']];
+    public const REDACTED_COLUMNS = [
+        'employees' => ['password', 'hash_version', 'register_view'],
+        // the floor's own columns (migration 0074, #392: areas and table fields): Radiance Store's importer knows the four of MySQL
+        'dinner_tables' => ['area_id', 'seats', 'shape', 'sort'],
+    ];
 
     /** app_config rows that hold credentials */
     public const SECRET_CONFIG_KEYS = [
