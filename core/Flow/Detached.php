@@ -126,7 +126,7 @@ final class Detached
             return ['ok' => false, 'error' => 'this job was started before', 'no_retry' => true];
         }
         $spec = json_encode([
-            'job_id' => $id, 'lease' => $c->lease(), 'url' => $config->url, 'token' => $config->token, 'dir' => $dir,
+            'job_id' => $id, 'lease' => $c->lease(), 'url' => $config->url, 'home' => rtrim($home, '/'), 'dir' => $dir,
             'argv' => $cmd['argv'], 'cwd' => $cmd['cwd'] ?? null, 'env' => $cmd['env'] ?? [], 'backoff' => self::BACKOFF, 'grace' => self::GRACE,
         ], JSON_UNESCAPED_SLASHES);
         $specFile = $dir . '/' . $id . '.spec';
@@ -315,7 +315,16 @@ final class Detached
         $note = static function (string $text) use ($log): void {
             @file_put_contents($log, 'flow-detached: ' . $text . "\n", FILE_APPEND);
         };
-        $client ??= new Client((string) $spec['url'], (string) $spec['token']);
+        if ($client === null) {
+            // the token is read here, from run/flow.json, when the job is reported: one copy of the secret, a rotation is picked up
+            $config = Config::load((string) ($spec['home'] ?? ''));
+            if ($config === null || !self::realToken($config->token)) {
+                $note('late complete given up (no app token in run/flow.json)');
+
+                return;
+            }
+            $client = $config->client();
+        }
         $backoff = array_values(array_map('floatval', is_array($spec['backoff'] ?? null) ? $spec['backoff'] : self::BACKOFF));
         $tries = count($backoff) + 1;
         for ($i = 0; $i < $tries; $i++) {

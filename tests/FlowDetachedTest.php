@@ -57,6 +57,12 @@ final class FlowDetachedTest extends TestCase
         return Config::fromArray(['url' => $url, 'token' => $token, 'runner_secret' => self::SECRET, 'allow_ips' => ['203.0.113.7'], 'php' => PHP_BINARY], $this->home);
     }
 
+    /** run/flow.json for the stub: where the wrapper reads the url and the app token when it reports */
+    private function flowJson(string $token = self::TOKEN): void
+    {
+        file_put_contents($this->home . '/run/flow.json', json_encode(['url' => 'http://127.0.0.1:' . $this->port, 'token' => $token, 'runner_secret' => self::SECRET, 'allow_ips' => ['203.0.113.7']]));
+    }
+
     /** @param list<array<string, mixed>> $lines */
     private function ctx(array &$lines, int $deadline, string $job = 'J1', string $lease = 'L1'): Context
     {
@@ -142,6 +148,7 @@ echo ' . var_export($answer, true) . ';');
     public function testADetachedJobEndsTheStreamWithoutAResultAndTheToolKeepsRunning(): void
     {
         $this->startStub('{"accepted":true}');
+        $this->flowJson();
         $dir = $this->home . '/run/flow-detached';
         $tool = $this->tool('file_put_contents(' . var_export($this->home . '/tool.pid', true) . ', getmypid());
 echo "first line\n"; fwrite(STDERR, "err line\n"); sleep(6); echo "second line\n"; exit(0);');
@@ -156,7 +163,7 @@ echo "first line\n"; fwrite(STDERR, "err line\n"); sleep(6); echo "second line\n
         $this->assertNotContains('second line', $text);
         $this->assertFileDoesNotExist($dir . '/J1.exit', 'the tool is still running');
         $this->assertFileDoesNotExist($dir . '/J1.reported', 'the request did not claim');
-        $this->assertFileDoesNotExist($dir . '/J1.spec', 'the wrapper took the token file away');
+        $this->assertFileDoesNotExist($dir . '/J1.spec', 'the wrapper took its orders file away');
         $pid = (int) file_get_contents($this->home . '/tool.pid');
         $this->assertGreaterThan(0, $pid);
         $this->assertTrue(file_exists('/proc/' . $pid), 'the tool was not killed');
@@ -180,6 +187,7 @@ echo "first line\n"; fwrite(STDERR, "err line\n"); sleep(6); echo "second line\n
     public function testAToolThatEndsDuringTheRequestIsReportedByTheRequestAlone(): void
     {
         $this->startStub('{"accepted":true}');
+        $this->flowJson();
         $dir = $this->home . '/run/flow-detached';
         $lines = [];
         $config = $this->config(self::TOKEN, 'http://127.0.0.1:' . $this->port);
@@ -193,6 +201,24 @@ echo "first line\n"; fwrite(STDERR, "err line\n"); sleep(6); echo "second line\n
         sleep(2);
         $this->assertSame([], $this->stubCalls());
         $this->assertStringNotContainsString('late complete', (string) file_get_contents($dir . '/J1.log'));
+    }
+
+    public function testTheSpecFileNeverHoldsTheAppToken(): void
+    {
+        $this->startStub('{"accepted":true}');
+        $this->flowJson();
+        $dir = $this->home . '/run/flow-detached';
+        $tool = $this->tool('exit(0);');
+        $lines = [];
+        // a wrapper that only copies the orders file stands in for the real one (the real one deletes it as it starts)
+        $spy = $this->home . '/spy.php';
+        file_put_contents($spy, '<?php copy($argv[1], ' . var_export($this->home . '/spec.copy', true) . ');');
+        Detached::run($this->ctx($lines, time() + Detached::MARGIN + 2), $this->home, $this->config(self::TOKEN, 'http://127.0.0.1:' . $this->port), $tool, PHP_BINARY, $spy);
+        $this->assertTrue($this->waitFor(fn (): bool => is_file($this->home . '/spec.copy'), 5.0), 'the orders file was handed over');
+        $spec = (string) file_get_contents($this->home . '/spec.copy');
+        $this->assertStringNotContainsString(self::TOKEN, $spec);
+        $this->assertArrayNotHasKey('token', json_decode($spec, true));
+        $this->assertSame(['job_id' => 'J1', 'lease' => 'L1'], array_intersect_key(json_decode($spec, true), ['job_id' => 1, 'lease' => 1]));
     }
 
     public function testTheClaimFileLetsExactlyOneReporterWin(): void
@@ -215,7 +241,7 @@ echo "first line\n"; fwrite(STDERR, "err line\n"); sleep(6); echo "second line\n
         @mkdir($dir, 0700, true);
         $tool = $this->tool($toolBody);
         $specFile = $dir . '/J9.spec';
-        file_put_contents($specFile, json_encode(['job_id' => 'J9', 'lease' => 'L9', 'url' => 'https://x.example', 'token' => self::TOKEN, 'dir' => $dir,
+        file_put_contents($specFile, json_encode(['job_id' => 'J9', 'lease' => 'L9', 'url' => 'https://x.example', 'home' => $this->home, 'dir' => $dir,
             'argv' => $tool['argv'], 'cwd' => $tool['cwd'], 'env' => [], 'backoff' => [2, 5, 10], 'grace' => 0]));
         $seen = [];
         $client = new Client('https://flow.example:8443', self::TOKEN, static function (string $url, string $body, array $headers) use (&$seen, &$answers): array {
@@ -288,7 +314,7 @@ echo "first line\n"; fwrite(STDERR, "err line\n"); sleep(6); echo "second line\n
         $mark = $this->home . '/ran';
         $tool = $this->tool('touch(' . var_export($mark, true) . ');');
         $specFile = $dir . '/J9.spec';
-        file_put_contents($specFile, json_encode(['job_id' => 'J9', 'lease' => 'L', 'url' => 'https://x.example', 'token' => self::TOKEN, 'dir' => $dir, 'argv' => $tool['argv']]));
+        file_put_contents($specFile, json_encode(['job_id' => 'J9', 'lease' => 'L', 'url' => 'https://x.example', 'home' => $this->home, 'dir' => $dir, 'argv' => $tool['argv']]));
         $this->assertSame(3, Detached::wrap($specFile));
         $this->assertFileDoesNotExist($mark);
     }
@@ -340,6 +366,7 @@ $fh = fopen(' . var_export($home . '/run/iam-send.lock', true) . ', "c");
 if (!flock($fh, LOCK_EX | LOCK_NB)) { echo "another run holds the lock\n"; exit(0); }
 echo "sending\n";');
         $this->startStub('{"accepted":true}');
+        $this->flowJson();
         $config = Config::fromArray(['url' => 'http://127.0.0.1:' . $this->port, 'token' => self::TOKEN, 'runner_secret' => self::SECRET, 'php' => PHP_BINARY, 'allow_ips' => ['127.0.0.1']], $home);
         $run = new Run($config, $home, Handlers::all($home, $config), static fn (): int => 1763240400);
         $raw = (string) json_encode(['lease' => 'LZ', 'deadline' => (1763240400 + 120) * 1000, 'job' => ['id' => 'JZ', 'spec' => ['name' => 'posv3.compare', 'params' => (object) []]]]);
