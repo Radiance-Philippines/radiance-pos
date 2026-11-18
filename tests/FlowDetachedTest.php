@@ -176,7 +176,7 @@ echo "first line\n"; fwrite(STDERR, "err line\n"); sleep(6); echo "second line\n
         $this->assertCount(1, $calls);
         $this->assertSame('/radiance.flow.v1.Work/Complete', $calls[0]['path']);
         $this->assertSame('POST', $calls[0]['method']);
-        $this->assertSame('{"jobId":"J1","lease":"L1","ok":true,"outputs":{"exit":"0"}}', $calls[0]['body']);
+        $this->assertSame('{"jobId":"J1","lease":"L1","ok":true,"outputs":{"exit":"0","summary":"second line"}}', $calls[0]['body']);
         $this->assertSame('Bearer ' . self::TOKEN, $calls[0]['headers']['HTTP_AUTHORIZATION']);
         $this->assertSame('application/json', $calls[0]['headers']['CONTENT_TYPE'] ?? $calls[0]['headers']['HTTP_CONTENT_TYPE'] ?? '');
         $this->assertTrue($this->waitFor(fn (): bool => str_contains((string) @file_get_contents($dir . '/J1.log'), 'late complete accepted')));
@@ -265,7 +265,7 @@ echo "first line\n"; fwrite(STDERR, "err line\n"); sleep(6); echo "second line\n
         [$dir, $seen] = $this->wrapperWith('echo "done\n";', [[200, '{"accepted":true}']]);
         $this->assertCount(1, $seen);
         $this->assertSame('https://flow.example:8443/radiance.flow.v1.Work/Complete', $seen[0][0]);
-        $this->assertSame('{"jobId":"J9","lease":"L9","ok":true,"outputs":{"exit":"0"}}', $seen[0][1]);
+        $this->assertSame('{"jobId":"J9","lease":"L9","ok":true,"outputs":{"exit":"0","summary":"done"}}', $seen[0][1]);
         $this->assertContains('Authorization: Bearer ' . self::TOKEN, $seen[0][2]);
         $this->assertSame('0', file_get_contents($dir . '/J9.exit'));
         $this->assertFileExists($dir . '/J9.reported');
@@ -276,7 +276,7 @@ echo "first line\n"; fwrite(STDERR, "err line\n"); sleep(6); echo "second line\n
     public function testAFailingToolCompletesNotOkWithItsCode(): void
     {
         [, $seen] = $this->wrapperWith('exit(1);', [[200, '{"accepted":true}']]);
-        $this->assertSame('{"jobId":"J9","lease":"L9","ok":false,"outputs":{"exit":"1"},"error":"exit code 1"}', $seen[0][1]);
+        $this->assertSame('{"jobId":"J9","lease":"L9","ok":false,"outputs":{"exit":"1"},"error":"a shop needs a person to look (exit 1)","noRetry":true}', $seen[0][1]);
     }
 
     public function testAFencedReplyIsLoggedAndDropped(): void
@@ -317,6 +317,137 @@ echo "first line\n"; fwrite(STDERR, "err line\n"); sleep(6); echo "second line\n
         file_put_contents($specFile, json_encode(['job_id' => 'J9', 'lease' => 'L', 'url' => 'https://x.example', 'home' => $this->home, 'dir' => $dir, 'argv' => $tool['argv']]));
         $this->assertSame(3, Detached::wrap($specFile));
         $this->assertFileDoesNotExist($mark);
+    }
+
+    /** a started job's files, as the first request and the wrapper leave them */
+    private function jobFiles(string $id, array $files): string
+    {
+        $dir = $this->home . '/run/flow-detached';
+        @mkdir($dir, 0700, true);
+        foreach ($files as $ext => $body) {
+            file_put_contents($dir . '/' . $id . '.' . $ext, $body);
+        }
+
+        return $dir;
+    }
+
+    /** @param list<array<string, mixed>> $lines @return array<string, string> */
+    private function outputsOf(array $lines): array
+    {
+        $outputs = [];
+        foreach ($lines as $l) {
+            if ($l['type'] === 'output') {
+                $outputs += $l['outputs'];
+            }
+        }
+
+        return $outputs;
+    }
+
+    public function testAReDeliveredJobThatEndedIsAdoptedWithItsExitAndOutputs(): void
+    {
+        $dir = $this->jobFiles('J1', ['log' => "step\niam-send: 2 shop(s): 5 sent, 1 deleted, 0 left\n", 'exit' => '0']);
+        $lines = [];
+        $r = Detached::run($this->ctx($lines, time() + 60, 'J1', 'NEW'), $this->home, $this->config(), $this->tool(''), PHP_BINARY, $this->wrapper());
+        $this->assertSame(['ok' => true], $r);
+        $this->assertFileExists($dir . '/J1.reported', 'the claim is ours, the wrapper sends nothing');
+        $this->assertSame(['exit' => '0', 'summary' => 'iam-send: 2 shop(s): 5 sent, 1 deleted, 0 left'], $this->outputsOf($lines));
+    }
+
+    public function testAReDeliveredJobWhoseWrapperAlreadyReportedStillAnswersTheNewAttempt(): void
+    {
+        $this->jobFiles('J1', ['log' => "x\n", 'exit' => '1', 'reported' => '']);
+        $lines = [];
+        $r = Detached::run($this->ctx($lines, time() + 60, 'J1', 'NEW'), $this->home, $this->config(), $this->tool(''), PHP_BINARY, $this->wrapper());
+        $this->assertSame(['ok' => false, 'error' => 'a shop needs a person to look (exit 1)', 'no_retry' => true], $r);
+    }
+
+    public function testReportedWithNoExitIsStillRefused(): void
+    {
+        $this->jobFiles('J1', ['reported' => '']);
+        $lines = [];
+        $r = Detached::run($this->ctx($lines, time() + 60, 'J1', 'NEW'), $this->home, $this->config(), $this->tool(''), PHP_BINARY, $this->wrapper());
+        $this->assertSame(['ok' => false, 'error' => 'this job was started before', 'no_retry' => true], $r);
+    }
+
+    public function testAReDeliveredJobStillRunningIsFollowedAndItsLateCompleteUsesTheNewLease(): void
+    {
+        $dir = $this->jobFiles('J1', ['log' => "working\n", 'closed' => '']);
+        $lines = [];
+        $clock = time();
+        $r = Detached::run($this->ctx($lines, $clock + 7, 'J1', 'NEW'), $this->home, $this->config(), $this->tool(''), PHP_BINARY, $this->wrapper(),
+            static function () use (&$clock): int {
+                return $clock;
+            }, static function (float $s) use (&$clock): void {
+                $clock += 1;
+            });
+        $this->assertSame(['ok' => true, 'detached' => true], $r);
+        $this->assertSame('NEW', file_get_contents($dir . '/J1.lease'));
+        $this->assertSame(0600, fileperms($dir . '/J1.lease') & 0777);
+        $this->assertFileDoesNotExist($dir . '/J1.lease.tmp');
+        $this->assertContains('working', array_column($lines, 'data'), 'it streamed the log from its start');
+        $this->assertFileExists($dir . '/J1.closed', 'closed again: the wrapper may claim at once');
+        // the wrapper (its spec carries the first lease) ends the tool and reports with the newest one
+        $tool = $this->tool('echo "iam-send: 1 shop(s): 2 sent, 0 deleted, 0 left\n";');
+        $spec = $dir . '/J1.spec';
+        file_put_contents($spec, json_encode(['job_id' => 'J1', 'lease' => 'OLD', 'url' => 'https://x.example', 'home' => $this->home, 'dir' => $dir,
+            'argv' => $tool['argv'], 'cwd' => $tool['cwd'], 'env' => [], 'backoff' => [], 'grace' => 0]));
+        $seen = [];
+        $client = new Client('https://flow.example:8443', self::TOKEN, static function (string $url, string $body) use (&$seen): array {
+            $seen[] = $body;
+
+            return [200, '{"accepted":true}'];
+        });
+        $this->assertSame(0, Detached::wrap($spec, $client, static function (float $s): void {
+        }));
+        $this->assertSame(['{"jobId":"J1","lease":"NEW","ok":true,"outputs":{"exit":"0","summary":"iam-send: 1 shop(s): 2 sent, 0 deleted, 0 left"}}'], $seen);
+    }
+
+    public function testASummaryIsTheLastNonEmptyToolLineCappedAt200AndTheWrapperNotesAreSkipped(): void
+    {
+        $long = str_repeat('é', 300);
+        $dir = $this->jobFiles('S1', ['log' => "first\n" . $long . "\n\n  \nflow-detached: late complete accepted\n"]);
+        $out = Detached::logOutputs($dir . '/S1.log');
+        $this->assertSame(mb_substr($long, 0, 200), $out['summary']);
+        $this->assertArrayNotHasKey('skipped', $out);
+        $this->assertSame([], Detached::logOutputs($dir . '/none.log'));
+    }
+
+    public function testSkippedLockIsReportedOnBothPaths(): void
+    {
+        $line = "iam-send: another run is sending; this one leaves it to that\n";
+        [, $seen] = $this->wrapperWith('echo ' . var_export($line, true) . ';', [[200, '{"accepted":true}']]);
+        $this->assertSame('{"jobId":"J9","lease":"L9","ok":true,"outputs":{"exit":"0","summary":"iam-send: another run is sending; this one leaves it to that","skipped":"lock"}}', $seen[0][1]);
+        $this->jobFiles('K1', ['log' => $line, 'exit' => '0']);
+        $lines = [];
+        $r = Detached::run($this->ctx($lines, time() + 60, 'K1', 'L'), $this->home, $this->config(), $this->tool(''), PHP_BINARY, $this->wrapper());
+        $this->assertSame(['ok' => true], $r);
+        $this->assertSame('lock', $this->outputsOf($lines)['skipped']);
+    }
+
+    public function testExitOneIsNoRetryOnTheNormalPath(): void
+    {
+        $this->startStub('{"accepted":true}');
+        $this->flowJson();
+        $lines = [];
+        $r = Detached::run($this->ctx($lines, time() + 60), $this->home, $this->config(self::TOKEN, 'http://127.0.0.1:' . $this->port), $this->tool('exit(1);'), PHP_BINARY, $this->wrapper());
+        $this->assertSame(['ok' => false, 'error' => 'a shop needs a person to look (exit 1)', 'no_retry' => true], $r);
+    }
+
+    public function testTheRequestsClaimAtFifteenSecondsLeavesALogLine(): void
+    {
+        $dir = $this->jobFiles('W1', ['spec' => '{}']);
+        $clock = time();
+        $lines = [];
+        $r = Detached::run($this->ctx($lines, $clock + 600, 'W1', 'L'), $this->home, $this->config(), $this->tool(''), PHP_BINARY, $this->wrapper(),
+            static function () use (&$clock): int {
+                return $clock;
+            }, static function (float $s) use (&$clock): void {
+                $clock += 5;
+            });
+        $this->assertSame(['ok' => false, 'error' => 'the detached wrapper did not start'], $r);
+        $this->assertFileExists($dir . '/W1.reported');
+        $this->assertStringContainsString('claimed the job at 15 s', (string) file_get_contents($dir . '/W1.log'));
     }
 
     public function testNoRealAppTokenRefusesTheJobAtItsStart(): void
@@ -445,6 +576,13 @@ echo "sending\n";');
         $this->assertArrayHasKey('setsid', $out);
         $this->assertSame(Detached::setsid() ?? '', $out['setsid']);
         $this->assertContains($out['posix_setsid'], ['0', '1']);
+    }
+
+    /** skipped=lock reads iam-send's own line: a rewording there must fail here, not drop the output silently (PM, #417) */
+    public function testIamSendStillPrintsTheLockMarker(): void
+    {
+        $tool = (string) file_get_contents(dirname(__DIR__) . '/tools/iam-send.php');
+        $this->assertStringContainsString(Detached::LOCK_MARKER, $tool);
     }
 
     public function testASafeJobIdOnly(): void
