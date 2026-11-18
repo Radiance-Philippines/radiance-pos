@@ -1,7 +1,7 @@
 <?php
 // radiance-pos tools/asset-hashes.php (#330): each file in public/ => its content's hash, for rpos_asset(); made at release
 return array (
-  'build.txt' => '19bcc514191b',
+  'build.txt' => '69b7da1971c2',
   'css/lib/bootstrap-select.min.css' => 'a58e1dc9c68f',
   'css/lib/daterangepicker.css' => '35d0fe24127e',
   'css/login.min.css' => '27a14c17f4b7',
@@ -30,7 +30,7 @@ return array (
   'css/rpos-help.css' => '8ec4ef24dd3f',
   'css/rpos-home.css' => 'a6ba54c8b91a',
   'css/rpos-iam-ban.css' => 'ede2c182447e',
-  'css/rpos-icons.css' => 'af9b2c0fdb9e',
+  'css/rpos-icons.css' => 'c43beb6c4978',
   'css/rpos-investigation.css' => '95c73580681b',
   'css/rpos-item-kits.css' => 'a399dd9ee851',
   'css/rpos-layout.css' => 'd95324be78fa',
