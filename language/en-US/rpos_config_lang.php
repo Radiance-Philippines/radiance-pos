@@ -55,7 +55,7 @@ $lang["rpos_config_backup_failed"] = "The backup could not be made. Try again.";
 $lang["rpos_config_password_saved"] = "A password is saved. Leave this blank to keep it.";
 // Settings > Setup > Email when Radiance Flow deploys the shop's email settings (core/DeployedConfig, #393)
 $lang["rpos_config_set_by_radiance"] = "Set by Radiance";
-$lang["rpos_config_set_by_radiance_note"] = "Radiance sets how this shop sends email. The greyed fields can't be changed here.";
+$lang["rpos_config_set_by_radiance_note"] = "Radiance sets how this shop sends email. Fields set by Radiance can't be changed here.";
 $lang["rpos_config_email_sent_from"] = "Sent from";
 $lang["rpos_config_items_selected"] = "{0} items selected";
 $lang["rpos_config_live"] = "Live notices and chat";
