@@ -18,6 +18,6 @@ $rpos_body = Form::select_row('config_receipt_template', 'receipt_template', For
             Lang::line('config_receipt_short') => 'rpos_setup_choice_receipt_short',
             Lang::line('config_receipt_tablet_long') . ', ' . Lang::line('config_receipt_tablet_short') => 'rpos_setup_choice_receipt_tablet',
         ]))
-    . Form::textarea_row('common_return_policy', 'return_policy', $v('return_policy'), 'tw-col-6', true, ['rows' => '3'], help: 'rpos_setup_help_return_policy');
+    . Form::return_policy($v);
 
 echo Form::section('receipt_basics', 'rpos_setup_receipt_basics', 'rpos_setup_receipt_basics_intro', $rpos_body);

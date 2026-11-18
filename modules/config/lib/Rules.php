@@ -40,10 +40,50 @@ final class Rules
         return $r->result();
     }
 
-    /** The message at the bottom of every receipt (the return policy): required when posted */
+    /**
+     * The message at the bottom of every receipt, its Return policy (#414): one of four choices (own text, no refund or
+     * exchange for change of mind, exchange only, none; Radiance\ReturnPolicy), the own text required only on "own text".
+     * Writes the mode, the own text (kept while another choice is on) and 'return_policy', the English text the receipt
+     * prints now: the row the paired devices already read, so they print it with no change of their own. A post with
+     * only 'return_policy' (an older form or device) is the own text. An own text that says "no return" and "no
+     * exchange" together gets a warning (RA 7394: the DTI prohibits it); the save is not refused.
+     */
     private static function return_policy(Batch $r): void
     {
-        $r->text('return_policy', 'config_return_policy_required');
+        $mode = $r->raw('return_policy_mode');
+        if ($mode === null) {
+            // only the old field: the own text, as before
+            $text = $r->raw('return_policy');
+            if ($text === null) {
+                return;
+            }
+            $r->text('return_policy', 'config_return_policy_required');
+            $r->set('return_policy_mode', 'custom');
+            $r->set('return_policy_custom', $text);
+            if (\Radiance\ReturnPolicy::is_illegal_wording($text)) {
+                $r->warn(Lang::line('rpos_setup_return_policy_illegal_warning'));
+            }
+
+            return;
+        }
+        if (!in_array($mode, \Radiance\ReturnPolicy::MODES, true)) {
+            $r->error('return_policy_mode', Lang::line('rpos_setup_return_policy_mode_invalid'));
+
+            return;
+        }
+        $custom = $r->raw('return_policy_custom');
+        if ($mode === 'custom' && trim($custom ?? $r->stored('return_policy_custom', $r->stored('return_policy'))) === '') {
+            $r->error('return_policy_custom', Lang::line('config_return_policy_required'));
+        }
+        $r->set('return_policy_mode', $mode);
+        if ($custom !== null) {
+            $r->set('return_policy_custom', $custom);
+        }
+        $own = $custom ?? $r->stored('return_policy_custom', $r->stored('return_policy'));
+        $r->set('return_policy', \Radiance\ReturnPolicy::effective($mode, $own, 'en-US'));
+        if ($mode === 'custom' && \Radiance\ReturnPolicy::is_illegal_wording($own)) {
+            $r->warn(Lang::line('rpos_setup_return_policy_illegal_warning'));
+        }
     }
 
     /** The receipt the shop prints (Settings > Resibo; the setup wizard's receipt step) */
@@ -572,6 +612,22 @@ final class Batch
     public function error(string $field, string $message): void
     {
         $this->errors[$field] ??= $message;
+    }
+
+    /** A note after a save that went through (the tab lists it) */
+    public function warn(string $message): void
+    {
+        $this->warnings[] = $message;
+    }
+
+    /** The shop's stored value of a setting (what a key not posted keeps); $default when none or no shop loaded */
+    public function stored(string $key, string $default = ''): string
+    {
+        try {
+            return \Radiance\AppConfig::get($key, $default);
+        } catch (\LogicException) {
+            return $default;
+        }
     }
 
     /** The posted text, or null when the key was not posted (or was posted as an array) */

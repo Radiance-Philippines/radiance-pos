@@ -22,7 +22,7 @@ echo Form::open('save_info', 'info_config_form', true);
             <?php echo Form::text_row('common_email', 'email', $v('email'), 'tw-col-6', false, ['type' => 'email'], 'envelope'); ?>
             <?php echo Form::text_row('config_phone', 'phone', $v('phone'), 'tw-col-6', true, [], 'phone-alt'); ?>
             <?php echo Form::text_row('config_fax', 'fax', $v('fax'), 'tw-col-6', false, [], 'phone-alt'); ?>
-            <?php echo Form::textarea_row('common_return_policy', 'return_policy', $v('return_policy'), 'tw-col-6', true); ?>
+            <?php echo Form::return_policy($v); ?>
 
             <?php echo Form::submit('submit_info'); ?>
         </fieldset>

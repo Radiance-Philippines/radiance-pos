@@ -155,7 +155,7 @@ class Config extends Trongate
             return Logo::store($_FILES['company_logo'] ?? [], Logo::dir());
         };
         $result = Saves::save($this->db(), 'info', $_POST, $this->person_id(), $logo);
-        $this->saved('info', $result['errors'], [], $result['logo'] !== null ? $this->view_html('logo', ['logo' => $result['logo'], 'oob' => true]) : '');
+        $this->saved('info', $result['errors'], $result['warnings'], $result['logo'] !== null ? $this->view_html('logo', ['logo' => $result['logo'], 'oob' => true]) : '');
     }
 
     public function remove_logo(): void

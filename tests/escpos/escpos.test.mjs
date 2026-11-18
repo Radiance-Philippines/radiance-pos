@@ -222,4 +222,16 @@ if (fs.existsSync(documents)) {
         }
     });
 }
-console.log(`escpos: ${passed} checks passed${process.exitCode ? ', some FAILED' : ''}`);
+check('return policy (#414): the lawful wordings print centred, wrapped, and never the illegal line', () => {
+    const texts = [
+        'No refund or exchange for change of mind. Defective items are replaced or refunded under the Consumer Act (RA 7394).',
+        'Change of mind: exchange only, no refund. Defective items are replaced or refunded under the Consumer Act (RA 7394).',
+    ];
+    for (const text of texts) {
+        const out = lines(enc([line(text, { align: 'c' })])).map((l) => l.trim());
+        assert.equal(out.join(' '), text, 'every word reaches the printer');
+        assert.ok(out.every((l) => l.length <= 32), 'each printed line fits 58 mm');
+        assert.ok(!/no return,? no exchange/i.test(out.join(' ')));
+    }
+});
+console.log(`escpos:${passed} checks passed${process.exitCode ? ', some FAILED' : ''}`);

@@ -182,7 +182,7 @@ final class Sales_receipt
             'amount_change' => $amount_change,
             'giftcard_balance' => $giftcard && ($page['cur_giftcard_value'] ?? null) instanceof Num ? $display->currency($page['cur_giftcard_value']) : null,
             'print_price_info' => ($page['print_price_info'] ?? true) !== false,
-            'return_policy' => AppConfig::get('return_policy'),
+            'return_policy' => \Radiance\ReturnPolicy::for_shop(),
             'payment_message' => AppConfig::get('payment_message'),
             'invoice_default_comments' => AppConfig::get('invoice_default_comments'),
             'quote_default_comments' => AppConfig::get('quote_default_comments'),
