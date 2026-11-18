@@ -36,6 +36,11 @@ final class Sales_mail
         }
         $stored = \Radiance\AppConfig::get('smtp_pass');
         $settings['smtp_pass'] = $stored === '' ? '' : (string) (\RposConfig\Crypt::decrypt($stored, \RposConfig\Crypt::key()) ?? '');
+        // what Radiance Flow deployed (core/DeployedConfig, #393): host, port, crypto, user and protocol came in through
+        // AppConfig; the password (in clear, never stored) and the sender are taken here, for sending only
+        $settings['smtp_pass'] = \Radiance\DeployedConfig::secret('smtp_pass') ?? $settings['smtp_pass'];
+        $settings['email'] = (string) (\Radiance\DeployedConfig::get('smtp_from') ?? $settings['email']);
+        $settings['company'] = (string) (\Radiance\DeployedConfig::get('smtp_from_name') ?? $settings['company']);
         $capture = (string) ($GLOBALS['rpos_env']['RPOS_MAIL_CAPTURE'] ?? '');
         $transport = null;
         if ($capture !== '') {
