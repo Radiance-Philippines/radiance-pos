@@ -27,6 +27,13 @@ final class Detached
     /** seconds to wait between the tries of the late Work/Complete (so four tries) */
     public const BACKOFF = [2, 5, 10];
 
+    /** the line iam-send prints (stdout, exit 0) when run/iam-send.lock is held and it leaves the work to the holder */
+    public const LOCK_MARKER = 'iam-send: another run is sending';
+    /** exit code of the tool that means "a shop needs a person to look": a retry will not change it */
+    public const EXIT_LOOK = 1;
+    public const LOOK_ERROR = 'a shop needs a person to look (exit 1)';
+    public const SUMMARY_MAX = 200;
+
     public static function dir(string $home): string
     {
         return rtrim($home, '/') . '/' . self::DIR;
@@ -92,6 +99,76 @@ final class Detached
         return true;
     }
 
+    /** Writes the current lease where the wrapper reads it at report time (0600, atomic rename) */
+    public static function writeLease(string $dir, string $id, string $lease): bool
+    {
+        $tmp = $dir . '/' . $id . '.lease.tmp';
+        $umask = umask(0077);
+        $ok = @file_put_contents($tmp, $lease) !== false;
+        umask($umask);
+        if ($ok) {
+            @chmod($tmp, 0600);
+            $ok = @rename($tmp, $dir . '/' . $id . '.lease');
+        }
+
+        return $ok;
+    }
+
+    /**
+     * The outputs of a finished job read from its log: summary = the tool's last non-empty line (not the wrapper's own
+     * notes), at most SUMMARY_MAX chars; skipped=lock when the tool left because the lock was held.
+     * @return array<string, string>
+     */
+    public static function logOutputs(string $log): array
+    {
+        $fh = is_file($log) ? @fopen($log, 'r') : false;
+        if ($fh === false) {
+            return [];
+        }
+        $size = (int) @filesize($log);
+        fseek($fh, max(0, $size - 65536));
+        $tail = (string) stream_get_contents($fh);
+        fclose($fh);
+        $out = [];
+        $last = '';
+        $lock = false;
+        foreach (preg_split('/\r?\n/', $tail) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '' || str_starts_with($line, 'flow-detached: ')) {
+                continue;
+            }
+            $last = $line;
+            if (str_starts_with($line, self::LOCK_MARKER)) {
+                $lock = true;
+            }
+        }
+        if ($last !== '') {
+            $out['summary'] = function_exists('mb_substr') ? mb_substr($last, 0, self::SUMMARY_MAX) : substr($last, 0, self::SUMMARY_MAX);
+        }
+        if ($lock) {
+            $out['skipped'] = 'lock';
+        }
+
+        return $out;
+    }
+
+    /**
+     * The normal result of a finished job: outputs on the context, then ok / error / no_retry by the exit code
+     * @return array{ok: bool, error?: string, no_retry?: bool}
+     */
+    private static function finish(Context $c, string $log, int $code): array
+    {
+        $c->output('exit', $code);
+        foreach (self::logOutputs($log) as $k => $v) {
+            $c->output($k, $v);
+        }
+        if ($code === 0) {
+            return ['ok' => true];
+        }
+
+        return $code === self::EXIT_LOOK ? ['ok' => false, 'error' => self::LOOK_ERROR, 'no_retry' => true] : ['ok' => false, 'error' => 'exit code ' . $code];
+    }
+
     /**
      * Starts the tool detached and follows it while the request lasts.
      * @param array{argv: list<string>, cwd?: string, env?: array<string, string>} $cmd the tool
@@ -122,8 +199,26 @@ final class Detached
             return ['ok' => false, 'error' => 'no folder for detached jobs'];
         }
         self::clean($dir, $now());
-        if (file_exists($dir . '/' . $id . '.reported') || file_exists($dir . '/' . $id . '.spec') || file_exists($dir . '/' . $id . '.log')) {
+        $f = static fn (string $ext): string => $dir . '/' . $id . '.' . $ext;
+        if (is_file($f('exit'))) {
+            // a re-delivered job that already ended: take the claim (the wrapper then sends nothing) and answer with its result
+            self::claim($dir, $id);
+            $c->log('adopting a re-delivered job that already ended');
+
+            return self::finish($c, $f('log'), (int) trim((string) @file_get_contents($f('exit'))));
+        }
+        if (file_exists($f('reported'))) {
             return ['ok' => false, 'error' => 'this job was started before', 'no_retry' => true];
+        }
+        if (file_exists($f('spec')) || file_exists($f('log'))) {
+            // a re-delivered job still running: this request has the new lease; the wrapper reads it when it reports
+            if (!self::writeLease($dir, $id, $c->lease())) {
+                return ['ok' => false, 'error' => 'could not store the new lease of the job'];
+            }
+            @unlink($f('closed'));
+            $c->log('adopting a re-delivered job that is still running');
+
+            return self::follow($c, $dir, $id, $now, $sleep);
         }
         $spec = json_encode([
             'job_id' => $id, 'lease' => $c->lease(), 'url' => $config->url, 'home' => rtrim($home, '/'), 'dir' => $dir,
@@ -217,14 +312,15 @@ final class Detached
 
                     return ['ok' => true, 'detached' => true];
                 }
-                $code = (int) trim((string) @file_get_contents($exitFile));
-                $c->output('exit', $code);
-
-                return $code === 0 ? ['ok' => true] : ['ok' => false, 'error' => 'exit code ' . $code];
+                return self::finish($c, $log, (int) trim((string) @file_get_contents($exitFile)));
             }
             if (!is_file($log) && $now() - $started >= 15) {
                 // the wrapper never started: nobody will report; take the claim so a late start does nothing, and fail
                 if (self::claim($dir, $id)) {
+                    $note = 'the request claimed the job at 15 s: the wrapper had not started, nobody else will report it';
+                    @file_put_contents($log, 'flow-detached: ' . $note . "\n", FILE_APPEND);
+                    $c->log($note);
+
                     return ['ok' => false, 'error' => 'the detached wrapper did not start'];
                 }
             }
@@ -325,11 +421,20 @@ final class Detached
             }
             $client = $config->client();
         }
+        // an adopting request may have stored a newer lease: the late result belongs to the newest attempt
+        $lease = (string) $spec['lease'];
+        $leaseFile = (string) ($spec['dir'] ?? '') . '/' . $id . '.lease';
+        $newer = is_file($leaseFile) ? trim((string) @file_get_contents($leaseFile)) : '';
+        if ($newer !== '') {
+            $lease = $newer;
+        }
+        $outputs = ['exit' => (string) $code] + self::logOutputs($log);
+        $look = $code === self::EXIT_LOOK;
         $backoff = array_values(array_map('floatval', is_array($spec['backoff'] ?? null) ? $spec['backoff'] : self::BACKOFF));
         $tries = count($backoff) + 1;
         for ($i = 0; $i < $tries; $i++) {
             try {
-                $answer = $client->complete($id, (string) $spec['lease'], $code === 0, ['exit' => (string) $code], $code === 0 ? '' : 'exit code ' . $code);
+                $answer = $client->complete($id, $lease, $code === 0, $outputs, $code === 0 ? '' : ($look ? self::LOOK_ERROR : 'exit code ' . $code), $look);
                 $note(($answer['accepted'] ?? false) ? 'late complete accepted' : 'late complete dropped (' . (string) ($answer['reason'] ?? 'not accepted') . ')');
 
                 return;

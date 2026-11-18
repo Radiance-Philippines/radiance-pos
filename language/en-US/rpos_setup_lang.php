@@ -272,3 +272,17 @@ $lang["rpos_setup_badge_fix_text"] = "The shop earns the BIR Compliant badge onc
 $lang["rpos_setup_check_bir_receipt_off"] = "The shop's receipt is not the BIR receipt, so the POS prints no BIR invoice (registered name, VAT REG TIN, MIN, PTU). Choose BIR in Settings > Receipt once this POS has its PTU.";
 $lang["rpos_setup_check_permit_missing"] = "The POS's permit is not set: %s. Type them from the PTU BIR issued for this POS, here or on each BIR machine.";
 $lang["rpos_setup_check_machine_incomplete"] = "The BIR machine %1\$s lacks: %2\$s. Type them from its PTU (BIR machines, below).";
+// Return policy on the receipt (#414): four lawful choices; "No return, no exchange" is never offered (RA 7394)
+$lang["rpos_setup_return_policy_label"] = "Return policy";
+$lang["rpos_setup_return_policy_mode_custom"] = "Own text";
+$lang["rpos_setup_return_policy_mode_no_change_of_mind"] = "No refund or exchange";
+$lang["rpos_setup_return_policy_mode_exchange_only"] = "Exchange only, no refund";
+$lang["rpos_setup_return_policy_mode_none"] = "None";
+$lang["rpos_setup_return_policy_text_no_change_of_mind"] = "No refund or exchange for change of mind. Defective items are replaced or refunded under the Consumer Act (RA 7394).";
+$lang["rpos_setup_return_policy_text_exchange_only"] = "Change of mind: exchange only, no refund. Defective items are replaced or refunded under the Consumer Act (RA 7394).";
+$lang["rpos_setup_return_policy_help"] = "What the receipt prints at the bottom about returns. The ready-made choices follow the Consumer Act (RA 7394): a shop may refuse a change of mind, never a defective item.";
+$lang["rpos_setup_return_policy_preview"] = "The receipt will print:";
+$lang["rpos_setup_return_policy_preview_english"] = "On the receipt (English):";
+$lang["rpos_setup_return_policy_preview_none"] = "Nothing about returns is printed.";
+$lang["rpos_setup_return_policy_illegal_warning"] = "Careful: \"no return, no exchange\" is prohibited by the DTI under the Consumer Act (RA 7394). Choose a ready-made option instead.";
+$lang["rpos_setup_return_policy_mode_invalid"] = "Choose one of the return policy options.";

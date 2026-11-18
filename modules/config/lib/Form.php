@@ -159,6 +159,40 @@ final class Form
         return self::row(self::label($label_key, $id), self::col($col, self::select($name, $options, $selected, self::described($attrs, $id, $help)) . self::help($help, $id) . $after));
     }
 
+    /**
+     * The receipt's Return policy (#414): a choice of four (own text, no refund or exchange for change of mind, exchange
+     * only, none), the own-text box only on "own text", a live preview of what the receipt prints and a gentle warning
+     * on an own text that says "no return, no exchange" (RA 7394; ts/rpos-config.ts). $v reads a setting.
+     */
+    public static function return_policy(callable $v, string $col = 'tw-col-6'): string
+    {
+        $mode = \Radiance\ReturnPolicy::mode(['return_policy_mode' => $v('return_policy_mode'), 'return_policy' => $v('return_policy')]);
+        $custom = $v('return_policy_custom') !== '' ? $v('return_policy_custom') : $v('return_policy');
+        $labels = ['custom' => 'rpos_setup_return_policy_mode_custom', 'no_change_of_mind' => 'rpos_setup_return_policy_mode_no_change_of_mind',
+            'exchange_only' => 'rpos_setup_return_policy_mode_exchange_only', 'none' => 'rpos_setup_return_policy_mode_none'];
+        $texts = ['no_change_of_mind' => 'rpos_setup_return_policy_text_no_change_of_mind', 'exchange_only' => 'rpos_setup_return_policy_text_exchange_only'];
+        $options = '';
+        foreach (\Radiance\ReturnPolicy::MODES as $m) {
+            $options .= '<option value="' . $m . '"' . ($m === $mode ? ' selected' : '')
+                . ' data-text="' . rpos_e(isset($texts[$m]) ? Lang::line($texts[$m]) : '') . '" data-en="' . rpos_e(\Radiance\ReturnPolicy::effective($m, '')) . '">'
+                . rpos_e(Lang::line($labels[$m])) . '</option>';
+        }
+        $select = '<select name="return_policy_mode" id="return_policy_mode" class="tw-input tw-input-sm" aria-describedby="return_policy_mode_help" data-rpos-retpol="' . rpos_e(Lang::line('rpos_setup_return_policy_preview_none')) . '">' . $options . '</select>';
+        $shown = \Radiance\ReturnPolicy::effective($mode, $custom, Lang::code());
+        $english = $mode === 'custom' ? '' : \Radiance\ReturnPolicy::effective($mode, '', 'en-US');
+        $preview = '<p class="rpos-help" id="return_policy_preview" aria-live="polite"><span class="glyphicon glyphicon-eye-open" aria-hidden="true"></span> '
+            . rpos_e(Lang::line('rpos_setup_return_policy_preview')) . ' <b data-rpos-retpol-text>' . ($shown === '' ? rpos_e(Lang::line('rpos_setup_return_policy_preview_none')) : nl2br(rpos_e($shown))) . '</b>'
+            . '<span data-rpos-retpol-english' . (Lang::code() === 'en-US' || $english === '' ? ' hidden' : '') . '><br>' . rpos_e(Lang::line('rpos_setup_return_policy_preview_english')) . ' <b data-rpos-retpol-english-text>' . rpos_e($english) . '</b></span></p>';
+        $warn = '<p class="rpos-help rpos-warn" id="return_policy_warn" role="status" data-rpos-retpol-warn' . ($mode === 'custom' && \Radiance\ReturnPolicy::is_illegal_wording($custom) ? '' : ' hidden') . '>'
+            . '<span class="glyphicon glyphicon-warning-sign" aria-hidden="true"></span> ' . rpos_e(Lang::line('rpos_setup_return_policy_illegal_warning')) . '</p>';
+        $own = '<div data-rpos-retpol-own' . ($mode === 'custom' ? '' : ' hidden') . '>'
+            . self::row(self::label('common_return_policy', 'return_policy_custom', true), self::col($col, self::textarea('return_policy_custom', $custom, ['rows' => '3', 'class' => 'tw-input tw-input-sm required', 'aria-describedby' => 'return_policy_custom_help']) . self::help('rpos_setup_help_return_policy', 'return_policy_custom') . $warn))
+            . '</div>';
+
+        return self::row(self::label('rpos_setup_return_policy_label', 'return_policy_mode'), self::col($col, $select . self::help('rpos_setup_return_policy_help', 'return_policy_mode') . $preview))
+            . $own;
+    }
+
     /** A checkbox row (a caption row in the floating-label layout), with an optional tooltip after the box */
     public static function checkbox_row(string $label_key, string $name, bool $checked, ?string $tip_key = null, string $col = 'tw-col-1', string $tip_icon = 'info-sign', ?string $tip_href = null, ?string $value = null, ?string $help = null, array $attrs = [], string $after = ''): string
     {

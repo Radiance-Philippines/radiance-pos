@@ -272,3 +272,17 @@ $lang["rpos_setup_badge_fix_text"] = "Makukuha ng shop ang BIR Compliant badge k
 $lang["rpos_setup_check_bir_receipt_off"] = "Hindi BIR receipt ang resibo ng shop, kaya walang BIR invoice na ini-print ang POS (rehistradong pangalan, VAT REG TIN, MIN, PTU). Piliin ang BIR sa Mga setting > Resibo kapag may PTU na ang POS na ito.";
 $lang["rpos_setup_check_permit_missing"] = "Hindi pa naka-set ang permit ng POS: %s. I-type mula sa PTU na ibinigay ng BIR para sa POS na ito, dito o sa bawat BIR machine.";
 $lang["rpos_setup_check_machine_incomplete"] = "Kulang ang BIR machine na %1\$s: %2\$s. I-type mula sa PTU nito (Mga BIR machine, sa ibaba).";
+// Return policy on the receipt (#414): four lawful choices; "No return, no exchange" is never offered (RA 7394)
+$lang["rpos_setup_return_policy_label"] = "Patakaran sa pagbalik";
+$lang["rpos_setup_return_policy_mode_custom"] = "Sariling text";
+$lang["rpos_setup_return_policy_mode_no_change_of_mind"] = "Walang refund o palit";
+$lang["rpos_setup_return_policy_mode_exchange_only"] = "Palit lang, walang refund";
+$lang["rpos_setup_return_policy_mode_none"] = "Wala";
+$lang["rpos_setup_return_policy_text_no_change_of_mind"] = "Walang refund o palit kung nagbago lang ang isip. Ang may sira ay papalitan o ire-refund ayon sa Consumer Act (RA 7394).";
+$lang["rpos_setup_return_policy_text_exchange_only"] = "Kung nagbago ang isip: palit lang, walang refund. Ang may sira ay papalitan o ire-refund ayon sa Consumer Act (RA 7394).";
+$lang["rpos_setup_return_policy_help"] = "Ang naka-print sa ibaba ng resibo tungkol sa pagbalik. Sumusunod sa Consumer Act (RA 7394) ang mga handang pagpipilian: puwedeng tanggihan ang nagbago lang ang isip, hindi ang may sira.";
+$lang["rpos_setup_return_policy_preview"] = "Ito ang ipi-print sa resibo:";
+$lang["rpos_setup_return_policy_preview_english"] = "Sa resibo (English):";
+$lang["rpos_setup_return_policy_preview_none"] = "Walang ipi-print tungkol sa pagbalik.";
+$lang["rpos_setup_return_policy_illegal_warning"] = "Mag-ingat: bawal ng DTI ang \"no return, no exchange\" ayon sa Consumer Act (RA 7394). Pumili na lang ng handang pagpipilian.";
+$lang["rpos_setup_return_policy_mode_invalid"] = "Pumili ng isa sa mga pagpipilian sa patakaran sa pagbalik.";
