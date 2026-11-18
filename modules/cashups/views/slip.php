@@ -51,7 +51,7 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
         <a class="tw-btn tw-btn-sm" href="<?php echo rpos_e(rpos_url('cashups')); ?>"><?php echo rpos_icon('arrow-left'); ?><?php echo rpos_t('rpos_cashups_slip_back'); ?></a>
     </div>
 
-    <main class="rpos-cashup-slip" data-rpos-escpos="slip" data-rpos-direct-failed="<?php echo rpos_t('common_direct_print_failed'); ?>" aria-labelledby="rpos-cashup-slip-title">
+    <main class="rpos-cashup-slip" data-rpos-escpos="slip" data-rpos-direct-failed="<?php echo rpos_t('common_direct_print_failed'); ?>" data-rpos-direct-reasons="<?php echo rpos_e((string) json_encode(['usb_held' => \Radiance\Lang::line('common_direct_print_usb_held'), 'usb_busy' => \Radiance\Lang::line('common_direct_print_usb_busy'), 'no_bluetooth' => \Radiance\Lang::line('common_direct_print_no_bluetooth')], JSON_UNESCAPED_UNICODE)); ?>" aria-labelledby="rpos-cashup-slip-title">
         <header class="rpos-cashup-slip-head">
             <?php if ($shop !== '') : ?><div class="rpos-cashup-slip-shop"><?php echo rpos_e($shop); ?></div><?php endif; ?>
             <?php if ($address !== '') : ?><div class="rpos-cashup-slip-address"><?php echo nl2br(rpos_e($address)); ?></div><?php endif; ?>

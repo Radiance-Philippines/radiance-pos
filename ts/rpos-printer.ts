@@ -276,9 +276,15 @@
         var page = document.querySelector('[data-rpos-direct-failed]');
         var words = (page && page.getAttribute('data-rpos-direct-failed')) || 'Could not print straight to the printer.';
         var why = reason(e);
-        var hint = why === 'usb_held' ? 'Windows is using this USB printer; use Bluetooth or the Windows app' : why === 'usb_busy' ? 'another program is using this USB printer'
-            : why === 'no_bluetooth' ? 'this device has no Bluetooth, or it is off' : '';
-        var text = words + ' (' + (hint || message(e)) + ')';
+        // the page's own lines for these reasons (data-rpos-direct-reasons: JSON, in the shop's language); English only if it has none
+        var lines: Any = {};
+        try { lines = JSON.parse((page && page.getAttribute('data-rpos-direct-reasons')) || '{}') || {}; } catch (x) { lines = {}; }
+        var hint = typeof lines[why] === 'string' ? lines[why] as string : '';
+        if (!hint) {
+            hint = why === 'usb_held' ? 'Windows is using this USB printer; use Bluetooth or the Windows app' : why === 'usb_busy' ? 'another program is using this USB printer'
+                : why === 'no_bluetooth' ? 'this device has no Bluetooth, or it is off' : '';
+        }
+        var text = hint && typeof lines[why] === 'string' ? words + ' ' + hint : words + ' (' + (hint || message(e)) + ')';
         if (window.rposToast) { window.rposToast(text, 'danger'); } else { banner(text); }
     };
 

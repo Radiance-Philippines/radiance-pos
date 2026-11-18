@@ -224,11 +224,11 @@ if (fs.existsSync(documents)) {
     });
 }
 // ---- the direct printer's failure words (#402): window.RposPrinter.reason, from the built public/js/rpos-printer.js
-const printerWith = (nav) => {
-    const store = {};
-    const window = {};
+const printerWith = (nav, extra = {}) => {
+    const store = extra.store || {};
+    const window = extra.window || {};
     const localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
-    const document = { dispatchEvent() {}, querySelector: () => null, getElementById: () => null };
+    const document = extra.document || { dispatchEvent() {}, querySelector: () => null, getElementById: () => null };
     vm.runInNewContext(fs.readFileSync(path.join(dir, '../../public/js/rpos-printer.js'), 'utf8'), { window, navigator: nav, localStorage, document, CustomEvent: class {}, console, setTimeout });
     return window.RposPrinter;
 };
@@ -292,6 +292,25 @@ checkAsync('a plain permission refusal stays denied; the rest is error', async (
     assert.equal(printer.reason(err('SecurityError', 'Access to the Serial API is disallowed')), 'denied');
     assert.equal(printer.reason(err('AbortError', 'The user aborted a request.')), 'cancelled');
     assert.equal(printer.reason(new Error('boom')), 'error');
+});
+checkAsync('the receipt-time toast shows the page\'s own line (tl) for a Windows-held USB printer, English only without the attribute', async () => {
+    const tl = 'Hawak ng Windows ang USB printer na ito, kaya hindi ito maabot ng browser.';
+    const good = JSON.stringify({ usb_held: tl });
+    for (const attrs of [{ 'data-rpos-direct-failed': 'Hindi nakapag-print.', 'data-rpos-direct-reasons': good }, { 'data-rpos-direct-failed': 'Could not print.' }, { 'data-rpos-direct-failed': 'Hindi nakapag-print.', 'data-rpos-direct-reasons': '{not json' }]) {
+        const toasts = [];
+        const page = { getAttribute: (k) => (k in attrs ? attrs[k] : null) };
+        const feed = { classList: { contains: () => false }, querySelector: () => null };
+        const document = { dispatchEvent() {}, getElementById: () => null, querySelector: (q) => (q.includes('data-rpos-direct-failed') ? page : feed) };
+        const device = { opened: true, configuration: { interfaces: [{ interfaceNumber: 0, alternates: [{ interfaceClass: 7, alternateSetting: 0, endpoints: [{ direction: 'out', type: 'bulk', endpointNumber: 1 }] }] }] }, vendorId: 1, productId: 2, claimInterface: async () => { throw err('SecurityError', 'Access denied.'); } };
+        const window = { RposEscpos: { readFeed: () => [1], encode: () => new Uint8Array(1) }, rposToast: (t) => toasts.push(t) };
+        const store = { rpos_direct_printer: JSON.stringify({ kind: 'usb', name: 'P', vid: 1, pid: 2 }) };
+        const printer = printerWith({ ...win, usb: { getDevices: async () => [device] } }, { window, document, store });
+        assert.equal(await printer.printFeed(feed, false), false);
+        assert.equal(toasts.length, 1);
+        if (attrs['data-rpos-direct-reasons'] === good) { assert.equal(toasts[0], 'Hindi nakapag-print. ' + tl); }
+        else if (!attrs['data-rpos-direct-reasons']) { assert.match(toasts[0], /^Could not print\. \(Windows is using this USB printer/); }
+        else { assert.match(toasts[0], /^Hindi nakapag-print\. \(Windows is using/); }
+    }
 });
 for (const [name, fn] of asyncChecks) {
     try { await fn(); passed++; } catch (e) { console.error('FAIL ' + name + '\n' + e.message); process.exitCode = 1; }

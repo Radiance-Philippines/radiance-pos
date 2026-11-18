@@ -1881,7 +1881,7 @@ final class Bir_page
             . '<button type="button" class="tw-btn tw-btn-primary tw-btn-sm rpos-bir-print-now" onclick="' . ($reading ? '(window.RposPrinter ? window.RposPrinter.print(true) : window.print())' : 'window.print()') . '">'
             . '<span class="glyphicon glyphicon-print" aria-hidden="true"></span> ' . rpos_t('rpos_bir_print') . '</button></div>'
             // an X or Z reading goes to a thermal printer too, when this device has one (#383, ts/rpos-printer.ts)
-            . '<main class="rpos-bir-paper"' . ($reading ? ' data-rpos-escpos="reading" data-rpos-direct-failed="' . rpos_t('common_direct_print_failed') . '"' : '') . '>' . $body . '</main>'
+            . '<main class="rpos-bir-paper"' . ($reading ? ' data-rpos-escpos="reading" data-rpos-direct-failed="' . rpos_t('common_direct_print_failed') . '" data-rpos-direct-reasons="' . rpos_e((string) json_encode(['usb_held' => \Radiance\Lang::line('common_direct_print_usb_held'), 'usb_busy' => \Radiance\Lang::line('common_direct_print_usb_busy'), 'no_bluetooth' => \Radiance\Lang::line('common_direct_print_no_bluetooth')], JSON_UNESCAPED_UNICODE)) . '"' : '') . '>' . $body . '</main>'
             . ($reading ? '<script src="' . rpos_asset('js/rpos-escpos.js') . '" defer></script><script src="' . rpos_asset('js/rpos-printer.js') . '" defer></script>' : '')
             . '</body></html>';
     }

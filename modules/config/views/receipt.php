@@ -30,14 +30,15 @@ $rpos_printer = static function (string $label, string $name): string {
 $rpos_direct = static function (): string {
     $texts = [
         'none' => 'status_none', 'ready' => 'status_ready', 'away' => 'status_away', 'printing' => 'status_printing',
-        'error' => 'status_error', 'denied' => 'status_denied', 'cancelled' => 'status_cancelled', 'usbheld' => 'status_usb_held', 'usbbusy' => 'status_usb_busy',
-        'nobluetooth' => 'status_no_bluetooth', 'noapi' => 'no_api',
+        'error' => 'status_error', 'denied' => 'status_denied', 'cancelled' => 'status_cancelled', 'usbheld' => '=common_direct_print_usb_held', 'usbbusy' => '=common_direct_print_usb_busy',
+        'nobluetooth' => '=common_direct_print_no_bluetooth', 'noapi' => 'no_api',
         'noapiany' => 'no_api_any', 'sent' => 'test_sent', 'forgotten' => 'forgotten', 'kindusb' => 'kind_usb',
         'kindble' => 'kind_ble', 'kindserial' => 'kind_serial',
     ];
     $data = ' data-shop="' . rpos_e(\Radiance\AppConfig::get('company')) . '"';
     foreach ($texts as $attr => $key) {
-        $data .= ' data-' . $attr . '="' . rpos_t('rpos_config_direct_' . $key) . '"';
+        // a key starting with = is a whole language key (the lines shared with the receipt pages' failed-print toast)
+        $data .= ' data-' . $attr . '="' . rpos_t($key[0] === '=' ? substr($key, 1) : 'rpos_config_direct_' . $key) . '"';
     }
     $button = static fn (string $id, string $icon, string $key, string $kind = ''): string => '<button type="button" class="tw-btn tw-btn-default tw-btn-sm" id="' . $id . '"' . ($kind !== '' ? ' data-kind="' . $kind . '"' : '') . '>' . rpos_icon($icon) . rpos_t('rpos_config_direct_' . $key) . '</button>';
     $paper = '<select id="rpos_direct_paper" class="tw-input tw-input-sm"><option value="58">' . rpos_t('rpos_config_direct_paper_58') . '</option><option value="80">' . rpos_t('rpos_config_direct_paper_80') . '</option></select>';
