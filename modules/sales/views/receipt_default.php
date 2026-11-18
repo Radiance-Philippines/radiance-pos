@@ -179,8 +179,9 @@ $lines = $r['lines'];
 
     <?php // owner, 2026-11-18 (#404): a blank line after the totals, and between the return policy and the barcode ?>
     <div class="rpos-receipt-gap">&nbsp;</div>
+    <?php // #sale_return_policy stays even when empty (ReturnPolicyTest, #414 mode "none"): an empty div prints nothing ?>
+    <div id="sale_return_policy"><?php echo nl2br(rpos_e($r['return_policy'])); ?></div>
     <?php if (trim((string) $r['return_policy']) !== '') : ?>
-        <div id="sale_return_policy"><?php echo nl2br(rpos_e($r['return_policy'])); ?></div>
         <div class="rpos-receipt-gap">&nbsp;</div>
     <?php endif; ?>
 
