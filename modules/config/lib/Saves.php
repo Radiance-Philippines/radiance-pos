@@ -87,7 +87,7 @@ final class Saves
             Store::save_config($db, $values, $person_id);
         }
 
-        return ['saved' => $errors === [], 'errors' => $errors, 'warnings' => [], 'values' => $errors === [] ? $values : [], 'logo' => $errors === [] ? $stored : null];
+        return ['saved' => $errors === [], 'errors' => $errors, 'warnings' => $errors === [] ? $result['warnings'] : [], 'values' => $errors === [] ? $values : [], 'logo' => $errors === [] ? $stored : null];
     }
 
     /**

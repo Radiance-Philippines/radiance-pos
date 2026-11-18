@@ -157,7 +157,7 @@ final class ShopConfigTest extends TestCase
         $this->assertSame(['select', 'vat', 3], [$by['bir_vat_status']['type'], $by['bir_vat_status']['value'], count($by['bir_vat_status']['choices'])]);
         $this->assertSame(['checkbox', '1', 'rpos_cash_open_required'], [$by['rpos_cash_open_required']['type'], $by['rpos_cash_open_required']['value'], $by['rpos_cash_open_required']['on_value']]);
         $this->assertSame('1500.00', $by['rpos_cash_open_default']['value'], 'the amount as the page shows it, not its centavos');
-        $this->assertSame("No returns\nThank you", $by['return_policy']['value']);
+        $this->assertSame("No returns\nThank you", $by['return_policy_custom']['value']);
         $this->assertSame('tl-PH:talong', $by['language']['value']);
         $this->assertSame(['bir_vat_status' => 'vat'], $by['sc_pwd_vat_exempt']['shown_when']);
         $this->assertSame($by['default_tax_1_name']['row'], $by['default_tax_1_rate']['row'], 'Tax 1\'s name and rate share a row');

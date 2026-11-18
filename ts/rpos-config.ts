@@ -837,6 +837,41 @@ interface CountText {
 	}
 	document.body.addEventListener('htmx:load', function (e) { sections(e.detail.elt); });
 
+	// ------------------------------------------------------------ the receipt's Return policy (#414, Form::return_policy)
+	// the own-text box only on "Own text"; the preview line follows the choice and the typed text; a gentle warning (never
+	// a block) on "no return" + "no exchange" together (RA 7394; the same test as Radiance\ReturnPolicy::is_illegal_wording)
+	function illegalPolicy(text: string): boolean {
+		var t = text.toLowerCase();
+		return (/\bno\s+returns?\b/.test(t) && /\bno\s+exchanges?\b/.test(t)) || (/walang\s+(balik|ibalik|return)/.test(t) && /walang\s+(palit|exchange)/.test(t));
+	}
+	function returnPolicy(root: ParentNode) {
+		var select = $<HTMLSelectElement>('[data-rpos-retpol]', root);
+		if (!select) {
+			return;
+		}
+		var form: ParentNode = select.form || document;
+		var own = $<HTMLElement>('[data-rpos-retpol-own]', form);
+		var box = $<HTMLTextAreaElement>('#return_policy_custom', form);
+		var text = $<HTMLElement>('[data-rpos-retpol-text]', form);
+		var english = $<HTMLElement>('[data-rpos-retpol-english]', form);
+		var englishText = $<HTMLElement>('[data-rpos-retpol-english-text]', form);
+		var warn = $<HTMLElement>('[data-rpos-retpol-warn]', form);
+		var custom = select.value === 'custom';
+		var option = select.options[select.selectedIndex];
+		var shown = custom ? (box ? box.value : '') : (option.getAttribute('data-text') || '');
+		if (own) { own.hidden = !custom; }
+		if (text) { text.textContent = shown !== '' ? shown : (select.getAttribute('data-rpos-retpol') || ''); }
+		if (english && englishText) {
+			var en = custom ? '' : (option.getAttribute('data-en') || '');
+			englishText.textContent = en;
+			english.hidden = en === '' || en === shown;
+		}
+		if (warn) { warn.hidden = !(custom && box && illegalPolicy(box.value)); }
+	}
+	document.addEventListener('change', function (e) { var t = e.target as Element; if (t.closest && t.closest('[data-rpos-retpol], #return_policy_custom')) { returnPolicy(document); } });
+	document.addEventListener('input', function (e) { if ((e.target as Element).id === 'return_policy_custom') { returnPolicy(document); } });
+	document.body.addEventListener('htmx:load', function (e) { returnPolicy(e.detail.elt); });
+
 	// now and on every page swapped in (#222, public/js/rpos-boost.js; a page without it: once, at load)
 	(window.rposPage || function (fn) { if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { fn(document); }); } else { fn(document); } })(function (root) { init(root); sections(root); });
 })();

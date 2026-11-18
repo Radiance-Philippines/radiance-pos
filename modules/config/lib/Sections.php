@@ -14,7 +14,7 @@ final class Sections
     public const ALL = [
         // the shop itself (Settings > Impormasyon's fields; the setup wizard's first and receipt steps, #91)
         'info_business' => ['company', 'company_logo', 'address', 'phone', 'email'],
-        'receipt_basics' => ['receipt_template', 'return_policy'],
+        'receipt_basics' => ['receipt_template', 'return_policy_mode', 'return_policy_custom', 'return_policy'],
         // Settings > Buwis (#89): the shop's BIR registration, in BIR's terms
         'bir_business' => ['bir_registered_name', 'business_tin', 'bir_branch_code', 'tax_id', 'bir_rdo_code', 'bir_zip_code', 'bir_vat_status', 'bir_taxpayer_class', 'bir_twa', 'bir_twa_since'],
         'bir_vat' => ['tax_included', 'sc_pwd_vat_exempt'],

@@ -1026,7 +1026,7 @@ class Receivings extends Trongate
             'logo' => AppConfig::get('company_logo'),
             'address' => AppConfig::get('address'),
             'phone' => AppConfig::get('phone'),
-            'return_policy' => AppConfig::get('return_policy'),
+            'return_policy' => \Radiance\ReturnPolicy::for_shop(),
             'barcode' => Code128::svg($number, max(30, min(120, (int) AppConfig::get('barcode_height', '50')))),
             'print_after_sale' => $print,
             'autoreturn' => (int) AppConfig::get('print_delay_autoreturn', '0'),
