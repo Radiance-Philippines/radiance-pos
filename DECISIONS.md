@@ -691,7 +691,7 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   `posv3.admin.shop-access-emails` (shop-views), `posv3.shop.apply-settings` + `posv3.admin.backup-list` (the two halves of
   admin-tools, both under `admin-tools.lock`; `posv3.admin-tools` still runs both), `posv3.backup.snapshot` (snapshot),
   `posv3.cleanup.live-history` (live-prune), `posv3.reports.rollup` (rollup), `posv3.shop.list` (shop-list), `posv3.live.forward`,
-  `posv3.live.sweep`, `posv3.demo.reset` (demo-seed). `posv3.compare` (the Radiance ID sender) is renamed in its own PR.
+  `posv3.live.sweep`, `posv3.demo.reset` (demo-seed). `posv3.iam-send` (the Radiance ID sender, was `posv3.compare`, still an alias) is detached (#405, below).
   A `flow.json` `"handlers"` switch-off of a new name switches its old name off too.
 - **POS tells Flow** (`core/Flow/Notify`, no polling for these): employee save / delete and location changes (menus and
   permissions) dispatch `posv3.admin.shop-access-emails`; settings saves (`RposConfig\Store::save_config`) dispatch
@@ -701,6 +701,19 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
 - **One shop, not all**: `tools/shop-views.php --shop <slug> --index` and `tools/shop-config.php --shop <slug> --index` also merge
   that shop's line into their `index.json` (under a lock of their own), so the admin's list is current without walking every shop.
   Without `shop` the handlers run `--all --stale 3600` as before.
+
+## Detached Flow jobs: the Radiance ID sender moves from the Hostinger cron to Flow (owner ruling 2026-11-18; #405)
+- A handler entry with `"detached": true` (today only `posv3.iam-send`) is never stopped at the request's deadline (a Radiance ID
+  step cut back halfway). `/_flow/run` starts `tools/flow-detached.php` (the wrapper) in its own session (`setsid` when the host has
+  it, else `nohup`; the wrapper also calls `posix_setsid()` when it can), which runs the tool to its end and appends its output to
+  `run/flow-detached/<job>.log`, then writes `<job>.exit`. `flow.probe-report` outputs `setsid` (its path, or empty) and `posix_setsid`.
+- Exactly one side reports, by an exclusive-create claim file `<job>.reported`. While the request is open it streams the log and, when
+  the tool ends before the deadline margin (5 s), claims and sends the normal `result`. Otherwise the stream ends WITHOUT a result
+  (Flow keeps the lease until the job's deadline) and the wrapper, when the tool is done, claims and sends `Work/Complete`
+  (`jobId`, `lease`, `ok` = exit 0, `outputs {exit}`) with the app token. Fenced is logged and dropped; a network failure is retried
+  (4 tries, 2/5/10 s), then given up. Files older than 7 days are removed.
+- With no real app token in `run/flow.json` a detached job refuses at its start (no retry). Lock semantics are unchanged:
+  `tools/iam-send.php` takes `run/iam-send.lock` itself, so a second run while one holds it leaves as the cron's does today.
 
 ## Staging on ribs02: RPOS_STAGING=1, the sanitizer, the staging scripts (owner, 2026-11-17 dialogs; radiance-flow#16)
 - **What it is**: a copy of all 24 shops on ribs02 (`/srv/data/staging/posv3`, tailnet only), refreshed every night from the

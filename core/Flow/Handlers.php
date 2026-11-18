@@ -31,6 +31,7 @@ final class Handlers
         'posv3.shop-list' => 'posv3.shop.list',
         'posv3.live-forward' => 'posv3.live.forward',
         'posv3.live-sweep' => 'posv3.live.sweep',
+        'posv3.compare' => 'posv3.iam-send',
         'posv3.demo-seed' => 'posv3.demo.reset',
     ];
 
@@ -48,7 +49,7 @@ final class Handlers
         'posv3.reports.rollup' => 'rolls one shop\'s sales up into the daily totals the reports read',
         'posv3.demo.reset' => 'puts the demo shop back to its seeded self',
         'posv3.shop.list' => 'lists the shops on this server (what the per-shop jobs are run for)',
-        'posv3.compare' => 'sends sign-ins and changes to Radiance ID (and the ones that could not be sent at once)',
+        'posv3.iam-send' => 'sends sign-ins and changes to Radiance ID (and the ones that could not be sent at once)',
         'flow.selftest' => 'a test job: logs, a checkpoint and an echo, to prove Flow can reach this server',
         'flow.probe' => 'a test job: holds the request open to see how long this host allows it',
         'flow.probe-report' => 'reports what a probe recorded and what this host\'s PHP offers',
@@ -161,10 +162,12 @@ final class Handlers
                     return ['ok' => true];
                 },
             ],
-            'posv3.compare' => [
-                // the Radiance ID sender (and the compares the sign-in could not send), on the demo line; keeps run/iam-send.lock
-                'script' => 'tools/iam-send.php', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [],
-                'run' => static fn (Context $c): array => self::commands($c, [$script('canary', 'tools/iam-send.php', [])]),
+            'posv3.iam-send' => [
+                // the Radiance ID sender (and the compares the sign-in could not send), on the demo line; keeps run/iam-send.lock.
+                // Detached (#405): the tool is never stopped at the request's deadline (a Radiance ID step cut back halfway);
+                // it goes on in its own session and the reporter sends Work/Complete when it is done (core/Flow/Detached)
+                'script' => 'tools/iam-send.php (detached)', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [], 'detached' => true,
+                'run' => static fn (Context $c): array => Detached::run($c, $home, $config, $script('canary', 'tools/iam-send.php', []), $php(), $line('canary', 'tools/flow-detached.php')),
             ],
             'flow.selftest' => [
                 'script' => '(built in)', 'params' => ['msg' => ['pattern' => '^[\x20-\x7e]{0,200}$', 'required' => false]], 'per_shop' => false, 'heavy' => false, 'locks' => [],
@@ -295,6 +298,8 @@ final class Handlers
         $c->output('php_binary', PHP_BINARY);
         $c->output('cli_php', self::php($config));
         $c->output('curl', function_exists('curl_init') ? '1' : '0');
+        $c->output('setsid', Detached::setsid() ?? '');
+        $c->output('posix_setsid', function_exists('posix_setsid') && !in_array('posix_setsid', $disabled, true) ? '1' : '0');
         $c->output('proc_open', function_exists('proc_open') && !in_array('proc_open', $disabled, true) ? '1' : '0');
         $c->output('max_execution_time', (string) ini_get('max_execution_time'));
         $c->output('output_buffering', (string) ini_get('output_buffering'));
