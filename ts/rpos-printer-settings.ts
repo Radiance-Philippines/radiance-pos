@@ -77,14 +77,12 @@
         var failed = function (e: unknown) {
             var name = e && (e as Error).name ? (e as Error).name : '';
             var why = e && (e as Error).message ? (e as Error).message : String(e);
-            if (name === 'SecurityError') {
-                sentence = words.denied || '';
-            } else if (P!.refused(e)) {
-                sentence = /permission|denied|allowed/i.test(why) ? (words.denied || '') : (words.cancelled || '');
-            } else if (name === 'NotAllowedError') {
-                sentence = words.denied || '';
-            } else {
+            var kind = P!.reason(e);
+            if (kind === 'error') {
                 sentence = fill(words.error, { error: (name ? name + ': ' + why : why).replace(/[.\s]+$/, '') });
+            } else {
+                // usb_held, usb_busy, no_bluetooth, cancelled, denied: the words ride on the box as data-usbheld, ...
+                sentence = words[kind.replace('_', '')] || '';
             }
         };
 

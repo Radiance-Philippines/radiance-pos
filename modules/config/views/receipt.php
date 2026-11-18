@@ -30,7 +30,8 @@ $rpos_printer = static function (string $label, string $name): string {
 $rpos_direct = static function (): string {
     $texts = [
         'none' => 'status_none', 'ready' => 'status_ready', 'away' => 'status_away', 'printing' => 'status_printing',
-        'error' => 'status_error', 'denied' => 'status_denied', 'cancelled' => 'status_cancelled', 'noapi' => 'no_api',
+        'error' => 'status_error', 'denied' => 'status_denied', 'cancelled' => 'status_cancelled', 'usbheld' => 'status_usb_held', 'usbbusy' => 'status_usb_busy',
+        'nobluetooth' => 'status_no_bluetooth', 'noapi' => 'no_api',
         'noapiany' => 'no_api_any', 'sent' => 'test_sent', 'forgotten' => 'forgotten', 'kindusb' => 'kind_usb',
         'kindble' => 'kind_ble', 'kindserial' => 'kind_serial',
     ];
