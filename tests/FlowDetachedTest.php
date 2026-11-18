@@ -578,6 +578,13 @@ echo "sending\n";');
         $this->assertContains($out['posix_setsid'], ['0', '1']);
     }
 
+    /** skipped=lock reads iam-send's own line: a rewording there must fail here, not drop the output silently (PM, #417) */
+    public function testIamSendStillPrintsTheLockMarker(): void
+    {
+        $tool = (string) file_get_contents(dirname(__DIR__) . '/tools/iam-send.php');
+        $this->assertStringContainsString(Detached::LOCK_MARKER, $tool);
+    }
+
     public function testASafeJobIdOnly(): void
     {
         $this->assertSame('01HZX-ab_c.1', Detached::safeId('01HZX-ab_c.1'));
