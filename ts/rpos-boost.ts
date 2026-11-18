@@ -76,8 +76,9 @@
         var path = a.pathname + a.search;
         var start = new URL(base(), location.href).pathname;
         if (path.indexOf(start) !== 0 || NOT_PAGES.test(path.slice(start.length))) { return false; }
-        // a # on this same page is the browser's
-        if (a.hash && addressOf(a.href) === shown) { return false; }
+        // a # on this same page is the browser's: a link that is only "#" too (its .hash is empty, so it is told by the
+        // href itself: the report's + opened a sale's lines and the page was fetched again over them, closing them)
+        if ((a.hash || /^#/.test(a.getAttribute('href') || '')) && addressOf(a.href) === shown) { return false; }
         return true;
     };
 

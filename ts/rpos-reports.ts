@@ -187,19 +187,50 @@
     })();
 
     // ---------------------------------------------------------------- a row's lines
+    var setOpen = function (icon: Element, detail: HTMLElement, open: boolean) {
+        detail.hidden = !open;
+        icon.setAttribute('aria-expanded', open ? 'true' : 'false');
+        var glyph = icon.querySelector('.glyphicon');
+        if (glyph) { glyph.className = 'glyphicon ' + (open ? 'glyphicon-minus icon-minus' : 'glyphicon-plus icon-plus'); }
+    };
     document.addEventListener('click', function (event) {
         var icon = event.target && (event.target as Element).closest ? (event.target as Element).closest('[data-rpos-report-detail]') : null;
         if (!icon) { return; }
         event.preventDefault();
         var detail = $(icon.getAttribute('aria-controls')!);
         if (!detail) { return; }
-        var open = detail.hidden;
-        detail.hidden = !open;
-        icon.setAttribute('aria-expanded', open ? 'true' : 'false');
-        var glyph = icon.querySelector('.glyphicon');
-        if (glyph) { glyph.className = 'glyphicon ' + (open ? 'glyphicon-minus icon-minus' : 'glyphicon-plus icon-plus'); }
+        setOpen(icon, detail, !!detail.hidden);
         sticky.schedule();
     });
+
+    // the rows open (by their unique id: the sale, the receiving) when the table's rows are swapped for new ones (the
+    // report reloading after a sale or receiving was saved, a sort, a page): the same ones open again, those still
+    // there; the table's body keeps no other state. Remembered just before the swap, put back once it has settled.
+    var openRows: { [body: string]: string[] } = {};
+    document.addEventListener('htmx:beforeSwap', function (event) {
+        var body = (event as CustomEvent<{ target?: Element }>).detail && (event as CustomEvent<{ target?: Element }>).detail.target;
+        if (!body || !body.id || !body.matches('.rpos-table-body') || !body.closest('[data-rpos-report-table]')) { return; }
+        var ids: string[] = [];
+        each(body.querySelectorAll('tr[data-uniqueid]'), function (row) {
+            var detail = row.nextElementSibling;
+            if (detail && detail.classList.contains('detail-view') && !(detail as HTMLElement).hidden) { ids.push(row.getAttribute('data-uniqueid')!); }
+        });
+        if (ids.length) { openRows[body.id] = ids; } else { delete openRows[body.id]; }
+    });
+    var reopen = function () {
+        Object.keys(openRows).forEach(function (bodyId) {
+            var body = $(bodyId);
+            var ids = openRows[bodyId];
+            delete openRows[bodyId];
+            if (!body) { return; }
+            each(body.querySelectorAll('tr[data-uniqueid]'), function (row) {
+                var detail = row.nextElementSibling as HTMLElement | null;
+                var icon = row.querySelector('[data-rpos-report-detail]');
+                if (ids.indexOf(row.getAttribute('data-uniqueid')!) >= 0 && detail && icon && detail.classList.contains('detail-view')) { setOpen(icon, detail, true); }
+            });
+        });
+        sticky.schedule();
+    };
 
     // the lines' own sort (bootstrap-table in the detail view: a click sorts ascending, the next one descending)
     var sortLines = function (head: Element) {
@@ -280,7 +311,7 @@
     }, true);
 
     document.addEventListener('htmx:afterSettle', function (event) {
-        if (event.target && (event.target as Element).closest && (event.target as Element).closest('[data-rpos-report-table]')) { fit(); }
+        if (event.target && (event.target as Element).closest && (event.target as Element).closest('[data-rpos-report-table]')) { reopen(); fit(); }
     });
 
     // ---------------------------------------------------------------- the dashboards' tips (Report_charts)
