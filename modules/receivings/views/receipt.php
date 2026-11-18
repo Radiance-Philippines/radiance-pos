@@ -17,7 +17,7 @@ $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm phone:tw-block phone:tw-w-full'; //
 ?>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-receivings.css'); ?>">
 
-<div class="rpos-receipt-page rpos-recv-receipt" id="rpos-receipt-page" data-rpos-direct-failed="<?php echo rpos_t('common_direct_print_failed'); ?>" data-print-after-sale="<?php echo $r['print_after_sale'] ? '1' : '0'; ?>"
+<div class="rpos-receipt-page rpos-recv-receipt" id="rpos-receipt-page" data-rpos-direct-failed="<?php echo rpos_t('common_direct_print_failed'); ?>" data-rpos-direct-reasons="<?php echo rpos_e((string) json_encode(['usb_held' => \Radiance\Lang::line('common_direct_print_usb_held'), 'usb_busy' => \Radiance\Lang::line('common_direct_print_usb_busy'), 'no_bluetooth' => \Radiance\Lang::line('common_direct_print_no_bluetooth'), 'serial_open' => \Radiance\Lang::line('common_direct_print_serial_open')], JSON_UNESCAPED_UNICODE)); ?>" data-print-after-sale="<?php echo $r['print_after_sale'] ? '1' : '0'; ?>"
      data-autoreturn="<?php echo (int) $r['autoreturn']; ?>" data-receivings-url="<?php echo rpos_e(rpos_url('receivings')); ?>" data-receiving-id="<?php echo (int) $r['receiving_id']; ?>">
     <div class="print_hide phone:tw-mx-2 phone:tw-mb-3 phone:tw-flex phone:tw-flex-wrap phone:tw-gap-2 phone:[&>a]:tw-flex-[1_1_40%]" id="control_buttons" style="text-align:right">
         <a href="#" data-print><div class="<?php echo $receipt_btn; ?>" id="show_print_button"><span class="glyphicon glyphicon-print">&nbsp;</span><?php echo rpos_t('common_print'); ?></div></a>

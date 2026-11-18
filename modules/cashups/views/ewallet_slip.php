@@ -29,7 +29,7 @@ $rpos_void = $entry['voided_at'] !== null;
         <button type="button" class="tw-btn tw-btn-primary tw-btn-sm" onclick="(window.RposPrinter ? window.RposPrinter.print(true) : window.print())"><?php echo rpos_icon('print'); ?><?php echo rpos_t('rpos_ewallet_print_slip'); ?></button>
         <button type="button" class="tw-btn tw-btn-sm" onclick="window.close()"><?php echo rpos_icon('remove'); ?><?php echo rpos_t('rpos_ewallet_close'); ?></button>
     </div>
-    <main class="rpos-cashup-slip" data-rpos-escpos="slip" data-rpos-direct-failed="<?php echo rpos_t('common_direct_print_failed'); ?>" aria-labelledby="rpos-ew-slip-title">
+    <main class="rpos-cashup-slip" data-rpos-escpos="slip" data-rpos-direct-failed="<?php echo rpos_t('common_direct_print_failed'); ?>" data-rpos-direct-reasons="<?php echo rpos_e((string) json_encode(['usb_held' => \Radiance\Lang::line('common_direct_print_usb_held'), 'usb_busy' => \Radiance\Lang::line('common_direct_print_usb_busy'), 'no_bluetooth' => \Radiance\Lang::line('common_direct_print_no_bluetooth'), 'serial_open' => \Radiance\Lang::line('common_direct_print_serial_open')], JSON_UNESCAPED_UNICODE)); ?>" aria-labelledby="rpos-ew-slip-title">
         <header class="rpos-cashup-slip-head">
             <?php if ($shop !== '') : ?><div class="rpos-cashup-slip-shop"><?php echo rpos_e($shop); ?></div><?php endif; ?>
             <?php if ($address !== '') : ?><div class="rpos-cashup-slip-address"><?php echo nl2br(rpos_e($address)); ?></div><?php endif; ?>

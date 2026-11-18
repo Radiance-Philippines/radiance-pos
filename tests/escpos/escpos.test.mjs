@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { load, hex } from '../../tools/escpos-vectors.mjs';
 
@@ -222,4 +223,146 @@ if (fs.existsSync(documents)) {
         }
     });
 }
+// ---- the direct printer's failure words (#402): window.RposPrinter.reason, from the built public/js/rpos-printer.js
+const printerWith = (nav, extra = {}) => {
+    const store = extra.store || {};
+    const window = extra.window || {};
+    const localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+    const document = extra.document || { dispatchEvent() {}, querySelector: () => null, getElementById: () => null };
+    vm.runInNewContext(fs.readFileSync(path.join(dir, '../../public/js/rpos-printer.js'), 'utf8'), { window, navigator: nav, localStorage, document, CustomEvent: class {}, console, setTimeout });
+    return window.RposPrinter;
+};
+const err = (name, message) => Object.assign(new Error(message), { name });
+const win = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130', userAgentData: { platform: 'Windows' } };
+const linux = { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130', userAgentData: { platform: 'Linux' } };
+const winUaOnly = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130' };
+/** connect('usb') where the picked device fails at `fail` (open or claim) with `name`; the error it gave, and the printer */
+const usbConnect = async (nav, fail, name) => {
+    const device = { opened: false, configuration: null, vendorId: 1, productId: 2, productName: 'P' };
+    device.open = async () => { if (fail === 'open') { throw err(name, 'Access denied.'); } device.opened = true; };
+    device.selectConfiguration = async () => { device.configuration = { interfaces: [{ interfaceNumber: 0, alternates: [{ interfaceClass: 7, alternateSetting: 0, endpoints: [{ direction: 'out', type: 'bulk', endpointNumber: 1 }] }] }] }; };
+    device.claimInterface = async () => { if (fail === 'claim') { throw err(name, 'Unable to claim interface.'); } };
+    const printer = printerWith({ ...nav, usb: { getDevices: async () => [], requestDevice: async () => device } });
+    try { await printer.connect('usb'); } catch (e) { return { printer, e }; }
+    return { printer, e: null };
+};
+const asyncChecks = [];
+const checkAsync = (name, fn) => asyncChecks.push([name, fn]);
+const rejection = async (printer, kind) => { try { await printer.connect(kind); } catch (e) { return e; } return null; };
+
+for (const [os, nav, expected] of [['Windows', win, 'usb_held'], ['Windows (user agent only)', winUaOnly, 'usb_held'], ['Linux', linux, 'usb_busy']]) {
+    for (const fail of ['open', 'claim']) {
+        for (const name of ['SecurityError', 'NetworkError', 'InvalidStateError']) {
+            checkAsync(`USB ${fail} ${name} on ${os} gives ${expected}`, async () => {
+                const { printer, e } = await usbConnect(nav, fail, name);
+                assert.equal(e.name, 'UsbHeld');
+                assert.equal(printer.reason(e), expected);
+                assert.equal(printer.refused(e), false);
+            });
+        }
+    }
+}
+checkAsync('a cancelled USB chooser still reads as cancelled', async () => {
+    const printer = printerWith({ ...win, usb: { getDevices: async () => [], requestDevice: async () => { throw err('NotFoundError', 'No device selected.'); } } });
+    const e = await rejection(printer, 'usb');
+    assert.equal(e.name, 'NotFoundError');
+    assert.equal(printer.refused(e), true);
+    assert.equal(printer.reason(e), 'cancelled');
+});
+checkAsync('Web Bluetooth with no adapter gives no_bluetooth, not cancelled', async () => {
+    const printer = printerWith({ ...win, bluetooth: { requestDevice: async () => { throw err('NotFoundError', 'Bluetooth adapter not available.'); } } });
+    assert.equal(printer.reason(await rejection(printer, 'ble')), 'no_bluetooth');
+    assert.equal(printer.reason(err('NotFoundError', 'Bluetooth adapter not available.')), 'no_bluetooth');
+    assert.equal(printer.refused(err('NotFoundError', 'Bluetooth adapter not available.')), false);
+});
+checkAsync('Web Bluetooth getAvailability() false gives no_bluetooth without opening the chooser', async () => {
+    let asked = false;
+    const printer = printerWith({ ...win, bluetooth: { getAvailability: async () => false, requestDevice: async () => { asked = true; } } });
+    assert.equal(printer.reason(await rejection(printer, 'ble')), 'no_bluetooth');
+    assert.equal(asked, false);
+});
+checkAsync('a cancelled Bluetooth chooser reads as cancelled', async () => {
+    const printer = printerWith({ ...win, bluetooth: { getAvailability: async () => true, requestDevice: async () => { throw err('NotFoundError', 'User cancelled the requestDevice() chooser.'); } } });
+    assert.equal(printer.reason(await rejection(printer, 'ble')), 'cancelled');
+});
+checkAsync('a plain permission refusal stays denied; the rest is error', async () => {
+    const printer = printerWith(win);
+    assert.equal(printer.reason(err('NotAllowedError', 'Permission denied.')), 'denied');
+    assert.equal(printer.reason(err('NotAllowedError', 'Failed')), 'denied');
+    assert.equal(printer.reason(err('SecurityError', 'Access to the Serial API is disallowed')), 'denied');
+    assert.equal(printer.reason(err('AbortError', 'The user aborted a request.')), 'cancelled');
+    assert.equal(printer.reason(new Error('boom')), 'error');
+});
+// ---- the settings section's status line (#402): one message at a time, serial_open, Chrome on Linux without Web Bluetooth
+const settingsBox = (nav, { saved = null, api = { usb: true, ble: false, serial: true }, connect = async () => {} } = {}) => {
+    const clicks = {};
+    const el = (id) => ({ textContent: '', style: {}, disabled: false, value: '', checked: false, dataset: {}, classList: { add() {}, remove() {} }, addEventListener(ev, fn) { if (ev === 'click') { clicks[id] = fn; } } });
+    const els = {};
+    ['rpos_direct_status', 'rpos_direct_usb', 'rpos_direct_ble', 'rpos_direct_serial', 'rpos_direct_test', 'rpos_direct_forget', 'rpos_direct_paper', 'rpos_direct_cut'].forEach((id) => { els[id] = el(id); });
+    const box = { dataset: { noapi: 'No {api}. Use Chrome or Edge.', nolinuxble: 'Chrome on Linux keeps Bluetooth printing off.', ready: 'Connected: {name}.', away: 'Away.', none: 'No printer chosen.', error: 'Could not print: {error}.', serialopen: 'That port did not open.', kindusb: 'USB' } };
+    const document = { getElementById: (id) => els[id] || null, body: { addEventListener() {} }, addEventListener() {}, readyState: 'complete', querySelectorAll: () => [box] };
+    const printer = printerWith(nav, {});
+    const P = { support: () => api, saved: () => saved, state: () => ({ state: 'idle', error: '' }), present: async () => true, paper: () => 58, cut: () => true, reason: printer.reason, connect, test: async () => {}, forget: async () => {}, setPaper() {}, setCut() {} };
+    const window = { RposPrinter: P, rposPage: (fn) => fn(document) };
+    vm.runInNewContext(fs.readFileSync(path.join(dir, '../../public/js/rpos-printer-settings.js'), 'utf8'), { window, document, navigator: nav, console });
+    return { els, clicks };
+};
+const settle = () => new Promise((r) => setTimeout(r, 0));
+checkAsync('status line: no printer chosen shows the API note; a connected USB printer does not', async () => {
+    const a = settingsBox(win);
+    await settle();
+    assert.equal(a.els.rpos_direct_status.textContent, 'No printer chosen. No Web Bluetooth. Use Chrome or Edge.');
+    const b = settingsBox(win, { saved: { kind: 'usb', name: 'POS58 Printer' } });
+    await settle();
+    assert.equal(b.els.rpos_direct_status.textContent, 'Connected: POS58 Printer.');
+    assert.equal(b.els.rpos_direct_ble.disabled, true);
+});
+checkAsync('status line: Chrome on Linux without Web Bluetooth gets the Linux note, other browsers the Chrome-or-Edge one', async () => {
+    const chromeLinux = { userAgent: 'x', userAgentData: { platform: 'Linux', brands: [{ brand: 'Chromium' }, { brand: 'Google Chrome' }] } };
+    const a = settingsBox(chromeLinux);
+    await settle();
+    assert.equal(a.els.rpos_direct_status.textContent, 'No printer chosen. Chrome on Linux keeps Bluetooth printing off.');
+    const firefox = settingsBox({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0' });
+    await settle();
+    assert.match(firefox.els.rpos_direct_status.textContent, /Use Chrome or Edge/);
+    const chromeWin = settingsBox(win);
+    await settle();
+    assert.match(chromeWin.els.rpos_direct_status.textContent, /Use Chrome or Edge/);
+});
+checkAsync('serial port that will not open: reason serial_open, and the status is that sentence alone', async () => {
+    const printer = printerWith({ ...linux, serial: { getPorts: async () => [], requestPort: async () => ({ open: async () => { throw err('NetworkError', "Failed to execute 'open' on 'SerialPort': Failed to open serial port."); }, getInfo: () => ({}) }) } });
+    const e = await rejection(printer, 'serial');
+    assert.equal(e.name, 'SerialOpen');
+    assert.equal(printer.reason(e), 'serial_open');
+    assert.equal(printer.refused(e), false);
+    const chromeLinux = { userAgent: 'x', userAgentData: { platform: 'Linux', brands: [{ brand: 'Chromium' }] } };
+    const { els, clicks } = settingsBox(chromeLinux, { connect: async () => { throw e; } });
+    await settle();
+    clicks.rpos_direct_serial();
+    await settle(); await settle();
+    assert.equal(els.rpos_direct_status.textContent, 'That port did not open.');
+});
+checkAsync('the receipt-time toast shows the page\'s own line (tl) for a Windows-held USB printer, English only without the attribute', async () => {
+    const tl = 'Hawak ng Windows ang USB printer na ito, kaya hindi ito maabot ng browser.';
+    const good = JSON.stringify({ usb_held: tl });
+    for (const attrs of [{ 'data-rpos-direct-failed': 'Hindi nakapag-print.', 'data-rpos-direct-reasons': good }, { 'data-rpos-direct-failed': 'Could not print.' }, { 'data-rpos-direct-failed': 'Hindi nakapag-print.', 'data-rpos-direct-reasons': '{not json' }]) {
+        const toasts = [];
+        const page = { getAttribute: (k) => (k in attrs ? attrs[k] : null) };
+        const feed = { classList: { contains: () => false }, querySelector: () => null };
+        const document = { dispatchEvent() {}, getElementById: () => null, querySelector: (q) => (q.includes('data-rpos-direct-failed') ? page : feed) };
+        const device = { opened: true, configuration: { interfaces: [{ interfaceNumber: 0, alternates: [{ interfaceClass: 7, alternateSetting: 0, endpoints: [{ direction: 'out', type: 'bulk', endpointNumber: 1 }] }] }] }, vendorId: 1, productId: 2, claimInterface: async () => { throw err('SecurityError', 'Access denied.'); } };
+        const window = { RposEscpos: { readFeed: () => [1], encode: () => new Uint8Array(1) }, rposToast: (t) => toasts.push(t) };
+        const store = { rpos_direct_printer: JSON.stringify({ kind: 'usb', name: 'P', vid: 1, pid: 2 }) };
+        const printer = printerWith({ ...win, usb: { getDevices: async () => [device] } }, { window, document, store });
+        assert.equal(await printer.printFeed(feed, false), false);
+        assert.equal(toasts.length, 1);
+        if (attrs['data-rpos-direct-reasons'] === good) { assert.equal(toasts[0], 'Hindi nakapag-print. ' + tl); }
+        else if (!attrs['data-rpos-direct-reasons']) { assert.match(toasts[0], /^Could not print\. \(Windows is using this USB printer/); }
+        else { assert.match(toasts[0], /^Hindi nakapag-print\. \(Windows is using/); }
+    }
+});
+for (const [name, fn] of asyncChecks) {
+    try { await fn(); passed++; } catch (e) { console.error('FAIL ' + name + '\n' + e.message); process.exitCode = 1; }
+}
+
 console.log(`escpos: ${passed} checks passed${process.exitCode ? ', some FAILED' : ''}`);

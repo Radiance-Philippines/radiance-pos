@@ -293,6 +293,12 @@ Chrome** (Connect by Bluetooth; the printer must be advertising, not paired as C
 Web Serial** (Connect by serial: pair the printer in Windows first; the chooser lists it by its SPP service), or the
 Windows app.
 
+When `open()`, `selectConfiguration()` or `claimInterface()` fails after the person picked a USB printer (SecurityError,
+NetworkError or InvalidStateError), `ts/rpos-printer.ts` rethrows it as `UsbHeld`; Settings then says Windows is using the
+printer (`rpos_config_direct_status_usb_held`) or, elsewhere, that another program is (`..._usb_busy`), not that the
+browser refused. A PC with no Bluetooth radio (`NotFoundError: Bluetooth adapter not available.`, or
+`navigator.bluetooth.getAvailability()` false) gets `..._no_bluetooth`.
+
 ### Android
 
 Chrome: **Bluetooth LE** (Connect by Bluetooth, location permission may be asked by Android) or **USB OTG** with

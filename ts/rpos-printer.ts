@@ -53,9 +53,20 @@
     var set = function (s: string, error?: string) { state = s; lastError = error || ''; changed(); };
 
     // ----------------------------------------------------------------- USB
+    var HELD = ['SecurityError', 'NetworkError', 'InvalidStateError', 'NotAllowedError'];
+    var held = function (e: Any): Any {
+        if (!e || HELD.indexOf(e.name) < 0) { return e; }
+        var err = new Error(e.name + ': ' + String(e.message || '')) as Any;
+        err.name = 'UsbHeld';
+        return err;
+    };
     var usbClaim = async function (device: Any) {
-        if (!device.opened) { await device.open(); }
-        if (device.configuration === null) { await device.selectConfiguration(1); }
+        // a failure here, after the person picked the device, is the system holding it (Windows' usbprint.sys, a Linux
+        // usblp or CUPS job), not a refusal by the browser: UsbHeld, so the page can say so (#402)
+        try {
+            if (!device.opened) { await device.open(); }
+            if (device.configuration === null) { await device.selectConfiguration(1); }
+        } catch (e) { throw held(e); }
         var found: Any = null;
         device.configuration.interfaces.forEach(function (iface: Any) {
             if (found) { return; }
@@ -66,7 +77,7 @@
             });
         });
         if (!found) { throw new Error('no printer interface'); }
-        await device.claimInterface(found.iface.interfaceNumber);
+        try { await device.claimInterface(found.iface.interfaceNumber); } catch (e) { throw held(e); }
         if (found.alt.alternateSetting !== 0) { await device.selectAlternateInterface(found.iface.interfaceNumber, found.alt.alternateSetting); }
         return found;
     };
@@ -115,7 +126,15 @@
         }
         if (!device) {
             if (!prompt) { throw new Error('needs a tap'); }
-            device = await nav.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES });
+            var radio = true;
+            try { if (nav.bluetooth.getAvailability) { radio = (await nav.bluetooth.getAvailability()) !== false; } } catch (e) { radio = true; }
+            if (!radio) { var none = new Error('Bluetooth is not available') as Any; none.name = 'NoBluetooth'; throw none; }
+            try {
+                device = await nav.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES });
+            } catch (e) {
+                if (noRadio(e)) { var gone = new Error(String((e as Any).message || 'Bluetooth adapter not available')) as Any; gone.name = 'NoBluetooth'; throw gone; }
+                throw e;
+            }
         }
         var server = await device.gatt.connect();
         var char = await bleChar(server);
@@ -156,7 +175,16 @@
     };
     var serialSend = async function (saved: Saved | null, bytes: Uint8Array, prompt: boolean, onStart?: () => void): Promise<Saved> {
         var port = await serialFind(saved, prompt);
-        await port.open({ baudRate: SERIAL_BAUD });
+        // a port that won't open (a ttyS or COM port with nothing on it, one another program holds): SerialOpen (#402)
+        try { await port.open({ baudRate: SERIAL_BAUD }); } catch (err: Any) {
+            var e = err;
+            if (e && (e.name === 'NetworkError' || e.name === 'InvalidStateError')) {
+                var shut = new Error(e.name + ': ' + String(e.message || '')) as Any;
+                shut.name = 'SerialOpen';
+                throw shut;
+            }
+            throw e;
+        }
         if (onStart) { onStart(); }
         try {
             var writer = port.writable.getWriter();
@@ -180,7 +208,30 @@
     };
 
     var message = function (e: Any): string { return e && e.name ? e.name + (e.message ? ': ' + e.message : '') : String(e); };
-    var refused = function (e: Any): boolean { return !!e && (e.name === 'NotFoundError' || e.name === 'NotAllowedError' || e.name === 'AbortError') && /chosen|cancel|denied|dismiss|permission|select|gesture|user/i.test(String(e.message || '')); };
+    /** No Bluetooth radio, or it is off: Chrome rejects requestDevice with NotFoundError "Bluetooth adapter not available." */
+    var noRadio = function (e: Any): boolean {
+        return !!e && (e.name === 'NoBluetooth' || (e.name === 'NotFoundError' && /adapter/i.test(String(e.message || ''))));
+    };
+    var windows = function (): boolean {
+        var ua = nav.userAgentData && nav.userAgentData.platform;
+        return ua ? ua === 'Windows' : /Windows/.test(String(navigator.userAgent || ''));
+    };
+    var refused = function (e: Any): boolean { return !noRadio(e) && !!e && (e.name === 'NotFoundError' || e.name === 'NotAllowedError' || e.name === 'AbortError') && /chosen|cancel|denied|dismiss|permission|select|gesture|user/i.test(String(e.message || '')); };
+
+    /**
+     * Which words a failure gets (the settings section's data-* names): usb_held (Windows owns the USB printer),
+     * usb_busy (another program does), no_bluetooth, cancelled (nothing was chosen), denied (a permission), error
+     */
+    var reason = function (e: Any): string {
+        var name = e && e.name ? String(e.name) : '', why = e && e.message ? String(e.message) : '';
+        if (name === 'SerialOpen') { return 'serial_open'; }
+        if (name === 'UsbHeld') { return windows() ? 'usb_held' : 'usb_busy'; }
+        if (noRadio(e)) { return 'no_bluetooth'; }
+        if (name === 'SecurityError') { return 'denied'; }
+        if (refused(e)) { return /permission|denied|allowed/i.test(why) ? 'denied' : 'cancelled'; }
+        if (name === 'NotAllowedError') { return 'denied'; }
+        return 'error';
+    };
 
     var bytesFor = function (blocks: RposBlock[], logo?: RposBitmap | null): Uint8Array {
         return window.RposEscpos!.encode(blocks, { paper: paper(), cut: cut(), logo: logo || null });
@@ -234,7 +285,16 @@
     var failed = function (e: Any) {
         var page = document.querySelector('[data-rpos-direct-failed]');
         var words = (page && page.getAttribute('data-rpos-direct-failed')) || 'Could not print straight to the printer.';
-        var text = words + ' (' + message(e) + ')';
+        var why = reason(e);
+        // the page's own lines for these reasons (data-rpos-direct-reasons: JSON, in the shop's language); English only if it has none
+        var lines: Any = {};
+        try { lines = JSON.parse((page && page.getAttribute('data-rpos-direct-reasons')) || '{}') || {}; } catch (x) { lines = {}; }
+        var hint = typeof lines[why] === 'string' ? lines[why] as string : '';
+        if (!hint) {
+            hint = why === 'usb_held' ? 'Windows is using this USB printer; use Bluetooth or the Windows app' : why === 'usb_busy' ? 'another program is using this USB printer'
+                : why === 'no_bluetooth' ? 'this device has no Bluetooth, or it is off' : why === 'serial_open' ? 'that port did not open; pick the printer by its own name' : '';
+        }
+        var text = hint && typeof lines[why] === 'string' ? words + ' ' + hint : words + ' (' + (hint || message(e)) + ')';
         if (window.rposToast) { window.rposToast(text, 'danger'); } else { banner(text); }
     };
 
@@ -327,6 +387,7 @@
             return false;
         },
         refused: refused,
+        reason: reason,
         /** Choose a printer (a tap): the browser's own list; the link is opened and closed again, nothing is printed */
         connect: async function (kind: Kind) {
             return sendBytes(new Uint8Array(0), true, kind);
