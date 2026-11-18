@@ -147,7 +147,7 @@ final class Run
         $emit = static function (array $line) use ($write): void {
             $write(json_encode($line, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
         };
-        $ctx = new Context($p['params'], $p['payload'], $p['checkpoint'], $p['deadline'], $emit, $p['shop']);
+        $ctx = new Context($p['params'], $p['payload'], $p['checkpoint'], $p['deadline'], $emit, $p['shop'], $p['job_id'] ?? '', $p['lease'] ?? '');
         try {
             $r = ($p['entry']['run'])($ctx);
         } catch (\Throwable $e) {
@@ -157,6 +157,11 @@ final class Run
                 flock($h, LOCK_UN);
                 fclose($h);
             }
+        }
+        if (!empty($r['detached'])) {
+            // a detached job: the tool goes on in its own session and Detached reports it (once) when it is done; this
+            // stream ends WITHOUT a result, so Flow keeps the lease until the job's deadline (PROTOCOL §2)
+            return ['type' => 'detached'];
         }
         $ok = (bool) ($r['ok'] ?? false);
         $error = (string) ($r['error'] ?? '');
