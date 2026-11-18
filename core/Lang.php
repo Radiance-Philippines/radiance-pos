@@ -65,6 +65,31 @@ final class Lang
     }
 
     /**
+     * $fn run with every line in $code (every file loaded so far loaded again in it, and any $fn loads), then the page's
+     * own language and lines back as they were: a printout in its own language on a page in another (the receipts print
+     * in English, owner 2026-11-18, #404)
+     *
+     * @template T
+     * @param callable(): T $fn
+     * @return T
+     */
+    public static function within(string $code, callable $fn): mixed
+    {
+        $saved = [self::$lines, self::$loaded, self::$code];
+        self::use($code);
+        self::$lines = [];
+        self::$loaded = [];
+        foreach (array_keys($saved[1]) as $file) {
+            self::load($file);
+        }
+        try {
+            return $fn();
+        } finally {
+            [self::$lines, self::$loaded, self::$code] = $saved;
+        }
+    }
+
+    /**
      * A line in a language other than the page's, the page's own left as it is (a phone alert in its person's language,
      * core/Push): language/<code>/<file>_lang.php over en-US's, filled as line() does
      */

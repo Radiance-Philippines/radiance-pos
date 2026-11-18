@@ -245,8 +245,8 @@ final class DiscountCoverageBooksTest extends TestCase
         $bir = Sales_print::bir($this->store, $shop, $id, ['customer_id' => 30, 'total' => Num::zero(), 'discount' => Num::zero()], true);
         $this->assertSame(['100', '80', '0', '12', '12'], [$bir['vat_sales']->text(), $bir['non_vat']->text(), $bir['zero_rated']->text(), $bir['vat']->text(), $bir['vat_exemption']->text()]);
 
-        $print = function (string $template, int $id): string {
-            AppConfig::set_all(['receipt_template' => $template, 'dateformat' => 'm/d/Y', 'timeformat' => 'h:i:s A', 'receipt_show_taxes' => '1'] + $this->config());
+        $print = function (string $template, int $id, array $more = []): string {
+            AppConfig::set_all($more + ['receipt_template' => $template, 'dateformat' => 'm/d/Y', 'timeformat' => 'h:i:s A', 'receipt_show_taxes' => '1'] + $this->config());
             $register = new Register($this->store, 1, new DateTimeImmutable('2026-07-01 12:00:00'));
             $sale = $this->store->rows('sales', ['sale_id' => $id])[0];
             $r = (new Sales_receipt($this->db, $this->store, $register, 1))->data($register->receipt($id), $sale, (string) $sale['sale_time'], 1);
@@ -260,9 +260,16 @@ final class DiscountCoverageBooksTest extends TestCase
         $this->assertStringContainsString('Ascof [SC]', $default);
         $this->assertStringNotContainsString('Chips [SC]', $default);
         $this->assertStringContainsString('[SC] = with the SC discount; the other items at their own price, with VAT.', $default);
-        $this->assertStringContainsString('VAT-Exempt Sales: ₱80.00', $default);
-        $this->assertStringContainsString('VAT Exemption: ₱12.00', $default);
+        // C1 (#404): a VAT shop's default receipt breaks the VAT down under CHANGE, the exempt sales and the exemption in it
+        // (the special block keeps only its note)
+        $this->assertStringContainsString('CHANGE ₱0.00 VATable Sales ₱100.00 VAT Amount (12%) ₱12.00 VAT-Exempt Sales ₱80.00 Zero-Rated Sales ₱0.00 VAT Exemption ₱12.00', $default);
+        $this->assertStringNotContainsString('VAT-Exempt Sales:', $default);
         $this->assertStringContainsString('SC Discount', $default, 'the covered line names its code');
+        // a non-VAT shop's default receipt: no breakdown; the special block says what the discount was on, as before
+        $non_vat = $print('receipt_default', $id, ['bir_vat_status' => 'non_vat']);
+        $this->assertStringNotContainsString('VATable Sales', $non_vat);
+        $this->assertStringContainsString('VAT-Exempt Sales: ₱80.00', $non_vat);
+        $this->assertStringContainsString('VAT Exemption: ₱12.00', $non_vat);
         foreach (['receipt_short', 'receipt_tablet_long', 'receipt_tablet_short', 'receipt_bir'] as $template) {
             $html = $print($template, $id);
             $this->assertStringContainsString('Ascof [SC]', $html, $template);

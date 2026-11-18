@@ -196,6 +196,27 @@ Biogesic 500mg
 CHANGE                    P13.50
 ```
 
+The default receipt (C1 since #404, `modules/sales/views/receipt_default.php`) is a table of two columns (three with
+the taxed mark), so `first` is the paper less the longest amount and every amount ends in the same column. Its
+indents are `&nbsp;` (U+00A0 prints as a space and is not collapsed), and "TOTAL&nbsp; n Items" keeps its two spaces:
+
+```
+--------------------------------
+Mefenamic Acid 500mg Capsule
+  8 x P8.00             P64.00 T
+Losartan Potassium 50mg Tablet
+  35 x P14.00          P490.00
+--------------------------------
+TOTAL  2 Items         P554.00
+GCASH                  P554.00
+CHANGE                   P0.00
+--------------------------------
+VATable Sales           P57.14
+VAT Amount (12%)         P6.86
+VAT-Exempt Sales       P490.00
+Zero-Rated Sales         P0.00
+```
+
 ## 3. Sending: what each transport does
 
 `ts/rpos-printer.ts`. The bytes are cut into chunks and sent in order; nothing is retried except where said.
