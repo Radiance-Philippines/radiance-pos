@@ -8,7 +8,10 @@
 #   fetch  (posv3git, read token)   main and the deploy tip into a mirror; the sha must be on main
 #   build  (posv3ci, no token)      report engine, checks, release tree, the commit in a bundle (it cannot push)
 #   push   (posv3git, write token)  checks the bundle (one commit on the deploy tip, exact message, author, sha on main)
-#                                   and pushes it to refs/heads/deploy, fast-forward only, nothing else
+#                                   and pushes it to refs/heads/deploy, fast-forward only, nothing else; then creates the
+#                                   GitHub Release v<version> (YYYY.MM.DD.N, assigned here under the mirror lock,
+#                                   radiance-flow#32) through the REST API; outputs version and release_url (empty if
+#                                   nothing was pushed)
 # The write token exists only for the push step, on a run from the default branch.
 #
 # Pushes queue and never run twice at once: build takes a lock on ribs02, so a second push waits for the first. `unique`
@@ -50,5 +53,7 @@ steps:
     timeout: 600
     retries: 0
 outputs:
+  version: ${{ steps.push.outputs.version }}
+  release_url: ${{ steps.push.outputs.release_url }}
   release_commit: ${{ steps.push.outputs.release_commit }}
   rel_sha7: ${{ steps.push.outputs.rel_sha7 }}

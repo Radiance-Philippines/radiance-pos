@@ -41,7 +41,12 @@
                 </span>
             </span>
         </a>
-        <p class="radiance-footer-text"><strong>&copy; <?php echo date('Y'); ?> · Radiance POS · V<?php echo rpos_e(explode('.', RPOS_VERSION)[0]); ?></strong><?php
+        <p class="radiance-footer-text"><strong>&copy; <?php echo date('Y'); ?> · Radiance POS · V<?php echo rpos_e(explode('.', RPOS_VERSION)[0]); ?><?php
+        // the release's version (radiance-flow#32, \Radiance\Release): "V3 · 2026.11.18.1"; an older release shows what it did
+        $rpos_release_version = \Radiance\Release::version();
+        if ($rpos_release_version !== null) {
+            echo ' · ' . rpos_e($rpos_release_version);
+        } ?></strong><?php
         // the "BIR Compliant" badge (#100, Templates::bir_badge): earned, or "N to fix" for who may fix it
         if (!empty($rpos_bir_badge)) {
             \Radiance\Lang::load('rpos_setup');

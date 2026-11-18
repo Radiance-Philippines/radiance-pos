@@ -124,12 +124,11 @@ class Activity_log extends Trongate
         return $config;
     }
 
-    /** "Radiance POS 3.5.1 (release abc123)": what the printout says it was made with (Annex B 4) */
+    /** "Radiance POS 3.5.1 (release abc123, version 2026.11.18.4)": what the printout says it was made with (Annex B 4) */
     private function software(): string
     {
-        $build = is_file(APPPATH . 'public/build.txt') ? trim((string) strtok((string) file_get_contents(APPPATH . 'public/build.txt', false, null, 0, 200), "\n")) : '';
 
-        return rpos_product() . ' ' . (defined('RPOS_VERSION') ? RPOS_VERSION : '') . ($build !== '' ? ' (release ' . $build . ')' : '');
+        return rpos_product() . ' ' . (defined('RPOS_VERSION') ? RPOS_VERSION : '') . \Radiance\Release::note();
     }
 
     private function filters(array $get): array
