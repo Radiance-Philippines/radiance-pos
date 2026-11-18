@@ -50,6 +50,7 @@ final class Handlers
         'posv3.demo.reset' => 'puts the demo shop back to its seeded self',
         'posv3.shop.list' => 'lists the shops on this server (what the per-shop jobs are run for)',
         'posv3.iam-send' => 'sends sign-ins and changes to Radiance ID (and the ones that could not be sent at once)',
+        'posv3.config.apply' => 'writes the settings Radiance Flow keeps (today: the email/SMTP account) into run/config for every shop or one shop',
         'flow.selftest' => 'a test job: logs, a checkpoint and an echo, to prove Flow can reach this server',
         'flow.probe' => 'a test job: holds the request open to see how long this host allows it',
         'flow.probe-report' => 'reports what a probe recorded and what this host\'s PHP offers',
@@ -168,6 +169,12 @@ final class Handlers
                 // it goes on in its own session and the reporter sends Work/Complete when it is done (core/Flow/Detached)
                 'script' => 'tools/iam-send.php (detached)', 'params' => [], 'per_shop' => false, 'heavy' => false, 'locks' => [], 'detached' => true,
                 'run' => static fn (Context $c): array => Detached::run($c, $home, $config, $script('canary', 'tools/iam-send.php', []), $php(), $line('canary', 'tools/flow-detached.php')),
+            ],
+            'posv3.config.apply' => [
+                // #411: Flow's Secrets & Variables become run/config/posv3.json (no shop) or shops/<slug>.json, the files
+                // core/DeployedConfig reads. The whole file is replaced; no value is ever logged or returned (core/Flow/ConfigApply)
+                'script' => '(built in) run/config/posv3.json | run/config/shops/<slug>.json', 'params' => ConfigApply::params(), 'per_shop' => true, 'heavy' => false, 'locks' => [],
+                'run' => static fn (Context $c): array => ConfigApply::run($c, $home),
             ],
             'flow.selftest' => [
                 'script' => '(built in)', 'params' => ['msg' => ['pattern' => '^[\x20-\x7e]{0,200}$', 'required' => false]], 'per_shop' => false, 'heavy' => false, 'locks' => [],

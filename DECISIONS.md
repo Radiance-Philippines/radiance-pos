@@ -702,6 +702,47 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   that shop's line into their `index.json` (under a lock of their own), so the admin's list is current without walking every shop.
   Without `shop` the handlers run `--all --stale 3600` as before.
 
+## `posv3.config.apply`: Flow's Secrets & Variables become the shops' settings (owner, 2026-11-19: "paki prioritize ng smtp sa secrets"; #411)
+- **What it does** (`core/Flow/ConfigApply.php`, allow-listed in `Handlers`; role: "writes the settings Radiance Flow keeps (today: the
+  email/SMTP account) into run/config for every shop or one shop"): writes the files `core/DeployedConfig` reads (#393/#412),
+  `<home>/run/config/posv3.json` (no `shop`) or `<home>/run/config/shops/<slug>.json` (`shop` = the slug), `{"version": 1, ...}`, mode
+  0600 (made 0600 before any byte is in it), folders 0700, temp file in the same folder, fsync, rename. Nothing else is touched; never `public/`.
+- **Params** (all strings, as Flow sends them): `shop` (optional, `^[a-z0-9_-]{1,64}$`), `smtp_host`, `smtp_port`, `smtp_crypto`
+  (`ssl|tls|none`), `smtp_user`, `smtp_pass`, `smtp_from`, `smtp_from_name`, and `forget` (`"1"`). Every value is checked by
+  `DeployedConfig::accept()`, the reader's own rules, so a file this job writes is never one the reader would half ignore. An unknown param
+  is refused (422). An empty param means "not set": its key is left out. No key at all is refused.
+- **Replace, never merge**: the file is Flow's whole desired state for that layer; a key not given this time is gone from it.
+  `forget: "1"` (with no settings) removes that layer's file, so a shop falls back to the layer below.
+- **Names only**: outputs `written` (path under home), `keys` (comma-separated names), `version`; `forget` gives `removed` and `version`. The
+  `smtp_pass` value is in no output, NDJSON line, error ("smtp_pass is not valid") or `error_log`. Refusals are `no_retry`. The job is per shop for
+  its lock (`flow-posv3.config.apply[-<slug>].lock`).
+- **The pipeline** Flow stores as `posv3-config` (checked with radiance-flow's `parse` and `validate`; `${{ secrets.X }}` and `${{ vars.X }}`
+  fill in only when the job goes to the runner; run it with `shop` empty for every shop, or `demo` first):
+```yaml
+name: posv3-config
+description: Writes the email (SMTP) settings from Flow's Secrets & Variables into POS v3's run/config
+params:
+  shop: { type: string, default: "", pattern: '^([a-z0-9_-]{1,64})?$', description: "one shop's slug; empty = every shop (posv3.json)" }
+steps:
+  apply:
+    job: posv3.config.apply
+    queue: posv3
+    runs_on: [pos]
+    retries: 2
+    timeout: 60
+    unique: "posv3-config-${{ params.shop }}"
+    with:
+      shop: "${{ params.shop }}"
+      smtp_host: "${{ vars.SMTP_HOST }}"
+      smtp_port: "${{ vars.SMTP_PORT }}"
+      smtp_crypto: "${{ vars.SMTP_CRYPTO }}"
+      smtp_user: "${{ vars.SMTP_USER }}"
+      smtp_pass: "${{ secrets.SMTP_PASSWORD }}"
+      smtp_from: "${{ vars.SMTP_FROM }}"
+```
+  `queue: posv3` and `runs_on: [pos]` are how the stored POS v3 pipelines name them (`runs_on: [pos, hostinger]` also validates, but the job
+  would go to the `default` queue without `queue:`). `smtp_from_name` is optional: add `smtp_from_name: "${{ vars.SMTP_FROM_NAME }}"` once that variable is set.
+
 ## Detached Flow jobs: the Radiance ID sender moves from the Hostinger cron to Flow (owner ruling 2026-11-18; #405)
 - A handler entry with `"detached": true` (today only `posv3.iam-send`) is never stopped at the request's deadline (a Radiance ID
   step cut back halfway). `/_flow/run` starts `tools/flow-detached.php` (the wrapper) in its own session (`setsid` when the host has
