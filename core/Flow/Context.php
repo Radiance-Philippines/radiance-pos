@@ -23,7 +23,9 @@ final class Context
         private readonly string $checkpoint,
         private readonly int $deadline,
         private $emit,
-        private readonly string $shop = ''
+        private readonly string $shop = '',
+        private readonly string $jobId = '',
+        private readonly string $lease = ''
     ) {
     }
 
@@ -79,6 +81,18 @@ final class Context
     public function deadline(): int
     {
         return $this->deadline;
+    }
+
+    /** The job's id (Flow's), for a detached job's late Work/Complete */
+    public function jobId(): string
+    {
+        return $this->jobId;
+    }
+
+    /** The attempt's lease (Flow's), for a detached job's late Work/Complete */
+    public function lease(): string
+    {
+        return $this->lease;
     }
 
     public function shop(): string
