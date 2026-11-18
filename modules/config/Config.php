@@ -1227,20 +1227,35 @@ class Config extends Trongate
                 'seats' => ['title' => $L('rpos_mesa_col_seats'), 'value' => static fn (array $r): string => (int) $r['seats'] > 0 ? (string) (int) $r['seats'] : $dash],
                 'shape' => ['title' => $L('rpos_mesa_col_shape'), 'value' => static fn (array $r): string => rpos_e($L('rpos_mesa_shape_' . $r['shape']))],
                 'state' => ['title' => $L('rpos_mesa_col_status'), 'value' => static fn (array $r): string => rpos_e($L((int) $r['deleted'] === 1 ? 'rpos_table_status_archived' : 'rpos_table_status_active'))],
-                'edit' => [
+                // one right-aligned actions cell: Edit, Move to area (only offered in a phone's action sheet) and Archive / Restore
+                'actions' => [
                     'title' => '',
                     'card' => 'open',
-                    'value' => static fn (array $r): string => (int) $r['deleted'] === 1 ? '' : Table_list::dialog_link(rpos_url('config/mesa_table/' . (int) $r['dinner_table_id']), $L('rpos_mesa_edit_title', (string) $r['name']),
-                        rpos_icon('pencil') . rpos_e($L('rpos_mesa_edit')), ['submit' => $L('rpos_mesa_save')], 'button', 'tw-btn tw-btn-default tw-btn-sm modal-dlg'),
-                ],
-                'archive' => [
-                    'title' => '',
-                    'value' => static fn (array $r): string => (int) $r['deleted'] === 1
-                        ? '<button type="button" class="tw-btn tw-btn-default tw-btn-sm"' . $row_post('restore_mesa_tables', (int) $r['dinner_table_id']) . ' hx-confirm="' . rpos_e($L('rpos_table_confirm_restore')) . '">' . rpos_icon('archive-restore') . rpos_e($L('rpos_table_restore')) . '</button>'
-                        : '<button type="button" class="tw-btn tw-btn-default tw-btn-sm"' . $row_post('archive_mesa_tables', (int) $r['dinner_table_id']) . ' hx-confirm="' . rpos_e($L('rpos_mesa_archive_confirm', (string) $r['name'])) . '">' . rpos_icon('archive') . rpos_e($L('rpos_mesa_archive')) . '</button>',
+                    'value' => static function (array $r) use ($L, $row_post): string {
+                        $id = (int) $r['dinner_table_id'];
+                        $name = (string) $r['name'];
+                        if ((int) $r['deleted'] === 1) {
+                            $buttons = '<button type="button" class="tw-btn tw-btn-default tw-btn-sm"' . $row_post('restore_mesa_tables', $id) . ' hx-confirm="' . rpos_e($L('rpos_table_confirm_restore')) . '">' . rpos_icon('archive-restore') . rpos_e($L('rpos_table_restore')) . '</button>';
+                        } else {
+                            $buttons = Table_list::dialog_link(rpos_url('config/mesa_table/' . $id), $L('rpos_mesa_edit_title', $name),
+                                rpos_icon('pencil') . rpos_e($L('rpos_mesa_edit')), ['submit' => $L('rpos_mesa_save')], 'button', 'tw-btn tw-btn-default tw-btn-sm modal-dlg')
+                                . Table_list::dialog_link(rpos_url('config/mesa_move') . '?ids%5B%5D=' . $id, $L('rpos_mesa_move'),
+                                    rpos_icon('folder-input') . rpos_e($L('rpos_mesa_move')), ['submit' => $L('rpos_mesa_move')], 'button', 'tw-btn tw-btn-default tw-btn-sm modal-dlg rpos-sheet-only')
+                                . '<button type="button" class="tw-btn tw-btn-default tw-btn-sm"' . $row_post('archive_mesa_tables', $id) . ' hx-confirm="' . rpos_e($L('rpos_mesa_archive_confirm', $name)) . '">' . rpos_icon('archive') . rpos_e($L('rpos_mesa_archive')) . '</button>';
+                        }
+
+                        return '<div class="rpos-row-actions" data-rpos-more="' . rpos_e($L('rpos_mesa_actions', $name)) . '">' . $buttons . '</div>';
+                    },
                 ],
             ],
-            'card_line' => static fn (array $r): string => rpos_e(implode(' · ', array_filter([(string) ($r['area_name'] ?? ''), (int) $r['seats'] > 0 ? $L('rpos_mesa_seats_n', (string) (int) $r['seats']) : '']))),
+            // the phone card's one scan line: "Main hall · 4 seats · Square" (Archived only when it is)
+            'card_line' => static fn (array $r): string => rpos_e(implode(' · ', array_filter([
+                (string) ($r['area_name'] ?? ''),
+                (int) $r['seats'] > 0 ? $L('rpos_mesa_seats_n', (string) (int) $r['seats']) : '',
+                $L('rpos_mesa_shape_' . $r['shape']),
+                (int) $r['deleted'] === 1 ? $L('rpos_table_status_archived') : '',
+            ], static fn (string $part): bool => $part !== ''))),
+            'compact_cards' => true,
         ]);
     }
 

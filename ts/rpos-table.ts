@@ -186,6 +186,11 @@
         var cell = target.closest('[data-rpos-table] tbody td');
         if (!cell || target.closest('a, button, input, label, select, textarea, [role="button"]')) { return; }
         var row = cell.parentElement!;
+        // a compact phone card (Table_list 'compact_cards'): a tap opens the row's action sheet, the select box ticks it
+        if (carded.has(row as HTMLTableRowElement) && row.closest('[data-rpos-compact]')) {
+            sheet.open(row as HTMLTableRowElement);
+            return;
+        }
         var box = row.querySelector<HTMLInputElement>('input[name="ids[]"]');
         if (box) {
             box.checked = !box.checked;
@@ -726,6 +731,85 @@
     // their checkbox and links keep their state) come back when the window widens.
     var carded = new WeakMap<HTMLTableRowElement, Carded>();
 
+    // ---------------------------------------------------------------- the row action sheet (compact phone cards)
+    // A compact card (Table_list 'compact_cards') keeps its row's buttons hidden in the card; the ⋯ button or a tap on the
+    // card lifts those same buttons (so their htmx and dialog wiring stays) into one bottom sheet, titled with the row's
+    // name, and puts them back when it closes: a tap on a button, the backdrop, Escape, or new rows swapped in.
+    var sheet = (function () {
+        var wrap: HTMLElement | null = null;
+        var current: { row: HTMLTableRowElement; holder: HTMLElement; opener: Element | null } | null = null;
+
+        var build = function () {
+            wrap = document.createElement('div');
+            wrap.className = 'rpos-sheet-wrap';
+            wrap.hidden = true;
+            wrap.innerHTML = '<div class="rpos-sheet-backdrop" data-rpos-sheet-close></div>'
+                + '<div class="rpos-sheet" role="dialog" aria-modal="true" tabindex="-1">'
+                + '<span class="rpos-sheet-grab" aria-hidden="true"></span><p class="rpos-sheet-title"></p><div class="rpos-sheet-list"></div></div>';
+            document.body.appendChild(wrap); // inside <body>: its hx-headers carry the CSRF token
+            wrap.addEventListener('click', function (event) {
+                var target = event.target as Element;
+                if (target.closest('[data-rpos-sheet-close]')) { close(); return; }
+                // a tap on one of the actions: the button does its own thing first (a dialog, a confirm), then the sheet goes
+                if (target.closest('.rpos-sheet-list button, .rpos-sheet-list a')) { window.setTimeout(function () { close(); }, 0); }
+            });
+            return wrap;
+        };
+
+        var open = function (row: HTMLTableRowElement) {
+            var holder = row.querySelector<HTMLElement>('.rpos-card-actions');
+            if (!holder || holder.children.length === 0) { return; }
+            var box = wrap || build();
+            if (current) { close(); }
+            var opener = row.querySelector('[data-rpos-row-more]');
+            var name = row.querySelector('.card-view-headline .card-view-value');
+            var more = holder.querySelector<HTMLElement>('[data-rpos-more]');
+            box.querySelector('.rpos-sheet-title')!.textContent = name ? name.textContent!.trim() : '';
+            box.querySelector('.rpos-sheet')!.setAttribute('aria-label', more ? more.getAttribute('data-rpos-more')! : '');
+            var list = box.querySelector('.rpos-sheet-list')!;
+            while (holder.firstChild) { list.appendChild(holder.firstChild); }
+            current = { row: row, holder: holder, opener: opener };
+            box.hidden = false;
+            document.documentElement.classList.add('rpos-sheet-open');
+            var first = list.querySelector<HTMLElement>('button:not([disabled]), a');
+            window.requestAnimationFrame(function () { box.classList.add('is-open'); if (first) { first.focus(); } });
+        };
+
+        var close = function (row?: HTMLTableRowElement) {
+            if (!current || !wrap || (row && current.row !== row)) { return; }
+            var list = wrap.querySelector('.rpos-sheet-list')!;
+            while (list.firstChild) { current.holder.appendChild(list.firstChild); }
+            wrap.classList.remove('is-open');
+            wrap.hidden = true;
+            document.documentElement.classList.remove('rpos-sheet-open');
+            var opener = current.opener as HTMLElement | null;
+            current = null;
+            if (opener && document.body.contains(opener) && !document.querySelector('dialog[open]')) { opener.focus(); }
+        };
+
+        document.addEventListener('click', function (event) {
+            var button = (event.target as Element | null) && (event.target as Element).closest ? (event.target as Element).closest('[data-rpos-row-more]') : null;
+            var row = button && button.closest('tr');
+            if (row) { open(row as HTMLTableRowElement); }
+        });
+        document.addEventListener('keydown', function (event) {
+            if (!current || !wrap) { return; }
+            if (event.key === 'Escape') { event.stopPropagation(); close(); return; }
+            if (event.key === 'Tab') {
+                var items = Array.prototype.slice.call(wrap.querySelectorAll('.rpos-sheet-list button:not([disabled]), .rpos-sheet-list a')) as HTMLElement[];
+                if (items.length === 0) { return; }
+                var at = items.indexOf(document.activeElement as HTMLElement);
+                var next = event.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : (at === items.length - 1 ? 0 : at + 1);
+                event.preventDefault();
+                items[next].focus();
+            }
+        }, true);
+        // the rows are about to be replaced: the buttons go back first
+        document.addEventListener('htmx:beforeSwap', function () { close(); });
+
+        return { open: open, close: close };
+    })();
+
     var cardTitles = function (grid: HTMLTableElement) {
         var titles: { [field: string]: string } = {};
         each(grid.tHead ? grid.tHead.querySelectorAll('th[data-col]') : [], function (th) {
@@ -753,8 +837,18 @@
         var views = document.createElement('div');
         td.colSpan = span;
         views.className = 'card-views';
+        var compact = !!row.closest('[data-rpos-compact]');
         cells.forEach(function (cell) {
-            if (cell.getAttribute('data-card') === 'line') { return; }
+            if (cell.getAttribute('data-card') === 'line') {
+                // a compact card's one muted scan line (the cell stays where it is: it comes back with the row)
+                if (compact && cell.textContent!.trim() !== '') {
+                    var line = document.createElement('div');
+                    line.className = 'card-view card-view-line';
+                    line.textContent = cell.textContent!.trim();
+                    views.appendChild(line);
+                }
+                return;
+            }
             var view = document.createElement('div');
             var holder: HTMLElement = view;
             if (cell.classList.contains('bs-checkbox')) {
@@ -762,6 +856,8 @@
             } else {
                 var field = cell.getAttribute('data-col') || '';
                 var title = titles[field] || '';
+                // compact: only the headline and the actions; every other field's cell stays out of the card
+                if (compact && title !== '' && field !== headline) { return; }
                 view.className = 'card-view' + (field === headline ? ' card-view-headline' : '') + (title === '' ? ' card-view-action' : '');
                 // the column chooser's rule hides it with its cell ([data-col])
                 view.setAttribute('data-col', field);
@@ -774,6 +870,26 @@
                     view.appendChild(label);
                     view.appendChild(holder);
                 }
+            }
+            if (compact && !cell.classList.contains('bs-checkbox') && (titles[cell.getAttribute('data-col') || ''] || '') === '') {
+                // the actions wait, hidden, in the card; the ⋯ button opens them in the bottom sheet
+                holder = document.createElement('div');
+                holder.className = 'rpos-card-actions';
+                holder.hidden = true;
+                view.appendChild(holder);
+                while (cell.firstChild) { holder.appendChild(cell.firstChild); }
+                var more = holder.querySelector<HTMLElement>('[data-rpos-more]');
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'rpos-row-more';
+                button.setAttribute('data-rpos-row-more', '');
+                button.setAttribute('aria-haspopup', 'dialog');
+                button.setAttribute('aria-label', more ? more.getAttribute('data-rpos-more')! : '');
+                button.innerHTML = '<span class="glyphicon glyphicon-option-horizontal rpos-icon" aria-hidden="true"></span>';
+                view.appendChild(button);
+                moved.push([cell, holder]);
+                views.appendChild(view);
+                return;
             }
             while (cell.firstChild) { holder.appendChild(cell.firstChild); }
             moved.push([cell, holder]);
@@ -788,6 +904,7 @@
     var fromCard = function (row: HTMLTableRowElement) {
         var saved = carded.get(row);
         if (!saved) { return; }
+        sheet.close(row);
         saved.moved.forEach(function (pair) {
             while (pair[1].firstChild) { pair[0].appendChild(pair[1].firstChild); }
         });

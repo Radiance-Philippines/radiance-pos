@@ -42,6 +42,7 @@ $lang["rpos_mesa_edit_title"] = "I-edit ang %s";
 $lang["rpos_mesa_archive"] = "I-archive";
 $lang["rpos_mesa_archive_confirm"] = "I-archive ang %s? Mananatili ang mga benta nito, at maibabalik ito mula sa Naka-archive.";
 $lang["rpos_mesa_move"] = "Ilipat sa area";
+$lang["rpos_mesa_actions"] = "Mga aksyon para sa %s";
 $lang["rpos_mesa_move_lead"] = "Ilipat ang %s piniling Mesa sa isang area. Mapupunta sila sa dulo ng pagkakasunod-sunod nito.";
 $lang["rpos_mesa_moved"] = "Nailipat: %s.";
 $lang["rpos_mesa_rename"] = "Palitan ang pangalan";

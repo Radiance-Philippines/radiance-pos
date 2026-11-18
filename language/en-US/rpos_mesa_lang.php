@@ -42,6 +42,7 @@ $lang["rpos_mesa_edit_title"] = "Edit %s";
 $lang["rpos_mesa_archive"] = "Archive";
 $lang["rpos_mesa_archive_confirm"] = "Archive %s? Its sales stay, and you can restore it from Archived.";
 $lang["rpos_mesa_move"] = "Move to area";
+$lang["rpos_mesa_actions"] = "Actions for %s";
 $lang["rpos_mesa_move_lead"] = "Move the %s ticked Mesa to one area. They go last in its order.";
 $lang["rpos_mesa_moved"] = "Moved: %s.";
 $lang["rpos_mesa_rename"] = "Rename";

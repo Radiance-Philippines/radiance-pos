@@ -96,7 +96,7 @@ class Items extends Trongate
                     'value' => fn (array $r): string => Table_list::dialog_link(rpos_url('items/view/' . (int) $r['item_id']), 'Update Item', '<span class="glyphicon glyphicon-edit"></span>', ['submit' => 'Submit']),
                 ],
             ],
-            'card_line' => fn (array $r): string => rpos_e(\Radiance\Money::format((int) $r['unit_price'])),   // optional: a one-line summary (HTML), not drawn (the card view shows the columns)
+            'card_line' => fn (array $r): string => rpos_e(\Radiance\Money::format((int) $r['unit_price'])),   // optional: a one-line summary (HTML), not drawn (the card view shows the columns), unless 'compact_cards'
         ]);
     }
 }
@@ -108,6 +108,11 @@ the cell), `card` (the cell's `data-card`: `action` for an untitled column, `ope
 picks its headline and buttons itself), `class`, `switchable`
 (in the column chooser; default true for titled columns), `sortable` (default: the key is in the query's
 `sortable`; a column can only sort if the query allows it).
+
+`compact_cards => true` (Settings > Table): a phone card is the headline, `card_line` as one muted line and a
+select box; the other columns stay out of the card. The untitled column's buttons (put them in a
+`<div class="rpos-row-actions" data-rpos-more="Actions for X">`) open in a bottom sheet from the card's ⋯ button or a tap
+on the card; on a laptop and a tablet they stay in the row, right-aligned.
 
 ### The toolbar
 
