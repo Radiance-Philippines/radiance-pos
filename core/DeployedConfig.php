@@ -212,7 +212,7 @@ final class DeployedConfig
                 $problems[] = 'unknown key ' . self::key_name($key);
                 continue;
             }
-            $accepted = self::accept(self::KEYS[$key], $value);
+            $accepted = self::check(self::KEYS[$key], $value);
             if ($accepted === null) {
                 $problems[] = 'invalid value for ' . $key;
                 continue;
@@ -226,7 +226,30 @@ final class DeployedConfig
         return $out;
     }
 
-    private static function accept(string $type, mixed $value): string|int|null
+    /** @return list<string> the file keys a writer may give (the writer, posv3.config.apply, refuses any other) */
+    public static function key_names(): array
+    {
+        return array_keys(self::KEYS);
+    }
+
+    /**
+     * What the reader would accept for a key given as text (a writer's parameter, #411), by the very rules read() applies:
+     * the value in its file form (smtp_port an int, smtp_from trimmed), null when the key is unknown or the value refused.
+     */
+    public static function accept(string $key, string $raw): string|int|null
+    {
+        $type = self::KEYS[$key] ?? null;
+        if ($type === null) {
+            return null;
+        }
+        if ($type === 'port') {
+            return preg_match('/^[0-9]{1,5}$/D', $raw) === 1 ? self::check($type, (int) $raw) : null;
+        }
+
+        return self::check($type, $raw);
+    }
+
+    private static function check(string $type, mixed $value): string|int|null
     {
         switch ($type) {
             case 'port':
