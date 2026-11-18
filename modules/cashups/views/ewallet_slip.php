@@ -18,6 +18,7 @@ $rpos_void = $entry['voided_at'] !== null;
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <title><?php echo rpos_e(($shop !== '' ? $shop . ' | ' : '') . 'E-WALLET SERVICE SLIP'); ?></title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght;500;600;700&display=swap">
     <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/radiance-base.css')); ?>">
     <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-icons.css')); ?>">
     <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/tailwind.css')); ?>">

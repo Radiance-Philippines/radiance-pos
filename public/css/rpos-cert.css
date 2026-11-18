@@ -69,7 +69,7 @@
 #rpos .rpos-cert-result .rpos-cert-list { display: inline-grid; text-align: left; }
 
 /* the certificate (its own page) */
-.rpos-cert-paper-body { margin: 0; padding: 24px; background: #f4f1ea; font-family: "Source Sans 3", "Source Sans Pro", system-ui, sans-serif; color: #1f2937; }
+.rpos-cert-paper-body { margin: 0; padding: 24px; background: #f4f1ea; font-family: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #1f2937; }
 .rpos-cert-paper-print { max-width: 1000px; margin: 0 auto 12px; text-align: right; }
 .rpos-cert-paper-print button { padding: 8px 18px; font: inherit; font-weight: 600; color: #fff; background: #d97706; border: 0; border-radius: 999px; cursor: pointer; }
 .rpos-cert-paper { position: relative; max-width: 1000px; aspect-ratio: 297 / 210; margin: 0 auto; padding: 56px 64px; box-sizing: border-box; text-align: center; background: radial-gradient(ellipse at 50% 0%, #fff7e0 0%, #fff 55%); border: 2px solid #f5c66b; border-radius: 28px; box-shadow: inset 0 0 0 10px #fffaf0, inset 0 0 0 12px #fde7b0, 0 20px 50px -20px rgba(120, 53, 15, .35); }
