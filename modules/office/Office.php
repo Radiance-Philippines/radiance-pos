@@ -29,6 +29,7 @@ class Office extends Trongate
         \Radiance\Lang::load('rpos_phones');
         \Radiance\Lang::load('rpos_timesheet');
         \Radiance\Lang::load('rpos_devices');
+        \Radiance\Lang::load('rpos_hooks');
         $this->templates->radiance([
             'title' => \Radiance\Lang::line('module_office'),
             'view_module' => 'office',
@@ -42,6 +43,8 @@ class Office extends Trongate
             'phones' => Phones::may($db, $person_id),
             // the PCs paired with the shop (radiance-pos-apps#6): the same people
             'devices' => \Radiance\Sync\Devices::may($db, $person_id),
+            // the shop's incoming webhooks (#382): the same people, whoever has the Employees permission
+            'webhooks' => \Radiance\Hooks\Hooks::may($db, $person_id),
             // the time clock's timesheet (#173): the same people, while the shop's time clock is on (#210)
             'timesheet' => Timesheet::may($db, $person_id) && \Radiance\TimeClock::on($db),
         ]);

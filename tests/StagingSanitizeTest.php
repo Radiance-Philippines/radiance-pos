@@ -104,6 +104,11 @@ final class StagingSanitizeTest extends TestCase
         $db->exec("INSERT INTO rpos_web_passes (token_hash, person_id, device_id, created_at, expires_at) VALUES ('pass', 2, 1, 1, 2)");
         $db->exec("INSERT INTO rpos_phone_links (code_hash, person_id, made_at, expires_at) VALUES ('plink', 2, '2026-01-01', '2026-01-02')");
         $db->exec("INSERT INTO rpos_phone_sigs (sig_hash, phone_id, at) VALUES ('psig', 1, 1)");
+        // incoming webhooks (#382): a hook with a sealed secret and a mapping, and what it received (a customer's name and phone in a body)
+        $db->exec("INSERT INTO rpos_hooks (hook_id, name, secret, auth_mode, enabled, action, mapping, created_by, created_at, secret_at) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaa', 'Online store', 'SEALED-SECRET-OF-THE-REAL-SHOP', 'hmac', 1, 'order', '{\"items\":\"order.lines\"}', 2, '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        $db->exec("INSERT INTO rpos_hook_deliveries (hook_id, received_at, ip, headers, body, signature_ok, status, result, action_ref, reference) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaa', '2026-01-02 00:00:00', '203.0.113.9', '{\"user-agent\":\"Shop/1\"}', '{\"customer\":\"Ana Santos\",\"phone\":\"0917 123 4567\"}', 1, 'done', 'rpos_hooks_held', 'sale:9', 'A-1001')");
+        $db->exec("INSERT INTO rpos_hook_nonces (hook_id, nonce_hash, at) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaa', 'n', 1)");
+        $db->exec("INSERT INTO rpos_hook_rate (hook_id, minute, kind, hits) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaa', 1, 'ok', 3)");
 
         return $db;
     }
@@ -338,6 +343,26 @@ final class StagingSanitizeTest extends TestCase
             'rpos_phones', 'rpos_phone_links', 'rpos_phone_sigs', 'rpos_push_queue', 'rpos_passkeys'] as $table) {
             $this->assertSame(0, (int) $this->value("SELECT COUNT(*) FROM $table"), $table);
         }
+    }
+
+    public function test_webhook_bodies_and_secrets_are_gone(): void
+    {
+        rpos_staging_sanitize($this->db, $this->hash);
+        // every delivery's body, headers, address, result and action reference are blanked; the row stays, so the list reads as a list
+        $row = $this->db->query('SELECT hook_id, received_at, signature_ok, status, body, headers, ip, result, action_ref, reference FROM rpos_hook_deliveries')->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame(['body' => '', 'headers' => '{}', 'ip' => '', 'result' => '', 'action_ref' => '', 'reference' => ''], array_intersect_key($row, array_flip(['body', 'headers', 'ip', 'result', 'action_ref', 'reference'])));
+        $this->assertSame(['aaaaaaaaaaaaaaaaaaaaaaaa', '2026-01-02 00:00:00', 1, 'done'], [$row['hook_id'], $row['received_at'], (int) $row['signature_ok'], $row['status']]);
+        $this->assertSame(0, (int) $this->value("SELECT COUNT(*) FROM rpos_hook_deliveries WHERE body LIKE '%Ana%' OR body LIKE '%0917%'"));
+        // the secret is deleted, the mapping emptied and the hook switched off; the name (a business label) stays
+        $hook = $this->db->query('SELECT name, secret, enabled, mapping FROM rpos_hooks')->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame(['name' => 'Online store', 'secret' => '', 'enabled' => 0, 'mapping' => '{}'], ['name' => $hook['name'], 'secret' => $hook['secret'], 'enabled' => (int) $hook['enabled'], 'mapping' => $hook['mapping']]);
+        $this->assertSame(0, (int) $this->value("SELECT COUNT(*) FROM rpos_hooks WHERE secret <> ''"));
+        foreach (['rpos_hook_nonces', 'rpos_hook_rate'] as $table) {
+            $this->assertSame(0, (int) $this->value("SELECT COUNT(*) FROM $table"), $table);
+        }
+        // a second run finds nothing more to change
+        $again = rpos_staging_sanitize($this->db, $this->hash);
+        $this->assertSame(0, $again['devices']);
     }
 
     public function test_a_failed_run_keeps_the_lock_triggers(): void

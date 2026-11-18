@@ -93,6 +93,10 @@ const RPOS_DEMO_EMPTY_BY_DESIGN = [
     'rpos_bir_dirty' => "a queue: the BIR days to count again; emptied when a BIR page is read (today's marks stay until tomorrow)",
     'sessions' => 'an unused table of the schema: radiance-pos keeps sign-ins in files',
     'radiance_nonces' => 'Radiance Store bridge (radiance_sync) one-time numbers: written only when Radiance Store pulls the shop',
+    'rpos_hooks' => "incoming webhooks (#382) are made by the shop's owner in Office > Webhooks, each with a secret only that owner sees: none in a demo",
+    'rpos_hook_deliveries' => 'what a webhook received (#382): nothing is posted to a demo shop',
+    'rpos_hook_nonces' => "a queue: a webhook delivery's nonce from the last 15 minutes, so none is accepted twice (#382)",
+    'rpos_hook_rate' => "a queue: a webhook's calls this minute, for its limit (#382)",
     'rpos_phone_sigs' => "a queue: a linked phone's signatures from the last 5 minutes, so none is accepted twice (#172)",
     'rpos_push_queue' => 'a queue: the phone alerts of this moment, written out to run/push/out/ after the request and gone from here (#175)',
 ];

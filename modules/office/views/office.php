@@ -49,4 +49,12 @@
             <a class="tw-block phone:tw-break-words phone:tw-leading-tight" href="<?php echo rpos_url('devices'); ?>"><?php echo rpos_t('rpos_devices_title'); ?></a>
         </div>
     <?php endif; ?>
+    <?php if (!empty($webhooks)) : /* the shop's incoming webhooks (#382): who has the Employees grant */ ?>
+        <div class="tw-inline-block tw-min-w-[7em] tw-text-center phone:tw-min-w-0" title="<?php echo rpos_t('rpos_hooks_lead'); ?>">
+            <a class="tw-block" href="<?php echo rpos_url('webhooks'); ?>">
+                <?php echo rpos_module_icon('webhooks', \Radiance\Lang::line('rpos_hooks_title')); ?>
+            </a>
+            <a class="tw-block phone:tw-break-words phone:tw-leading-tight" href="<?php echo rpos_url('webhooks'); ?>"><?php echo rpos_t('rpos_hooks_title'); ?></a>
+        </div>
+    <?php endif; ?>
 </div>

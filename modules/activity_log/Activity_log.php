@@ -218,7 +218,7 @@ class Activity_log extends Trongate
                 : rpos_e(trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')) ?: '#' . (int) $r['person_id'])],
             'action' => ['title' => $L('rpos_activity_action'), 'value' => static fn (array $r): string => '<span class="rpos-activity-action rpos-activity-' . rpos_e(Activity_list::group_of((string) $r['action'])) . '">' . rpos_e($L(Activity_list::label_key((string) $r['action']))) . '</span>'],
             'record' => ['title' => $L('rpos_activity_record'), 'value' => static fn (array $r): string => Activity_list::record_html($r)],
-            'summary' => ['title' => $L('rpos_activity_summary'), 'value' => static fn (array $r): string => '<span class="rpos-activity-summary">' . rpos_e((string) $r['summary']) . '</span>'],
+            'summary' => ['title' => $L('rpos_activity_summary'), 'value' => static fn (array $r): string => '<span class="rpos-activity-summary">' . rpos_e(Activity_list::summary($r)) . '</span>'],
             'ip' => ['title' => $L('rpos_activity_ip'), 'field' => 'ip'],
             'device' => ['title' => $L('rpos_activity_device'), 'value' => static fn (array $r): string => rpos_e(Activity_list::device((string) $r['device']) . ($r['machine_name'] !== null ? ' · ' . $r['machine_name'] : ''))],
         ];
@@ -235,7 +235,7 @@ class Activity_log extends Trongate
             'filtered' => $filters['start_date'] !== date('Y-m-d') || $filters['end_date'] !== date('Y-m-d') || $filters['person'] !== null || $filters['group'] !== null,
             'selectable' => false,
             'columns' => $columns,
-            'card_line' => static fn (array $r): string => rpos_e((string) $r['summary']),
+            'card_line' => static fn (array $r): string => rpos_e(Activity_list::summary($r)),
         ]);
     }
 }

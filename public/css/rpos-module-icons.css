@@ -77,6 +77,7 @@
 #rpos .rpos-module-tile-refer { --mt-a: #34d399; --mt-b: #0d9488; --mt-glow: #0d948859; }                /* emerald to teal: what a referral earns (#171) */
 #rpos .rpos-module-tile-phones { --mt-a: #38bdf8; --mt-b: #4f46e5; --mt-glow: #4f46e559; }               /* sky to indigo: the shop's phones (#172) */
 #rpos .rpos-module-tile-devices { --mt-a: #7dd3fc; --mt-b: #0369a1; --mt-glow: #0369a159; }              /* sky to deep blue: the paired PCs (radiance-pos-apps#6) */
+#rpos .rpos-module-tile-webhooks { --mt-a: #5eead4; --mt-b: #0f766e; --mt-glow: #0f766e59; }              /* teal: the shop's incoming webhooks (#382) */
 #rpos .rpos-module-tile-clock { --mt-a: #2dd4bf; --mt-b: #0f766e; --mt-glow: #0f766e59; }                /* teal: the time clock (#173) */
 #rpos .rpos-module-tile-setup { --mt-a: #fcd34d; --mt-b: #d97706; --mt-glow: #d9770659; }                /* Sinag's amber: the setup list (#158, #179) */
 #rpos .rpos-module-tile-messages { --mt-a: #94a3b8; --mt-b: #475569; --mt-glow: #47556959; }             /* slate (retired) */
@@ -107,6 +108,7 @@
 #rpos[data-mode=dark] .rpos-module-tile-refer { --mt-a: #34d399; --mt-b: #5eead4; }
 #rpos[data-mode=dark] .rpos-module-tile-phones { --mt-a: #38bdf8; --mt-b: #a5b4fc; }
 #rpos[data-mode=dark] .rpos-module-tile-devices { --mt-a: #7dd3fc; --mt-b: #bae6fd; }
+#rpos[data-mode=dark] .rpos-module-tile-webhooks { --mt-a: #5eead4; --mt-b: #99f6e4; }
 #rpos[data-mode=dark] .rpos-module-tile-clock { --mt-a: #2dd4bf; --mt-b: #99f6e4; }
 #rpos[data-mode=dark] .rpos-module-tile-setup { --mt-a: #fcd34d; --mt-b: #fde68a; }
 #rpos[data-mode=dark] .rpos-module-tile-messages { --mt-a: #cbd5e1; --mt-b: #e2e8f0; }

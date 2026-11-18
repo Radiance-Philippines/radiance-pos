@@ -36,6 +36,8 @@ final class Activity_list
         'sync' => 'rpos_activity_group_sync',
         // signing in with Google (migrations/0048, core/Google, core/GoogleLinks)
         'google' => 'rpos_activity_group_google',
+        // the shop's incoming webhooks (#382, modules/webhooks, core/Hooks)
+        'hook' => 'rpos_activity_group_hook',
     ];
 
     /** Every action core/Activity is called with, and its name on the screen */
@@ -66,6 +68,16 @@ final class Activity_list
         'google.refused' => 'rpos_activity_action_google_refused',
         'google.password_reset' => 'rpos_activity_action_google_password_reset',
         'google.session_ended' => 'rpos_activity_action_google_session_ended',
+        // the shop's incoming webhooks (#382, Office > Webhooks): a hook made, changed, switched, deleted; a call run again; a payment's
+        // reference noted on a sale
+        'hook.created' => 'rpos_activity_action_hook_created',
+        'hook.changed' => 'rpos_activity_action_hook_changed',
+        'hook.secret_rotated' => 'rpos_activity_action_hook_secret_rotated',
+        'hook.turned_on' => 'rpos_activity_action_hook_turned_on',
+        'hook.turned_off' => 'rpos_activity_action_hook_turned_off',
+        'hook.deleted' => 'rpos_activity_action_hook_deleted',
+        'hook.replayed' => 'rpos_activity_action_hook_replayed',
+        'sale.payment_ref' => 'rpos_activity_action_sale_payment_ref',
         'sale.completed' => 'rpos_activity_action_sale_completed',
         'sale.returned' => 'rpos_activity_action_sale_returned',
         'sale.suspended' => 'rpos_activity_action_sale_suspended',
@@ -290,6 +302,32 @@ final class Activity_list
         return ['SELECT ' . self::SELECT . ' FROM ' . self::FROM . ' WHERE ' . implode(' AND ', $where) . ' ORDER BY a.activity_id DESC LIMIT ' . max(1, $limit), $params];
     }
 
+    /**
+     * A row's details as the viewer reads them: a webhook's row (#382) keeps the hook's name and the action code (or the status of
+     * a replay) with it and says them here in the VIEWER's language, whatever language it was written in; a row without them (written
+     * before, or any other) shows the text it was stored with
+     */
+    public static function summary(array $r): string
+    {
+        $stored = (string) ($r['summary'] ?? '');
+        if (!str_starts_with((string) ($r['action'] ?? ''), 'hook.')) {
+            return $stored;
+        }
+        $after = json_decode((string) ($r['after_json'] ?? ''), true);
+        if (!is_array($after) || !is_string($after['name'] ?? null) || $after['name'] === '') {
+            return $stored;
+        }
+        \Radiance\Lang::load('rpos_hooks');
+        if (in_array($after['action'] ?? null, \Radiance\Hooks\Actions::ALL, true)) {
+            return $after['name'] . ' · ' . \Radiance\Lang::line('rpos_hooks_action_' . $after['action']);
+        }
+        if (in_array($after['status'] ?? null, \Radiance\Hooks\Hooks::STATUSES, true)) {
+            return $after['name'] . ' · ' . \Radiance\Lang::line('rpos_hooks_status_' . $after['status']);
+        }
+
+        return $after['name'];
+    }
+
     /** The record a row is about, linked where there is a page for it (a sale's receipt, a receiving's) */
     public static function record_html(array $r): string
     {
@@ -300,6 +338,16 @@ final class Activity_list
         }
         if ($table === 'sales' && ctype_digit($id)) {
             return '<a href="' . rpos_e(rpos_url('sales/receipt/' . $id)) . '" target="_blank" rel="noopener">POS ' . rpos_e($id) . '</a>';
+        }
+        // a webhook (#382): by its name (kept with the row), never by the record's raw id
+        if ($table === 'rpos_hooks' || $table === 'rpos_hook_deliveries') {
+            \Radiance\Lang::load('rpos_hooks');
+            $after = json_decode((string) ($r['after_json'] ?? ''), true);
+            $name = is_array($after) && is_string($after['name'] ?? null) && $after['name'] !== '' ? $after['name'] : '';
+
+            return rpos_e($table === 'rpos_hooks'
+                ? \Radiance\Lang::line('rpos_hooks_record', $name !== '' ? $name : '…' . substr($id, -6))
+                : \Radiance\Lang::line('rpos_hooks_record_message', $id, $name));
         }
         if ($table === 'receivings' && ctype_digit($id)) {
             return '<a href="' . rpos_e(rpos_url('receivings/receipt/' . $id)) . '" target="_blank" rel="noopener">RECV ' . rpos_e($id) . '</a>';
@@ -355,7 +403,7 @@ final class Activity_list
         foreach ($rows as $r) {
             fputcsv($out, array_map([self::class, 'cell'], [
                 (string) $r['activity_id'], (string) $r['at'], (string) $r['person_id'], (string) ($r['username'] ?? ''), trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')),
-                (string) $r['action'], $label((string) $r['action']), (string) $r['what_table'], (string) $r['what_id'], (string) $r['summary'],
+                (string) $r['action'], $label((string) $r['action']), (string) $r['what_table'], (string) $r['what_id'], self::summary($r),
                 (string) ($r['before_json'] ?? ''), (string) ($r['after_json'] ?? ''), (string) $r['ip'], (string) $r['device'], (string) ($r['machine_name'] ?? ''),
             ]), ',', '"', '');
         }

@@ -63,6 +63,7 @@ final class Help
         'ask-opening' => ['config', 'owner', ['settings-cash']],
         'backup' => ['config', 'owner', ['backup']],
         'nte' => ['employees', 'owner', ['nte']],
+        'webhooks' => ['employees', 'owner', []],
         'training' => ['config', 'owner', ['training']],
         'bir-forms' => ['reports', 'bir', ['bir-z', 'bir-books']],
         'z-reading' => ['reports', 'bir', ['bir-z']],

@@ -68,6 +68,12 @@ class Guard extends Trongate
     private const SYNC = 'sync';
 
     /**
+     * Incoming webhooks (#382, modules/hooks, core/Hooks/Receiver): POST /<shop>/hooks/<id> (config/custom_routing.php): no session, no CSRF,
+     * no sign-in here; the hook's own secret is checked there before anything is written, and the shop's mode is applied there
+     */
+    private const HOOKS = 'hooks';
+
+    /**
      * Linked mode's locked actions: module => '*' (every action) or its refused actions. remove_logo (the
      * item picture) is part of items/save in radiance-pos; kept in the list all the same. The orders to
      * suppliers (modules/orders, #77) are part of receiving, so Radiance Store has them too while linked.
@@ -104,7 +110,7 @@ class Guard extends Trongate
         if ($module === self::BRIDGE && !$post) {
             return;
         }
-        if ($module === self::API || $module === self::SYNC) {
+        if ($module === self::API || $module === self::SYNC || $module === self::HOOKS) {
             return;
         }
 

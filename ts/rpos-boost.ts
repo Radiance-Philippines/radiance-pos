@@ -46,7 +46,7 @@
     [
         'rpos-float.js', 'rpos-people.js', 'rpos-scan.js', 'rpos-sales.js', 'rpos-tiles.js', 'rpos-picker.js',
         'rpos-catalogue.js', 'rpos-config.js', 'rpos-drafts.js', 'rpos-help.js', 'rpos-investigation.js', 'rpos-orders.js',
-        'rpos-receivings.js', 'rpos-refer.js', 'rpos-reports.js', 'rpos-tutorials.js', 'rpos-office.js', 'rpos-spot.js',
+        'rpos-receivings.js', 'rpos-refer.js', 'rpos-webhooks.js', 'rpos-reports.js', 'rpos-tutorials.js', 'rpos-office.js', 'rpos-spot.js',
         'rpos-qr.js', 'rpos-activity.js', 'rpos-barcodes.js', 'rpos-coverage.js', 'rpos-sales-manage.js',
         'rpos-system-info.js', 'rpos-training.js', 'rpos-papers-ocr.js', 'rpos-scan-photos.js',
         'rpos-escpos.js', 'rpos-printer.js', 'rpos-printer-settings.js',

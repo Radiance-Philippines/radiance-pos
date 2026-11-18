@@ -50,7 +50,7 @@ $period = date(\Radiance\AppConfig::get('dateformat', 'm/d/Y'), strtotime($filte
                         <td><?php echo (int) $r['person_id'] === 0 ? '—' : rpos_e(trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')) . ($r['username'] !== null ? ' (' . $r['username'] . ')' : '')); ?></td>
                         <td><?php echo rpos_e(\Radiance\Lang::line(Activity_list::label_key((string) $r['action']))); ?></td>
                         <td><?php echo rpos_e(trim($r['what_table'] . ' ' . $r['what_id'])); ?></td>
-                        <td><?php echo rpos_e((string) $r['summary']); ?></td>
+                        <td><?php echo rpos_e(Activity_list::summary($r)); ?></td>
                         <td><?php echo rpos_e((string) $r['ip']); ?></td>
                         <td><?php echo rpos_e(Activity_list::device((string) $r['device']) . ($r['machine_name'] !== null ? ' · ' . $r['machine_name'] : '')); ?></td>
                     </tr>

@@ -34,6 +34,8 @@ declare(strict_types=1);
  *   order-<id>@staging.invalid; the activity log's
  *   ip and before/after JSON (but item.price rows, the investigation reads them); sessions and Wi-Fi sightings deleted;
  *   events deleted; the sync log's data, cols and delta and the sync conflicts' lost_value emptied
+ * - incoming webhooks (#382): every delivery's body, headers, address, result and action reference blanked, every hook's secret
+ *   deleted, its mapping emptied and the hook switched off; the replay nonces and the rate counts deleted
  * - devices and push: no real paired device or pass may work here: phones (and their links, signatures, push queue),
  *   devices (and their people tokens, links, signatures, copies), clock devices, web passes, the passkeys (their RP id is
  *   the host's), Google links are deleted; the BIR machine's device_token and the person_auth user_handle cleared
@@ -311,6 +313,15 @@ function rpos_staging_sanitize(PDO $db, string $password_hash, string $prefix = 
         foreach (['rpos_phones', 'rpos_phone_links', 'rpos_phone_sigs', 'rpos_push_queue', 'rpos_devices', 'rpos_device_people', 'rpos_device_links',
             'rpos_device_sigs', 'rpos_device_copies', 'rpos_device_copy_makes', 'rpos_clock_devices', 'rpos_web_passes',
             'rpos_passkeys', 'rpos_passkey_challenges', 'rpos_person_google', 'rpos_google_challenges'] as $table) {
+            $remove('devices', $table);
+        }
+        // ---- incoming webhooks (#382): what a provider posted to the real shop (orders, payments, names, phone numbers) never
+        // reaches staging: every delivery's body, headers, address and result are blanked (the rows stay, so the list reads
+        // as a list), the secrets are deleted and every hook is switched off (a hook without a secret answers nothing anyway)
+        $change('devices', 'rpos_hook_deliveries', ['body', 'headers', 'ip', 'result', 'action_ref', 'reference'], "body = '', headers = '{}', ip = '', result = '', action_ref = '', reference = ''",
+            "body <> '' OR headers <> '{}' OR ip <> '' OR result <> '' OR action_ref <> '' OR reference <> ''");
+        $change('devices', 'rpos_hooks', ['secret', 'enabled', 'mapping'], "secret = '', enabled = 0, mapping = '{}'", "secret <> '' OR enabled <> 0 OR mapping <> '{}'");
+        foreach (['rpos_hook_nonces', 'rpos_hook_rate'] as $table) {
             $remove('devices', $table);
         }
         // the Radiance ID cache last: the steps above may have fired the triggers that queue a message to it
