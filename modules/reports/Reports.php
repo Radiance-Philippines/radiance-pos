@@ -165,13 +165,12 @@ class Reports extends Trongate
     /** A BIR form for this person: the shop, who they are, what they may see, the shop's BIR machines and this device's */
     private function bir_page(string $page, array $config, array $def): Bir_page
     {
-        $build = is_file(APPPATH . 'public/build.txt') ? trim((string) strtok((string) file_get_contents(APPPATH . 'public/build.txt', false, null, 0, 200), "\n")) : '';
         $device = Bir_device::machine($this->db);
 
         return new Bir_page($page, $this->db, $config, [
             'now' => date('Y-m-d H:i:s'),
             'user' => (string) $this->db->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $this->person_id]),
-            'software' => rpos_product() . ' ' . RPOS_VERSION . ($build !== '' ? ' (release ' . $build . ')' : ''),
+            'software' => rpos_product() . ' ' . RPOS_VERSION . \Radiance\Release::note(),
             'receivings' => Grants::has($this->db, $this->person_id, 'reports_receivings'),
             'settings' => Grants::has_module($this->db, $this->person_id, 'config'),
             'cashups' => Grants::has_module($this->db, $this->person_id, 'cashups'),
