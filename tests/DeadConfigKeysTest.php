@@ -42,7 +42,8 @@ final class DeadConfigKeysTest extends TestCase
             $count = (int) $db->query('SELECT COUNT(*) FROM app_config')->fetchColumn();
             $lines = rpos_migrate($db, $dir);
             $this->assertNotEmpty(preg_grep('/^applied 0077_dead_config_keys/', $lines), implode("\n", $lines));
-            $left = $db->query('SELECT key FROM app_config')->fetchAll(PDO::FETCH_COLUMN);
+            // the later migrations' own rows (0078 adds the return policy's) are not what this one deleted
+            $left = array_values(array_filter($db->query('SELECT key FROM app_config')->fetchAll(PDO::FETCH_COLUMN), static fn (string $k): bool => !str_starts_with($k, 'return_policy_')));
             $this->assertSame([], array_values(array_intersect(self::DEAD, $left)), 'the dead keys are gone');
             $this->assertSame($count - count(self::DEAD), count($left), 'nothing else was deleted');
             foreach (self::KEPT as $key) {
@@ -50,7 +51,7 @@ final class DeadConfigKeysTest extends TestCase
             }
             // the file applied again by hand deletes nothing more
             $db->exec((string) file_get_contents($files[77]));
-            $this->assertSame($count - count(self::DEAD), (int) $db->query('SELECT COUNT(*) FROM app_config')->fetchColumn());
+            $this->assertSame($count - count(self::DEAD), (int) $db->query("SELECT COUNT(*) FROM app_config WHERE key NOT LIKE 'return\\_policy\\_%' ESCAPE '\\'")->fetchColumn());
         } finally {
             array_map('unlink', glob($before . '/*') ?: []);
             rmdir($before);
