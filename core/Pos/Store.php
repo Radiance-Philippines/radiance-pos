@@ -121,4 +121,24 @@ interface Store
 
     /** Keeps a sale's $rows (sale_coverage()'s shape) in its own transaction, in place of what it kept before ([] none) */
     public function save_sale_coverage(int $sale_id, array $rows): void;
+
+    // ---- radiance-pos's own: a table's order (migrations/0075, docs/KITCHEN.md M2, #392) ----
+
+    /** The order a held sale is (rpos_table_orders: order_id, sale_id, dinner_table_id, bill_no, opened_by, opened_at, channel, reference, state), in any state; null: not a table's */
+    public function table_order(int $sale_id): ?array;
+
+    /** The table's ACTIVE order (state open or bill_asked) of that bill number, or null: the table is free */
+    public function active_table_order(int $table_id, int $bill_no = 1): ?array;
+
+    /** Every active order, oldest first (the floor) */
+    public function active_table_orders(): array;
+
+    /**
+     * Makes the held sale $sale_id the order of $table_id (bill 1) opened by $by, or leaves it as it is when it already
+     * is one (saving a sale twice keeps one order). Throws StoreError when the table has another sale's active order.
+     */
+    public function save_table_order(int $sale_id, int $table_id, int $by, string $now): void;
+
+    /** Ends a sale's order: $state closed (the sale was completed) or canceled; nothing when the sale is not an order */
+    public function end_table_order(int $sale_id, string $state): void;
 }

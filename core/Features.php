@@ -90,7 +90,7 @@ final class Features
         'kitchen' => 'kitchen',
         'timesheet' => 'time_clock',
         'clock' => 'time_clock',
-        'sales' => ['giftcard_search' => 'giftcards'],
+        'sales' => ['giftcard_search' => 'giftcards', 'open_table' => 'tables', 'table_orders' => 'tables'],
         'barcodes' => ['item_kits' => 'item_kits'],
         'receivings' => ['save_order' => 'supplier_orders', 'from_order' => 'supplier_orders', 'edit_order' => 'supplier_orders', 'unlink_order' => 'supplier_orders'],
         'home' => ['notice' => 'notices', 'notice_list' => 'notices'],

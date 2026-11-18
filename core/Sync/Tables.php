@@ -118,6 +118,7 @@ final class Tables
         'rpos_sync_marks' => 'the sync\'s own',
         'rpos_sync_sale_checks' => 'the sync\'s own',
         'rpos_sync_self' => 'the sync\'s own',
+        'rpos_table_orders' => 'a table\'s order (migrations/0075, #392): live shop state the server keeps; the sale it belongs to syncs as every sale does, and a device reads the floor from the server (docs/KITCHEN.md section 6)',
         'rpos_tutorial_progress' => 'the tutorials are the browser\'s',
         'rpos_tutorial_watched' => 'the tutorials are the browser\'s',
         'rpos_web_passes' => 'the app\'s one-time passes to the web: the server\'s alone',

@@ -72,6 +72,12 @@ $lang["rpos_sales_no_branch_open"] = "Buksan ang Mga tauhan";
 $lang["rpos_sales_held_not_yours"] = "Naka-hold ang bentang ito ng ibang kahera. Siya lang, o ang may-ari, ang pwedeng magtuloy nito.";
 // and opened by its number anywhere else (#219: Return, its receipt, invoice and email, Daily Sales' Update), refused
 $lang["rpos_sales_held_not_yours_open"] = "Naka-hold ang bentang ito ng ibang kahera. Siya lang, o ang may-ari, ang pwedeng magbukas nito.";
+// ang order ng mesa (#392, T5; may-ari, 2026-11-18: sinumang kahera o server na may pahintulot sa mesa)
+$lang["rpos_sales_table_off"] = "Hindi gumagamit ng mga mesa ang tindahang ito.";
+$lang["rpos_sales_table_unknown"] = "Hindi kasama sa mga mesa ng tindahan ang mesang iyan.";
+$lang["rpos_sales_table_cart_busy"] = "Tapusin o i-hold muna ang bentang nasa Kahera, saka buksan ang %1.";
+$lang["rpos_sales_table_busy"] = "May bukas nang order ang %1. Buksan ang mesa para dagdagan ito.";
+$lang["rpos_sales_table_not_served"] = "Ang mga may pahintulot lang sa mga mesa ang puwedeng magbukas o magbago ng order ng mesa.";
 // owner, 2026-11-09: hindi pa naibebenta ang item na kagagawa lang sa Bagong item, kaya hindi ito ini-return (Sales::add)
 $lang["rpos_sales_new_item_no_return"] = "Hindi pa naibebenta ang bagong item, kaya hindi ito mai-return. Lumipat sa Benta para ibenta ito.";
 

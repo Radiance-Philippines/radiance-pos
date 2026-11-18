@@ -88,6 +88,8 @@ final class StagingSanitizeTest extends TestCase
         $db->exec("INSERT INTO inventory (trans_items, trans_comment, trans_location) VALUES (1, 'sent by Ana 0920 111 2222', 1)");
         $db->exec("INSERT INTO rpos_orders (supplier_id, location_id, employee_id, comment, sent_to, created_at, updated_at) VALUES (3, 1, 1, 'ask Ben 0921 222 3333', 'ben@supplier.example', '2026-01-01', '2026-01-01')");
         $db->exec("INSERT INTO rpos_cash_moves (cashup_id, direction, amount, note, person_id, created_at) VALUES (1, 'out', 100, 'to Carlo 0922 333 4444', 2, '2026-01-01 00:00:00')");
+        // a table's order (#392, T5): an online order's reference is free text (a customer's name or number); a table's own order has none
+        $db->exec("INSERT INTO rpos_table_orders (sale_id, dinner_table_id, bill_no, opened_by, opened_at, channel, reference, state) VALUES (101, 1, 1, 2, '2026-01-01 00:00:00', 'online', 'Ana Santos 0917 123 4567', 'open'), (102, 2, 1, 2, '2026-01-01 00:00:00', 'table', '', 'closed')");
         $db->exec("INSERT INTO sessions (id, ip_address, timestamp, data) VALUES ('abc', '203.0.113.9', 1, X'706572736f6e5f69647c693a323b')");
         $db->exec("INSERT INTO rpos_activity (at, person_id, action, ip, before_json, after_json) VALUES ('2026-01-01 00:00:00', 2, 'people.update', '203.0.113.9', '{\"phone_number\":\"0917 123 4567\"}', '{\"phone_number\":\"0900\"}'), ('2026-01-01 00:00:01', 2, 'item.price', '203.0.113.9', '{\"price\":100}', '{\"price\":120}')");
         $db->exec("INSERT INTO rpos_sync_log (origin, hlc, tbl, op, pk, data, cols, delta, at) VALUES (0, 1, 'people', 'u', '2', '{\"phone_number\":\"0917 123 4567\",\"email\":\"olivia@shop.example\"}', 'phone_number,email', '{\"x\":1}', '2026-01-01 00:00:00')");
@@ -179,6 +181,8 @@ final class StagingSanitizeTest extends TestCase
         $this->assertSame('', $this->value('SELECT trans_comment FROM inventory'));
         $this->assertSame(['', 'order-1@staging.invalid'], $this->db->query('SELECT comment, sent_to FROM rpos_orders')->fetch(PDO::FETCH_NUM));
         $this->assertSame('', $this->value('SELECT note FROM rpos_cash_moves'));
+        $this->assertSame(['', ''], $this->db->query('SELECT reference FROM rpos_table_orders ORDER BY order_id')->fetchAll(PDO::FETCH_COLUMN), 'an online order\'s reference is blank');
+        $this->assertSame(['online', 'open', 101], [$this->value('SELECT channel FROM rpos_table_orders WHERE order_id = 1'), $this->value('SELECT state FROM rpos_table_orders WHERE order_id = 1'), (int) $this->value('SELECT sale_id FROM rpos_table_orders WHERE order_id = 1')], 'the order itself stays');
         // sessions, sightings, events deleted
         foreach (['sessions', 'rpos_clock_seen', 'rpos_events'] as $table) {
             $this->assertSame(0, (int) $this->value("SELECT COUNT(*) FROM $table"), $table);

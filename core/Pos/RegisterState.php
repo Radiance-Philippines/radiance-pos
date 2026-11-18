@@ -36,6 +36,8 @@ final class RegisterState
         }
         // added later (#86): a sale saved before it has none, so it is read on its own and never makes a sale invalid
         $state['return_of'] = $register->return_of;
+        // #392, the same way: the table this sale is the order of
+        $state['table_id'] = $register->table_id;
         // #350, the same way: a return's receipt and reason as typed
         foreach (self::RETURN_FIELDS as $field) {
             $state[$field] = $register->$field;
@@ -64,6 +66,7 @@ final class RegisterState
             $register->$field = $state[$field];
         }
         $register->return_of = is_int($state['return_of'] ?? null) ? $state['return_of'] : null;
+        $register->table_id = is_int($state['table_id'] ?? null) ? $state['table_id'] : null;
         foreach (self::RETURN_FIELDS as $field) {
             $register->$field = is_string($state[$field] ?? null) ? $state[$field] : '';
         }
