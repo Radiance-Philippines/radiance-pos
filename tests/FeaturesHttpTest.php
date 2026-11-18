@@ -242,7 +242,7 @@ final class FeaturesHttpTest extends TestCase
             'supplier_orders' => ['pages' => ['orders', 'orders/low_stock'], 'gone' => [['receivings', 'id="rpos-orders-list"'], ['receivings', 'value="order"'], ['config/tab/general', 'name="rpos_order_lead_days"']], 'perms' => [], 'tab' => null],
             'refer' => ['pages' => ['refer'], 'gone' => [['home/profile', 'rpos-profile-refer-go']], 'perms' => [], 'tab' => null],
             'tables' => ['pages' => [], 'gone' => [['config', 'config/tab/table"']], 'perms' => [\Radiance\Grants::TABLES_SERVE, \Radiance\Grants::TABLES_VOID], 'tab' => 'table'],
-            'kitchen' => ['pages' => ['kitchen'], 'gone' => [['home', $link('kitchen')]], 'perms' => ['kitchen'], 'tab' => null],
+            'kitchen' => ['pages' => ['kitchen'], 'gone' => [['home', $link('kitchen')], ['config', 'config/tab/kitchen"']], 'perms' => ['kitchen'], 'tab' => 'kitchen'],
         ];
     }
 

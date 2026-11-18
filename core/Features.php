@@ -100,6 +100,8 @@ final class Features
             'save_ewallets' => 'ewallets', 'wallet' => 'ewallets', 'save_wallet' => 'ewallets', 'wallet_fees' => 'ewallets', 'save_wallet_fees' => 'ewallets', 'archive_wallet' => 'ewallets',
             'save_invoice' => 'invoices',
             'save_tables' => 'tables',
+            // Settings > Kitchen (#392, T9)
+            'save_kitchen' => 'kitchen', 'kitchen_routes' => 'kitchen', 'station' => 'kitchen', 'save_station' => 'kitchen', 'archive_station' => 'kitchen', 'move_station' => 'kitchen', 'save_route' => 'kitchen',
         ],
     ];
 
@@ -107,7 +109,7 @@ final class Features
     public const OPEN_ROUTES = ['chat' => ['person']];
 
     /** Settings' tabs that are a feature's own: gone from Settings (and from a device's settings.editable) while it's off */
-    public const TABS = ['clock' => 'time_clock', 'ewallets' => 'ewallets', 'invoice' => 'invoices', 'table' => 'tables'];
+    public const TABS = ['clock' => 'time_clock', 'ewallets' => 'ewallets', 'invoice' => 'invoices', 'table' => 'tables', 'kitchen' => 'kitchen'];
 
     /** The shop's own switches (app_config): read as off while the admin has the feature off; their value is kept */
     public const SWITCHES = ['rpos_time_clock' => 'time_clock', 'rpos_ewallets' => 'ewallets', 'invoice_enable' => 'invoices', 'work_order_enable' => 'invoices', 'dinner_table_enable' => 'tables'];
@@ -150,6 +152,9 @@ final class Features
         'rpos_wallets' => 'ewallets', 'rpos_wallet_entries' => 'ewallets', 'rpos_wallet_counts' => 'ewallets',
         // the floor (migration 0074, #392): the areas and the tables. The orders, sends and tickets of T5 to T10 go here too
         'dinner_tables' => 'tables', 'rpos_table_areas' => 'tables',
+        // the kitchen (migration 0076, #392): the settings tables a device pushes. Its sends, tickets, lines and voids are the
+        // server's live state, never pushed (core/Sync/Tables SKIP), so they have no entry here
+        'rpos_kitchen_stations' => 'kitchen', 'rpos_kitchen_routes' => 'kitchen',
     ];
 
     /** @var array<string, list<string>> what is off for a shop, read once a request (slug => ids) */

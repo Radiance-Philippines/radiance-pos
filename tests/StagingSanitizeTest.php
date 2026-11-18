@@ -206,6 +206,42 @@ final class StagingSanitizeTest extends TestCase
         return hash('sha256', $prev . '|' . implode('|', $fields));
     }
 
+    /** The kitchen's free text (migration 0076, #392; docs/KITCHEN.md section 6 "Staging"): every note and reason blank, the rest kept */
+    public function test_the_kitchens_free_text_is_blank_and_the_names_stay(): void
+    {
+        $this->db->exec("INSERT INTO rpos_kitchen_stations (station_id, name, copies) VALUES (1, 'Kitchen', 2)");
+        $this->db->exec("INSERT INTO rpos_kitchen_routes (category, station_id) VALUES ('Mains', 1)");
+        $this->db->exec("INSERT INTO rpos_kitchen_sends (send_id, sale_id, sent_by, sent_at, note) VALUES ('s-1', 5, 2, '2026-11-18 10:00:00', 'for Mr. Cruz, birthday, call 0917 123 4567')");
+        $this->db->exec("INSERT INTO rpos_kitchen_tickets (ticket_id, send_id, station_id, kind) VALUES (1, 's-1', 1, 'new')");
+        $this->db->exec("INSERT INTO rpos_kitchen_lines (ticket_id, sale_id, line, item_id, name, qty, note) VALUES (1, 5, 1, 3, 'Adobo', 2, 'no onions, Ana is allergic'), (1, 5, 2, 4, 'Rice', 1, '')");
+        $this->db->exec("INSERT INTO rpos_kitchen_voids (ticket_id, line, reason, \"by\", at) VALUES (1, 2, 'Ana changed her mind', 2, '2026-11-18 10:05:00')");
+        rpos_staging_sanitize($this->db, $this->hash);
+        $this->assertSame('', $this->value('SELECT note FROM rpos_kitchen_sends'));
+        $this->assertSame(['', ''], $this->db->query('SELECT note FROM rpos_kitchen_lines ORDER BY line')->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertSame('', $this->value('SELECT reason FROM rpos_kitchen_voids'));
+        // what is not free text stays: the business names, the quantities, who and when, the lines as sent
+        $this->assertSame('Kitchen', $this->value('SELECT name FROM rpos_kitchen_stations'));
+        $this->assertSame('Mains', $this->value('SELECT category FROM rpos_kitchen_routes'));
+        $this->assertSame(['Adobo', 'Rice'], $this->db->query('SELECT name FROM rpos_kitchen_lines ORDER BY line')->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertSame(['s-1', '5', '2', '2026-11-18 10:00:00'], array_map('strval', $this->db->query('SELECT send_id, sale_id, sent_by, sent_at FROM rpos_kitchen_sends')->fetch(PDO::FETCH_NUM)));
+        $this->assertSame(['2', '2026-11-18 10:05:00'], array_map('strval', $this->db->query('SELECT "by", at FROM rpos_kitchen_voids')->fetch(PDO::FETCH_NUM)));
+        // safe twice: a second run has nothing left to change
+        $again = rpos_staging_sanitize($this->db, $this->hash);
+        $this->assertSame(0, $again['contacts']);
+        $this->assertSame('', $this->value('SELECT note FROM rpos_kitchen_sends'));
+    }
+
+    /** A copy from before the kitchen has none of its tables: the steps are skipped, not failed (the file's own rule) */
+    public function test_a_copy_before_the_kitchen_is_skipped_not_failed(): void
+    {
+        foreach (['rpos_kitchen_voids', 'rpos_kitchen_lines', 'rpos_kitchen_tickets', 'rpos_kitchen_sends'] as $table) {
+            $this->db->exec('DROP TABLE ' . $table);
+        }
+        $done = rpos_staging_sanitize($this->db, $this->hash);
+        $this->assertArrayHasKey('contacts', $done);
+        $this->assertSame(1, (int) $this->value("SELECT COUNT(*) FROM employees WHERE username = 'olivia'"));
+    }
+
     public function test_names_chat_notices_and_gps_are_hidden(): void
     {
         $zero = str_repeat('0', 64);

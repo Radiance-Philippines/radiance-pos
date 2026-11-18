@@ -152,6 +152,10 @@ final class Activity_list
         'clock.device_set' => 'rpos_activity_action_clock_device_set',
         'clock.device_ended' => 'rpos_activity_action_clock_device_ended',
         'clock.spot_set' => 'rpos_activity_action_clock_spot_set',
+        // Settings > Kitchen (#392, T9): the stations and where each category goes
+        'kitchen.station_saved' => 'rpos_activity_action_kitchen_station_saved',
+        'kitchen.station_archived' => 'rpos_activity_action_kitchen_station_archived',
+        'kitchen.route_set' => 'rpos_activity_action_kitchen_route_set',
         'clock.punch_in' => 'rpos_activity_action_clock_punch_in',
         'clock.punch_out' => 'rpos_activity_action_clock_punch_out',
         'clock.fix' => 'rpos_activity_action_clock_fix',

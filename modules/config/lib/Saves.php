@@ -7,6 +7,7 @@ require_once __DIR__ . '/Crypt.php';
 require_once __DIR__ . '/Rules.php';
 require_once __DIR__ . '/Store.php';
 require_once __DIR__ . '/Checks.php';
+require_once __DIR__ . '/Kitchen_store.php';
 
 use Radiance\AppConfig;
 use Radiance\Lang;
@@ -28,10 +29,10 @@ use Radiance\Wallets;
 final class Saves
 {
     /** The tabs saved here (SettingsTabs::SHOP), each with its save */
-    public const TABS = ['info', 'general', 'locale', 'barcode', 'receipt', 'invoice', 'reward', 'table', 'clock', 'ewallets'];
+    public const TABS = ['info', 'general', 'locale', 'barcode', 'receipt', 'invoice', 'reward', 'table', 'kitchen', 'clock', 'ewallets'];
 
     /** The language files Settings' rules and words read (Config's own; a paired device's save loads the same) */
-    public const LANG = ['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra', 'rpos_bir', 'rpos_setup', 'rpos_ewallet', 'cashups', 'rpos_cashups', 'common'];
+    public const LANG = ['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra', 'rpos_bir', 'rpos_setup', 'rpos_ewallet', 'rpos_kitchen', 'cashups', 'rpos_cashups', 'common'];
 
     /**
      * Save $tab from $post (one of TABS)
@@ -59,6 +60,7 @@ final class Saves
             'invoice' => self::values($db, Rules::invoice($post), $person_id),
             'reward' => self::rewards($db, $post, $person_id),
             'table' => self::tables($db, $post, $person_id),
+            'kitchen' => self::kitchen($db, $post, $person_id),
             'clock' => self::turn($db, TimeClock::SWITCH, ($post[TimeClock::SWITCH] ?? '') === '1', $person_id),
             'ewallets' => self::turn($db, Wallets::SWITCH, ($post[Wallets::SWITCH] ?? '') === '1', $person_id),
             default => throw new \InvalidArgumentException('radiance-pos: no shop Settings tab ' . $tab),
@@ -167,6 +169,24 @@ final class Saves
 
         return ['saved' => $result['errors'] === [], 'errors' => $result['errors'], 'warnings' => [], 'values' => $result['errors'] === [] ? ['dinner_table_enable' => $enabled ? '1' : '0'] : [],
             'enabled' => $enabled, 'rows' => Store::tables($db)];
+    }
+
+    /**
+     * Settings > Kitchen (#392, T9): the default station (kitchen_default_station), '' for none; an active station's id
+     * otherwise. The stations and the routes are rows, saved by their own writes (Kitchen_store), as a device's push does.
+     */
+    private static function kitchen(object $db, array $post, int $person_id): array
+    {
+        $key_name = \Radiance\KitchenRouting::DEFAULT_KEY;
+        $given = trim((string) ($post[$key_name] ?? ''));
+        $error = null;
+        if ($given !== '' && !ctype_digit($given)) {
+            $error = 'rpos_kitchen_err_missing';
+        } else {
+            $error = Kitchen_store::set_default($db, $given === '' ? null : (int) $given, $person_id);
+        }
+
+        return ['saved' => $error === null, 'errors' => $error === null ? [] : [$key_name => Lang::line($error)], 'warnings' => [], 'values' => $error === null ? [$key_name => $given] : []];
     }
 
     /**

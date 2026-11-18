@@ -306,7 +306,7 @@ final class FeaturesTest extends TestCase
             $this->assertFalse(Radiance\SettingsTabs::may_post($db, 2, 'save_wallet_fees'), 'the owner\'s exception goes with its tab');
             $this->assertTrue(Radiance\SettingsTabs::may_post($db, 2, 'save_info'));
             $editable = Radiance\SettingsTabs::editable($db, 2, true);
-            $this->assertSame(['info', 'general', 'locale', 'barcode', 'receipt', 'reward', 'table'], $editable, 'a device\'s settings.editable');
+            $this->assertSame(['info', 'general', 'locale', 'barcode', 'receipt', 'reward', 'table', 'kitchen'], $editable, 'a device\'s settings.editable');
             $this->assertSame(['1', '1', '1'], array_map(static fn (string $k): string => (string) $db->value('SELECT `value` FROM {app_config} WHERE `key` = :k', ['k' => $k]),
                 [Radiance\TimeClock::SWITCH, Radiance\Wallets::SWITCH, 'invoice_enable']), 'never rewritten');
 
