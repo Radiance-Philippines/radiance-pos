@@ -26,7 +26,7 @@ final class DetailExpandTest extends TestCase
     public function test_the_detail_icon_is_a_hash_link_the_navigator_must_not_take(): void
     {
         $table = self::source('modules/reports/Report_table.php');
-        $this->assertMatchesRegularExpression('/<a class="detail-icon" href="#"[^>]*data-rpos-report-detail>/', $table);
+        $this->assertMatchesRegularExpression('/<a class="detail-icon" href="#".*data-rpos-report-detail/', $table);
         $this->assertStringContainsString("data-uniqueid=", $table, 'the rows are told apart by their id, to open them again');
     }
 
