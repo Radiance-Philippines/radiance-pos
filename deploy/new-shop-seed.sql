@@ -2,7 +2,7 @@
 -- (database/master.sql + 3.4.3.sql + 3.5.1.sql through tools/import-mysql.php). Made by
 -- tools/new-shop-seed.php from seed.sqlite; do not edit by hand, make it again (see that tool).
 
--- app_config: 128 row(s)
+-- app_config: 117 row(s)
 INSERT INTO "app_config" ("key", "value") VALUES ('address', 'Company Address');
 INSERT INTO "app_config" ("key", "value") VALUES ('allow_duplicate_barcodes', '0');
 INSERT INTO "app_config" ("key", "value") VALUES ('application_name', 'Radiance POS');
@@ -28,7 +28,6 @@ INSERT INTO "app_config" ("key", "value") VALUES ('category_dropdown', '0');
 INSERT INTO "app_config" ("key", "value") VALUES ('company', 'Company Name');
 INSERT INTO "app_config" ("key", "value") VALUES ('company_logo', '');
 INSERT INTO "app_config" ("key", "value") VALUES ('country_codes', 'us');
-INSERT INTO "app_config" ("key", "value") VALUES ('currency_code', 'PHP');
 INSERT INTO "app_config" ("key", "value") VALUES ('currency_decimals', '2');
 INSERT INTO "app_config" ("key", "value") VALUES ('currency_symbol', '₱');
 INSERT INTO "app_config" ("key", "value") VALUES ('customer_reward_enable', '0');
@@ -52,7 +51,6 @@ INSERT INTO "app_config" ("key", "value") VALUES ('dinner_table_enable', '0');
 INSERT INTO "app_config" ("key", "value") VALUES ('email', '');
 INSERT INTO "app_config" ("key", "value") VALUES ('email_receipt_check_behaviour', 'last');
 INSERT INTO "app_config" ("key", "value") VALUES ('enforce_privacy', '');
-INSERT INTO "app_config" ("key", "value") VALUES ('fax', '');
 INSERT INTO "app_config" ("key", "value") VALUES ('financial_year', '1');
 INSERT INTO "app_config" ("key", "value") VALUES ('gcaptcha_enable', '0');
 INSERT INTO "app_config" ("key", "value") VALUES ('gcaptcha_secret_key', '6LfOX2MqAAAAAIFaVy76lj7-iOcTYc3fHkB_JCBu');
@@ -74,7 +72,6 @@ INSERT INTO "app_config" ("key", "value") VALUES ('last_used_quote_number', '0')
 INSERT INTO "app_config" ("key", "value") VALUES ('last_used_work_order_number', '0');
 INSERT INTO "app_config" ("key", "value") VALUES ('lines_per_page', '25');
 INSERT INTO "app_config" ("key", "value") VALUES ('line_sequence', '');
-INSERT INTO "app_config" ("key", "value") VALUES ('login_form', 'floating_labels');
 INSERT INTO "app_config" ("key", "value") VALUES ('mailpath', '/usr/sbin/sendmail');
 INSERT INTO "app_config" ("key", "value") VALUES ('msg_msg', '');
 INSERT INTO "app_config" ("key", "value") VALUES ('msg_pwd', '');
@@ -86,15 +83,8 @@ INSERT INTO "app_config" ("key", "value") VALUES ('notify_vertical_position', 'b
 INSERT INTO "app_config" ("key", "value") VALUES ('number_locale', 'en_PH');
 INSERT INTO "app_config" ("key", "value") VALUES ('payment_options_order', 'cashdebitcredit');
 INSERT INTO "app_config" ("key", "value") VALUES ('phone', 'N/A');
-INSERT INTO "app_config" ("key", "value") VALUES ('print_bottom_margin', '');
 INSERT INTO "app_config" ("key", "value") VALUES ('print_delay_autoreturn', '0');
-INSERT INTO "app_config" ("key", "value") VALUES ('print_footer', '0');
-INSERT INTO "app_config" ("key", "value") VALUES ('print_header', '0');
-INSERT INTO "app_config" ("key", "value") VALUES ('print_left_margin', '');
 INSERT INTO "app_config" ("key", "value") VALUES ('print_receipt_check_behaviour', 'always');
-INSERT INTO "app_config" ("key", "value") VALUES ('print_right_margin', '');
-INSERT INTO "app_config" ("key", "value") VALUES ('print_silently', '0');
-INSERT INTO "app_config" ("key", "value") VALUES ('print_top_margin', '');
 INSERT INTO "app_config" ("key", "value") VALUES ('protocol', 'mail');
 INSERT INTO "app_config" ("key", "value") VALUES ('quantity_decimals', '0');
 INSERT INTO "app_config" ("key", "value") VALUES ('quote_default_comments', 'This is a default quote comment');
@@ -107,7 +97,6 @@ INSERT INTO "app_config" ("key", "value") VALUES ('receipt_show_tax_ind', '1');
 INSERT INTO "app_config" ("key", "value") VALUES ('receipt_show_total_discount', '1');
 INSERT INTO "app_config" ("key", "value") VALUES ('receipt_template', 'receipt_default');
 INSERT INTO "app_config" ("key", "value") VALUES ('receiving_calculate_average_price', '0');
-INSERT INTO "app_config" ("key", "value") VALUES ('recv_invoice_format', '{CO}');
 INSERT INTO "app_config" ("key", "value") VALUES ('return_policy', 'Thank you for choosing us!');
 INSERT INTO "app_config" ("key", "value") VALUES ('sales_invoice_format', '{CO}');
 INSERT INTO "app_config" ("key", "value") VALUES ('sales_quote_format', 'Q%y{QSEQ:6}');

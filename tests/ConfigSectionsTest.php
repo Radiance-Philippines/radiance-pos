@@ -30,7 +30,7 @@ final class ConfigSectionsTest extends TestCase
         'default_tax_jurisdiction' => '1', 'default_tax_1_name' => '', 'default_tax_1_rate' => '', 'default_tax_2_name' => '', 'default_tax_2_rate' => '',
         'receipt_template' => 'receipt_default', 'return_policy' => 'No returns', 'tax_decimals' => '2', 'number_locale' => 'en_PH', 'thousands_separator' => '1',
         'language_code' => 'tl-PH', 'language' => 'talong', 'timezone' => 'Asia/Hong_Kong', 'dateformat' => 'm/d/Y', 'timeformat' => 'h:i:s A', 'date_or_time_format' => '',
-        'financial_year' => '1', 'currency_symbol' => '₱', 'currency_code' => 'PHP', 'currency_decimals' => '2', 'cash_decimals' => '2', 'cash_rounding_code' => '1',
+        'financial_year' => '1', 'currency_symbol' => '₱', 'currency_decimals' => '2', 'cash_decimals' => '2', 'cash_rounding_code' => '1',
         'payment_options_order' => 'cashgcash', 'quantity_decimals' => '0', 'country_codes' => 'us', 'bir_inventory_method' => '', 'bir_income_tax_option' => '',
         'bir_taxpayer_class' => 'micro', 'bir_twa' => '0', 'bir_twa_since' => '', 'tax_id' => '',
     ];
@@ -256,9 +256,9 @@ final class ConfigSectionsTest extends TestCase
     public function test_the_locale_checks(): void
     {
         $now = strtotime('2026-10-25 12:00:00 UTC');
-        $this->assertSame([], Checks::locale(['timezone' => 'Asia/Manila', 'currency_code' => 'PHP'], $now));
-        $this->assertSame([], Checks::locale(['timezone' => 'Asia/Hong_Kong', 'currency_code' => 'php'], $now), 'the same UTC+8 clock');
-        $this->assertSame(['timezone_not_ph', 'currency_not_php'], self::ids(Checks::locale(['timezone' => 'America/New_York', 'currency_code' => 'USD'], $now)));
+        $this->assertSame([], Checks::locale(['timezone' => 'Asia/Manila'], $now));
+        $this->assertSame([], Checks::locale(['timezone' => 'Asia/Hong_Kong'], $now), 'the same UTC+8 clock');
+        $this->assertSame(['timezone_not_ph'], self::ids(Checks::locale(['timezone' => 'America/New_York'], $now)));
         // warnings only: the save goes through
         $r = Rules::locale(['timezone' => 'America/New_York'], self::VAT_SHOP);
         $this->assertSame([], $r['errors']);

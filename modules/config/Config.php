@@ -224,7 +224,6 @@ class Config extends Trongate
             (string) ($_POST['number_locale'] ?? ''),
             (string) ($_POST['save_number_locale'] ?? ''),
             (string) ($_POST['currency_symbol'] ?? ''),
-            (string) ($_POST['currency_code'] ?? ''),
             ($_POST['thousands_separator'] ?? 'true') !== 'false'
         );
         $this->json($result);

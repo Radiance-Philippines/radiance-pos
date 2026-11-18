@@ -67,26 +67,24 @@ final class NumberLocale
     }
 
     /**
-     * Config::ajax_check_number_locale: a changed locale brings its own currency symbol and code; an unchanged one keeps
+     * Config::ajax_check_number_locale: a changed locale brings its own currency symbol; an unchanged one keeps
      * what was typed (or the locale's when blank). Returns the example 1,234,567,890.12 as the shop would show it.
-     * @return array{success: bool, save_number_locale: string, number_locale_example: string, currency_symbol: string, currency_code: string}
+     * @return array{success: bool, save_number_locale: string, number_locale_example: string, currency_symbol: string}
      */
-    public static function check(string $locale, string $saved_locale, string $symbol, string $code, bool $grouping): array
+    public static function check(string $locale, string $saved_locale, string $symbol, bool $grouping): array
     {
         if (!self::valid($locale)) {
-            return ['success' => false, 'save_number_locale' => $saved_locale, 'number_locale_example' => '', 'currency_symbol' => $symbol, 'currency_code' => $code];
+            return ['success' => false, 'save_number_locale' => $saved_locale, 'number_locale_example' => '', 'currency_symbol' => $symbol];
         }
         if (!class_exists(\NumberFormatter::class)) {
-            return ['success' => true, 'save_number_locale' => $locale, 'number_locale_example' => $symbol . ($grouping ? '1,234,567,890.12' : '1234567890.12'), 'currency_symbol' => $symbol, 'currency_code' => $code];
+            return ['success' => true, 'save_number_locale' => $locale, 'number_locale_example' => $symbol . ($grouping ? '1,234,567,890.12' : '1234567890.12'), 'currency_symbol' => $symbol];
         }
         $fmt = new \NumberFormatter($locale, \NumberFormatter::CURRENCY);
         if ($locale !== $saved_locale) {
             $symbol = (string) $fmt->getSymbol(\NumberFormatter::CURRENCY_SYMBOL);
-            $code = (string) $fmt->getTextAttribute(\NumberFormatter::CURRENCY_CODE);
             $saved_locale = $locale;
         } else {
             $symbol = $symbol === '' ? (string) $fmt->getSymbol(\NumberFormatter::CURRENCY_SYMBOL) : $symbol;
-            $code = $code === '' ? (string) $fmt->getTextAttribute(\NumberFormatter::CURRENCY_CODE) : $code;
         }
         if (!$grouping) {
             $fmt->setAttribute(\NumberFormatter::GROUPING_USED, 0);
@@ -94,7 +92,7 @@ final class NumberLocale
         $fmt->setSymbol(\NumberFormatter::CURRENCY_SYMBOL, $symbol);
         $example = $fmt->format(1234567890.12300);
 
-        return ['success' => $example !== false, 'save_number_locale' => $saved_locale, 'number_locale_example' => (string) $example, 'currency_symbol' => $symbol, 'currency_code' => $code];
+        return ['success' => $example !== false, 'save_number_locale' => $saved_locale, 'number_locale_example' => (string) $example, 'currency_symbol' => $symbol];
     }
 
     /** to_currency(1234567890.123) as the Locale tab shows it beside the field */
