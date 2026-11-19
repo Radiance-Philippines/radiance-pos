@@ -12,7 +12,7 @@
  *   - a page whose own scripts have not been made ready for it (READY below), or a network error.
  * The page's scripts: each script file is loaded once; rposPage(start) (defined here, before any other script) runs a
  * page's start now and again for every page swapped in later, so a script binds its page once per page and its
- * document listeners once in all. A page's inline scripts run each time; its stylesheets load before the swap.
+ * document listeners once in all. A page's inline scripts run each time; its stylesheets load before the swap (a late or failed one: a whole page load).
  * Back and Forward swap pages the same way, htmx's pushed entries too (the slide-over's own entries are its own,
  * rpos-dialog.js). Where the
  * browser has it and less motion is not asked for, the swap is a View Transition (Chrome 111+; the cashier PCs' Chrome
@@ -123,24 +123,60 @@
     markLoaded();
     document.addEventListener('DOMContentLoaded', markLoaded);
 
-    var styles = function (next: HTMLElement) {
-        var have: Record<string, boolean> = {};
-        Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l: HTMLLinkElement) { have[l.href] = true; });
-        var waits: Promise<unknown>[] = [];
+    // A page's own stylesheets (#431). A whole page prints them inside #rpos-page, so a swap that "already has" one of them
+    // there and then drops the old page takes it away with it (Home's offer links rpos-tutorials.css; Tutorials, opened
+    // from Home, came unstyled). Here every stylesheet a swapped page needs is a link of ours in the head, marked
+    // data-rpos-page-css, and the swap waits for each one (a failed or slow one is a whole page load, never an unstyled
+    // page). The links of the page left that the next page does not name go with the swap, and the order is the page's,
+    // so a swapped page is styled as a whole page load of it.
+    var PAGE_CSS = 'data-rpos-page-css';
+    var CSS_WAIT_MS = 10000;
+    var loads = typeof WeakMap === 'function' ? new WeakMap<HTMLLinkElement, Promise<unknown>>() : null;
+    var ours = function () { return Array.prototype.slice.call(document.head.querySelectorAll('link[' + PAGE_CSS + ']')) as HTMLLinkElement[]; };
+    var styles = function (next: HTMLElement): Promise<string[]> {
+        var layout: Record<string, boolean> = {};
+        Array.prototype.forEach.call(document.head.querySelectorAll('link[rel="stylesheet"]:not([' + PAGE_CSS + '])'), function (l: HTMLLinkElement) { layout[l.href] = true; });
+        var mine = ours();
+        var want: string[] = [];
         Array.prototype.forEach.call(next.querySelectorAll('link[rel="stylesheet"]'), function (l: HTMLLinkElement) {
             var href = new URL(l.getAttribute('href')!, location.href).href;
-            if (have[href]) { return; }
-            have[href] = true;
-            var link = document.createElement('link');
-            link.rel = 'stylesheet';
-            link.href = href;
-            waits.push(new Promise(function (done) {
-                link.onload = link.onerror = done;
-                setTimeout(done, 3000);
-            }));
-            document.head.appendChild(link);
+            if (!layout[href] && want.indexOf(href) < 0) { want.push(href); }
         });
-        return Promise.all(waits);
+        var waits: Promise<unknown>[] = [];
+        var after = false; // once one link is new, the ones after it are made again, so the cascade is in the page's order
+        var last = -1;
+        want.forEach(function (href) {
+            var at = -1;
+            mine.forEach(function (l, i) { if (l.href === href) { at = i; } });
+            var link = at >= 0 ? mine[at] : null;
+            if (link && (after || at < last)) { link.parentNode!.removeChild(link); link = null; }
+            if (link) {
+                last = at;
+                var pending = loads && loads.get(link);
+                if (pending) { waits.push(pending); }
+                return;
+            }
+            after = true;
+            var made = document.createElement('link');
+            made.rel = 'stylesheet';
+            made.href = href;
+            made.setAttribute(PAGE_CSS, '');
+            var loaded = new Promise(function (done, fail) {
+                var timer = setTimeout(function () { fail(new Error('a stylesheet is late')); }, CSS_WAIT_MS);
+                made.onload = function () { clearTimeout(timer); done(null); };
+                made.onerror = function () { clearTimeout(timer); fail(new Error('a stylesheet failed')); };
+            });
+            // a link that failed is taken out, so the next swap asks for it again and never counts it as there
+            loaded.then(null, function () { if (made.parentNode) { made.parentNode.removeChild(made); } });
+            if (loads) { loads.set(made, loaded); }
+            waits.push(loaded);
+            document.head.appendChild(made);
+        });
+        return Promise.all(waits).then(function () { return want; });
+    };
+    // the swap itself: the page left takes its stylesheets with it
+    var dropStyles = function (keep: string[]) {
+        ours().forEach(function (l) { if (keep.indexOf(l.href) < 0) { l.parentNode!.removeChild(l); } });
     };
 
     // the page's scripts, in order: a file once (a file already here is skipped), an inline script each time, in place
@@ -214,9 +250,9 @@
                 if (!next || meta(doc, 'csrf-token') !== meta(document, 'csrf-token') || release(doc) !== release(document)) { throw new Error('not this shell'); }
                 var unready = Array.prototype.some.call(next.querySelectorAll('script[src]'), function (s: Element) { return !READY[fileName(s.getAttribute('src'))]; });
                 if (unready) { throw new Error('a page script not ready'); }
-                return styles(next).then(function () {
+                return styles(next).then(function (keep) {
                     if (mine !== seq) { return null; }
-                    return swap(doc, next!, target, push, y);
+                    return swap(doc, next!, target, push, y, keep);
                 });
             })
             .then(settle, function (e: Error) {
@@ -226,7 +262,7 @@
             });
     };
 
-    var swap = function (doc: Document, next: HTMLElement, url: string, push: boolean, y: number) {
+    var swap = function (doc: Document, next: HTMLElement, url: string, push: boolean, y: number, keep: string[]) {
         var current = document.getElementById('rpos-page');
         if (!current) { full(url); return null; }
         markLoaded();
@@ -237,10 +273,11 @@
             var theirs = next.querySelector('#' + id);
             if (theirs) { theirs.parentNode!.removeChild(theirs); }
         });
-        // its stylesheets are in the head already
+        // its stylesheets are in the head (styles above)
         Array.prototype.forEach.call(next.querySelectorAll('link[rel="stylesheet"]'), function (l: Element) { l.parentNode!.removeChild(l); });
         var fresh = document.importNode(next, true);
         var apply = function () {
+            dropStyles(keep);
             current!.parentNode!.replaceChild(fresh, current!);
             syncShell(doc);
             shown = addressOf(url);
@@ -256,6 +293,8 @@
         // not while the theme switch's own transition runs (rpos.js, #221: data-rpos-switching on #rpos)
         if (document.startViewTransition && !(reduce && reduce.matches) && !document.documentElement.hasAttribute('data-rpos-switching')) {
             transition = document.startViewTransition(apply);
+            // a swap that a newer one skips ends its animation with "Transition was skipped": not an error (the page is swapped)
+            transition.ready.catch(function () {});
         } else {
             apply();
         }
