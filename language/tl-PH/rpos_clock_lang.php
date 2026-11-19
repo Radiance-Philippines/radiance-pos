@@ -4,6 +4,7 @@
 // en-US/rpos_clock_lang.php.
 $lang["rpos_clock_title"] = "Time clock";
 $lang["rpos_clock_lead"] = "Ang QR na isa-scan ng mga tao gamit ang sarili nilang naka-link na phone para mag-time in at out. Nagbabago ito tuwing 30 segundo at lumalabas lang sa PC na itinakda mo rito, kaya walang makakapag-time in mula sa bahay.";
+$lang["rpos_clock_who_sets"] = "Ang may-ari o admin lang ng shop ang pumipili ng device: buksan ang page na ito sa PC na iyon at i-tap ang Gamitin ang PC na ito. Hindi lumalabas ang QR sa personal na phone, o sa PC na binuksan lang ang Kahera.";
 $lang["rpos_clock_how_1"] = "Sa PC sa may pinto o counter ng branch, piliin ang branch at i-tap ang Gamitin ang PC na ito.";
 $lang["rpos_clock_how_2"] = "Gamit ang phone mo habang nasa branch, buksan ang Time clock sa app at itakda ang lugar ng branch, isang beses.";
 $lang["rpos_clock_how_3"] = "Ang bawat tao ang nagli-link ng sarili nilang phone sa Profile nila > Ang phone ko, at ina-approve ito ng may-ari o admin sa Opisina > Mga phone. Magta-time in sila sa pag-scan ng QR sa PC na ito.";
@@ -15,13 +16,13 @@ $lang["rpos_clock_branch"] = "Branch";
 $lang["rpos_clock_name"] = "Aling PC (kung gusto)";
 $lang["rpos_clock_name_example"] = "Harap na counter";
 $lang["rpos_clock_use"] = "Gamitin ang PC na ito bilang time clock";
-$lang["rpos_clock_not_here"] = "Hindi time clock ang PC na ito. Ang may-ari o admin ng shop ang nagse-set up nito rito.";
+$lang["rpos_clock_not_here"] = "Hindi time clock ang PC na ito. Ang may-ari o admin lang ng shop ang pumipili ng device na magiging time clock (Gamitin ang PC na ito); magtanong sa kanila.";
 $lang["rpos_clock_sign_in"] = "Mag-sign in para i-set up";
 $lang["rpos_clock_kiosk_title"] = "Time in · Time out";
 $lang["rpos_clock_kiosk_how"] = "Buksan ang Radiance Kasama sa phone mo, i-tap ang Time clock, at i-scan ang QR na ito.";
 $lang["rpos_clock_kiosk_off"] = "Walang koneksyon sa shop. Sinusubukan ulit…";
 $lang["rpos_clock_qr_label"] = "Ang QR ng time clock";
-// sa POS mismo (#202): ang Time clock sa itaas at ang isang minutong dialog nito
+// sa POS mismo (#202, #430): ang Time clock sa itaas at ang isang minutong dialog nito
 $lang["rpos_clock_button"] = "Time clock";
 $lang["rpos_clock_dialog_left"] = "Kusang magsasara sa loob ng %1 s";
 $lang["rpos_clock_close"] = "Isara";

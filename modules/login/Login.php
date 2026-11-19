@@ -740,9 +740,8 @@ class Login extends Trongate
         }
         $data['news'] =\Radiance\News::posts(defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR . '/cache' : APPPATH . 'storage/cache');
         $data['logo'] = \Radiance\AppConfig::get('company_logo');
-        // the time clock on this PC (#202): the branch the register was opened at here (or the PC the owner set), its QR
-        // under the form, its own card, the news kept (#208), while no one is signed in; nothing when it cannot be worked
-        // out
+        // the time clock on this PC (#202, #430): only the PC the owner or an admin set; its QR under the form, its own
+        // card, the news kept (#208), while no one is signed in; nothing when it cannot be worked out
         try {
             $data['clock'] = \Radiance\TimeClock::this_pc(new Db(), $_COOKIE);
         } catch (\Throwable $e) {

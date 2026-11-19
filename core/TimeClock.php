@@ -16,7 +16,7 @@ namespace Radiance;
  *      address the PC asked for its QR from within SEEN seconds (#203; owner, 2026-11-01: "Location O shop Wi-Fi").
  *      A location that says far still refuses, whatever the network. Each punch keeps which proof it was;
  *   4. the time is the server's.
- * The PC is the one the owner set (a signed cookie, its token kept hashed), so the QR can't be opened at home. Punches
+ * The PC is the one the owner or an admin set (its cookie's token kept hashed), so the QR can't be opened at home. Punches
  * and fixes are chained (each holds the previous one's hash) and never changed or deleted (triggers); a refusal is
  * kept with its reason. Unit-tested: tests/TimeClockTest.php.
  *
@@ -170,81 +170,30 @@ final class TimeClock
         $db->exec('UPDATE {rpos_clock_devices} SET revoked_at = :at WHERE location_id = :l AND revoked_at IS NULL', ['at' => $at, 'l' => $location_id]);
     }
 
-    // ---- the branch a PC is at, from the register opened on it (#202) ----
-    // Owner, 2026-11-01: "an owner / admin is not on the branch all the time ... only one pc on the branch ... the time
-    // clock should be un-attended and not be separate on the pos"; his dialog: "From who signs in there". The PC that
-    // opens the register at a branch keeps that branch in a signed cookie (no row, nothing to set up): its sign-in page
-    // and its top bar then show that branch's QR. What still stops a time in from elsewhere: the phone's GPS at the
-    // branch, the person's own proven phone, and a QR that changes every 30 seconds.
+    // ---- this PC (#430) ----
+    // Owner, 2026-11-19: "bawal mag generate ng time in qr ang personal, sineset lang to ng may ari kung anong device
+    // ang pwede". A PC is a time clock only when the shop's owner or an admin set it (modules/clock, "Use this PC":
+    // the device cookie, whose token is kept hashed). The register opened on a PC, or a personal phone, never makes it
+    // one: that was #202's automatic branch PC, ended by #430, and its old cookie is simply never read.
 
-    private const PC_VERSION = '1';
-
-    /** The PC cookie's name and the owner-set time-clock PC's (modules/clock), for this shop */
-    public static function cookie_name(string $kind = 'device'): string
+    /** The owner-set time-clock PC's cookie name, for this shop */
+    public static function cookie_name(): string
     {
-        return ($kind === 'pc' ? 'rpos_clockpc_' : 'rpos_clock_') . preg_replace('/[^a-z0-9]/', '', defined('RPOS_TENANT') ? (string) RPOS_TENANT : '');
-    }
-
-    /** The PC cookie's value for a branch: "1.<branch>.<mac>", the mac over the shop, the branch and the version */
-    public static function pc_value(string $slug, int $location_id, string $key): string
-    {
-        return self::PC_VERSION . '.' . $location_id . '.' . self::pc_mac($slug, $location_id, $key);
-    }
-
-    /** The branch a PC cookie names, if this shop's key signed it for this shop; else null */
-    public static function pc_location(string $cookie, string $slug, string $key): ?int
-    {
-        if ($key === '' || preg_match('/^' . self::PC_VERSION . '\.(\d{1,9})\.([A-Za-z0-9_-]{22})$/D', $cookie, $m) !== 1) {
-            return null;
-        }
-
-        return hash_equals(self::pc_mac($slug, (int) $m[1], $key), $m[2]) ? (int) $m[1] : null;
-    }
-
-    private static function pc_mac(string $slug, int $location_id, string $key): string
-    {
-        return rtrim(strtr(base64_encode(substr(hash_hmac('sha256', 'pc|' . self::PC_VERSION . '|' . $slug . '|' . $location_id, $key, true), 0, 16)), '+/', '-_'), '=');
+        return 'rpos_clock_' . preg_replace('/[^a-z0-9]/', '', defined('RPOS_TENANT') ? (string) RPOS_TENANT : '');
     }
 
     /**
-     * The register opened at a branch on this PC (Sales::open): the PC keeps that branch, a cookie set only when it
-     * changes (HttpOnly, the shop's path, 400 days); nothing without the shop's key or the shop's name. Kept while the
-     * shop's time clock is off too (#210: a cookie, nothing on screen), so its QR is there as soon as it is turned on.
-     */
-    public static function remember_pc(int $location_id): void
-    {
-        $key = self::key();
-        $slug = defined('RPOS_TENANT') ? (string) RPOS_TENANT : '';
-        if ($key === '' || $slug === '' || $location_id <= 0 || headers_sent()) {
-            return;
-        }
-        $value = self::pc_value($slug, $location_id, $key);
-        if (($_COOKIE[self::cookie_name('pc')] ?? null) === $value) {
-            return;
-        }
-        $session = session_get_cookie_params();
-        setcookie(self::cookie_name('pc'), $value, ['expires' => time() + 400 * 86400, 'path' => (string) ($session['path'] ?: '/'), 'secure' => (bool) $session['secure'], 'httponly' => true, 'samesite' => 'Lax']);
-        $_COOKIE[self::cookie_name('pc')] = $value;
-    }
-
-    /**
-     * This PC's time clock, if it is one: the PC the owner set for a branch (its device cookie, modules/clock), else the
-     * branch the register was opened at here; the branch must still be open (not archived). None while the shop's
-     * time clock is off (#210), whatever the cookies.
+     * This PC's time clock, if it is one: the PC the owner set for a branch (its device cookie, modules/clock); the
+     * branch must still be open (not archived). None while the shop's time clock is off (#210), whatever the cookies.
      * @param array<string, mixed> $cookies the request's cookies
      * @return array{device_id: int, location_id: int, name: string, branch: string}|null
      */
     public static function this_pc(object $db, array $cookies): ?array
     {
-        $key = self::key();
-        if ($key === '' || !self::on($db)) {
+        if (self::key() === '' || !self::on($db)) {
             return null;
         }
         $device = is_string($cookies[self::cookie_name()] ?? null) ? self::device($db, (string) $cookies[self::cookie_name()]) : null;
-        if ($device === null && is_string($cookies[self::cookie_name('pc')] ?? null)) {
-            $location_id = self::pc_location((string) $cookies[self::cookie_name('pc')], defined('RPOS_TENANT') ? (string) RPOS_TENANT : '', $key);
-            $device = $location_id !== null ? ['device_id' => 0, 'location_id' => $location_id, 'name' => ''] : null;
-        }
         if ($device === null) {
             return null;
         }
@@ -303,7 +252,7 @@ final class TimeClock
             ['l' => $location_id, 'a' => $network, 'since' => $now - self::SEEN]) > 0;
     }
 
-    /** Whether a PC shows the branch's QR: one the owner set, or one that asked for it within SEEN seconds (#202) */
+    /** Whether a PC shows the branch's QR: one the owner set, or one that asked for it within SEEN seconds */
     public static function has_pc(object $db, int $location_id, int $now): bool
     {
         return (int) $db->value('SELECT COUNT(*) FROM {rpos_clock_devices} WHERE location_id = :l AND revoked_at IS NULL', ['l' => $location_id]) > 0
@@ -374,7 +323,7 @@ final class TimeClock
             return $refuse($qr['error']);
         }
         $location_id = $qr['location_id'];
-        // a PC shows this branch's QR: one the owner set, or a branch PC that asked for it lately (#202)
+        // a PC shows this branch's QR: one the owner set, or a PC that asked for it lately
         if (!self::has_pc($db, $location_id, $now)) {
             return $refuse('qr', $location_id);
         }
