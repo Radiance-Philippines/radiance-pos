@@ -1,7 +1,7 @@
 <?php
 // radiance-pos tools/asset-hashes.php (#330): each file in public/ => its content's hash, for rpos_asset(); made at release
 return array (
-  'build.txt' => '1143192ef547',
+  'build.txt' => '865ad60ad75d',
   'css/lib/bootstrap-select.min.css' => 'a58e1dc9c68f',
   'css/lib/daterangepicker.css' => '35d0fe24127e',
   'css/login.min.css' => '27a14c17f4b7',
@@ -12,7 +12,7 @@ return array (
   'css/rpos-badge.css' => '9dc45492e9e7',
   'css/rpos-barcodes.css' => '7c9cf8887eb2',
   'css/rpos-bir.css' => '12ee64280fc8',
-  'css/rpos-boost.css' => 'f7d205807793',
+  'css/rpos-boost.css' => 'f9938aa24067',
   'css/rpos-brand.css' => 'f33773906366',
   'css/rpos-cert.css' => '34c48187fe0b',
   'css/rpos-chat.css' => '436b5705dff7',
@@ -58,7 +58,7 @@ return array (
   'css/rpos-toast.css' => 'f5d131ecf772',
   'css/rpos-topbar.css' => '946106d4e83e',
   'css/rpos-training.css' => 'f13008d14f3f',
-  'css/rpos-tutorials.css' => '6d9a173c666d',
+  'css/rpos-tutorials.css' => 'ef756610b5a8',
   'css/rpos-update.css' => '6e43f3eefb97',
   'css/rpos-vat-exempt.css' => '00aecd3581bb',
   'css/tailwind.css' => 'd85e93149236',
