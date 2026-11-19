@@ -200,6 +200,49 @@ final class BoostTest extends TestCase
         $this->assertStringContainsString('if (loadedScripts[name]) { old.parentNode.removeChild(old); return null; }', $js);
     }
 
+    public function test_a_swapped_page_always_has_its_stylesheets_or_is_a_whole_page_load(): void
+    {
+        // #431 ("sabog sabog" after #222): a whole page prints its stylesheets inside #rpos-page, and the swap counted such a
+        // link as "already there" and then dropped it with the old page (Home's offer links rpos-tutorials.css: Tutorials,
+        // opened from Home, came unstyled); a stylesheet late by 3 s was swapped in unstyled, and one that failed once
+        // stayed in the head, counted as loaded
+        $js = (string) file_get_contents(__DIR__ . '/../ts/rpos-boost.ts');
+        $styles = substr($js, (int) strpos($js, 'var styles = function'), 2600);
+        $this->assertStringNotContainsString("have[l.href]", $js, 'a link in the old page is never counted as already loaded');
+        $this->assertStringNotContainsString('setTimeout(done, 3000)', $js, 'no cap that lets an unstyled page through');
+        $this->assertStringContainsString("document.head.querySelectorAll('link[rel=\"stylesheet\"]:not([' + PAGE_CSS + '])')", $styles, 'only the layout\'s own head links count as there');
+        $this->assertStringContainsString("made.setAttribute(PAGE_CSS, '');", $styles, 'the page\'s stylesheets are links of ours in the head');
+        $this->assertStringContainsString("made.onerror = function () { clearTimeout(timer); fail(new Error('a stylesheet failed')); };", $styles, 'a failed one rejects: the swap becomes a whole page load');
+        $this->assertStringContainsString("fail(new Error('a stylesheet is late')); }, CSS_WAIT_MS);", $styles, 'a late one too, never an unstyled page');
+        $this->assertStringContainsString("made.parentNode.removeChild(made)", $styles, 'a failed link is taken out so the next swap asks again');
+        $this->assertStringContainsString('if (link && (after || at < last))', $styles, 'the cascade keeps the page\'s own order');
+        // the page left takes its stylesheets with it, in the same step as the swap
+        $swap = substr($js, (int) strpos($js, 'var apply = function'), 200);
+        $this->assertStringContainsString("dropStyles(keep);\n            current!.parentNode!.replaceChild(fresh, current!);", $swap);
+        $this->assertStringContainsString('return swap(doc, next!, target, push, y, keep);', $js);
+        $this->assertSame(1, preg_match('/var CSS_WAIT_MS = (\d+);/', $js, $wait));
+        $this->assertGreaterThanOrEqual(10000, (int) $wait[1], 'long enough for a slow line, then a whole page load');
+    }
+
+    public function test_every_page_stylesheet_is_cache_busted_and_per_release(): void
+    {
+        // #431: a page's <link> that skips rpos_asset() has no ?v= and stays in the browser's cache across releases
+        $bare = [];
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../modules', FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            if ($f->getExtension() !== 'php') {
+                continue;
+            }
+            foreach (file($f->getPathname()) as $n => $line) {
+                if (preg_match('/<link rel="stylesheet"/', $line) && !str_contains($line, 'rpos_asset(') && !str_contains($line, 'fonts.googleapis.com')) {
+                    $bare[] = $f->getPathname() . ':' . ($n + 1);
+                }
+            }
+        }
+        $this->assertSame([], $bare);
+        $this->assertSame('/shop/css/a.css?v=abc', rpos_asset_url('css/a.css', ['css/a.css' => 'abc'], '/nope/', '/shop/'), 'a release\'s hash');
+    }
+
     public function test_the_loader_waits_200_ms_and_a_swap_keeps_the_shop_safe(): void
     {
         $js = (string) file_get_contents(__DIR__ . '/../ts/rpos-boost.ts');
