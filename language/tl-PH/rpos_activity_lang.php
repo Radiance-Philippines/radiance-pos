@@ -91,6 +91,7 @@ $lang["rpos_activity_action_report_exported"] = "Na-export ang BIR form (CSV)";
 $lang["rpos_activity_action_sale_canceled"] = "Kinansela ang naka-suspend na benta, quote o work order";
 $lang["rpos_activity_action_sale_completed"] = "Natapos ang benta";
 $lang["rpos_activity_action_sale_edited"] = "Binago ang naka-suspend na benta";
+$lang["rpos_activity_action_sale_emailed"] = "Na-email ang benta";
 $lang["rpos_activity_action_sale_note"] = "Nagdagdag ng tala sa benta";
 $lang["rpos_activity_action_sale_quote"] = "Na-save ang quote";
 $lang["rpos_activity_action_sale_refused"] = "Tinanggihang pagbago ng natapos na benta";

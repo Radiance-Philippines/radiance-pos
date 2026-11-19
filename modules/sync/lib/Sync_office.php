@@ -7,6 +7,7 @@ require_once dirname(__DIR__, 2) . '/devices/lib/Device_list.php';
 require_once dirname(__DIR__, 2) . '/phones/lib/Phone_list.php';
 require_once dirname(__DIR__, 2) . '/timesheet/lib/Timesheet_data.php';
 require_once dirname(__DIR__, 2) . '/employees/lib/Employee_form.php';
+require_once dirname(__DIR__, 2) . '/sales/Sales_send.php';
 
 /**
  * Office on a paired device (#273; the owner's choice, 2026-11-08: travelling owners use the phone or tablet app): the
@@ -68,6 +69,14 @@ require_once dirname(__DIR__, 2) . '/employees/lib/Employee_form.php';
  *                                         words}} (nothing saved); 403 system_only (Tax, Stock, Setup: Radiance
  *                                         support's, on the web); 422 tab (no such tab); 403 grant (no Settings);
  *                                         403 feature_off {feature} (a tab of a feature the admin has off, #326)
+ *   POST sync/office/sales/<sale_id>/email  {type: receipt|invoice|quote|work_order} → {sent_to, type} (apps#54): the sale's
+ *                                         printout emailed to its customer by the shop's own mail, as the web's Send by
+ *                                         email does it (modules/sales/Sales_send: the same rules and mail; the id is the
+ *                                         same on the device and here); the Sales grant. 404 not_found (not pushed yet,
+ *                                         not the person's own sale without all-sales access #425), 409 held (another
+ *                                         cashier's held sale #219), 409 voided (#97), 422 type, 422 no_email (the
+ *                                         customer has no address that works), 409 mail_not_set_up, 502 unsent. Logged
+ *                                         "sale.emailed", by that person
  * A feature the admin has off for the shop (#326, core/Features): the timesheet and punches (time_clock) and Refer &
  * earn (refer) answer 403 feature_off {feature}, before the grant is asked.
  * A page or an action not here: 404 unknown; an id not found (or nothing to change): 404 not_found / 422 not_fixed.
@@ -82,12 +91,12 @@ trait Sync_office
         $this->verified($method);
         $this->live();
         $me = $this->person();
-        foreach (['rpos_devices', 'rpos_phones', 'rpos_timesheet', 'rpos_training', 'common', 'employees', 'rpos_people', 'error', 'rpos_refer'] as $file) {
+        foreach (['rpos_devices', 'rpos_phones', 'rpos_timesheet', 'rpos_training', 'common', 'employees', 'rpos_people', 'error', 'rpos_refer', 'sales', 'rpos_sales', 'customers', 'giftcards'] as $file) {
             Lang::load($file);
         }
         $part = static fn (int $i): string => explode('?', (string) (SEGMENTS[$i] ?? ''))[0];
         [$page, $a, $b] = [$part(3), $part(4), $part(5)];
-        if (!in_array($page, ['devices', 'phones', 'timesheet', 'punches', 'training', 'employees', 'refer', 'web-pass', 'settings'], true)) {
+        if (!in_array($page, ['devices', 'phones', 'timesheet', 'punches', 'training', 'employees', 'refer', 'web-pass', 'settings', 'sales'], true)) {
             $this->refuse(404, 'unknown');
         }
         // a page of a feature the admin has off for the shop (#326, core/Features): it isn't the shop's at all
@@ -123,6 +132,7 @@ trait Sync_office
             $method === 'POST' && $page === 'refer' && $a === 'gcash' => $this->office_refer_gcash($me),
             $method === 'POST' && $page === 'web-pass' && $a === '' => $this->office_web_pass($me, $now),
             $method === 'POST' && $page === 'settings' && $a === '' => $this->office_settings_save($me),
+            $method === 'POST' && $page === 'sales' && ctype_digit($a) && $b === 'email' => $this->office_sale_email((int) $a, $me),
             default => $this->refuse(404, 'unknown'),
         };
     }
@@ -136,6 +146,7 @@ trait Sync_office
             'timesheet', 'punches' => Grants::has_module($this->db, $me, 'employees') && !\Radiance\Support::is($this->db, $me),
             'training' => defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') && (Grants::has_module($this->db, $me, 'config') || \Radiance\Support::is($this->db, $me)),
             'employees' => Grants::has_module($this->db, $me, 'employees'),
+            'sales' => Grants::has_module($this->db, $me, 'sales'),
             // Refer & earn: any of the shop's people (as modules/refer); a web pass: someone who signs in by themselves
             'refer' => defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') && !\Radiance\Support::is($this->db, $me) && !\Radiance\AccessKey::is($this->db, $me),
             'web-pass' => \Radiance\Auth::person($this->db, (string) ($this->db->value('SELECT username FROM {employees} WHERE person_id = :p', ['p' => $me]) ?? '')) === $me,
@@ -448,6 +459,41 @@ trait Sync_office
     }
 
     /** POST web-pass {page}: a one-time link that opens that page of this shop already signed in (core/WebPass) */
+    /**
+     * POST sales/<id>/email {type} (apps#54): a sale's printout emailed to its customer, by the web's own rules and mail
+     * (Sales_send, as Sales::send_receipt / send_pdf): another cashier's held sale (409 held, #219), a sale not the
+     * person's own (404 not_found, #425), a voided one (409 voided, #97), a customer with no address (422 no_email)
+     */
+    private function office_sale_email(int $sale_id, int $me): void
+    {
+        $body = $this->json();
+        $type = is_string($body['type'] ?? null) ? $body['type'] : '';
+        if (!in_array($type, Sales_send::TYPES, true)) {
+            $this->refuse(422, 'type');
+        }
+        $store = new \Radiance\Pos\SqliteStore($this->db);
+        $sale = $sale_id > 0 ? ($store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
+        if ($sale === null || !Sales_send::may_open_sale($this->db, $me, $sale_id)) {
+            $this->refuse(404, 'not_found');
+        }
+        if (Sales_send::held_by_another($this->db, $me, $sale)) {
+            \Radiance\Activity::log($this->db, 'sale.refused', 'sales', $sale_id, 'POS ' . $sale_id . ' · held by another cashier · email', null, null, $me);
+            $this->refuse(409, 'held');
+        }
+        if (Sales_send::voided($sale)) {
+            $this->refuse(409, 'voided');
+        }
+        $register = new \Radiance\Pos\Register($store, $me, new DateTimeImmutable('now'));
+        [$outcome, $to] = Sales_send::deliver(new \Sales_receipt($this->db, $store, $register, $me), $this->db, $me, $sale_id, $type) + [1 => ''];
+        match ($outcome) {
+            'sent' => $this->answer(['sent_to' => $to, 'type' => $type]),
+            'no_email' => $this->refuse(422, 'no_email'),
+            'not_set_up' => $this->refuse(409, 'mail_not_set_up'),
+            'unsent' => $this->refuse(502, 'unsent'),
+            default => $this->refuse(404, 'not_found'),
+        };
+    }
+
     private function office_web_pass(int $me, DateTimeImmutable $now): void
     {
         $body = $this->json();
