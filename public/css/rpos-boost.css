@@ -38,3 +38,8 @@
 @keyframes rpos-opening-name { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes rpos-opening-open { from { --rpos-opening-hole: 0%; } to { --rpos-opening-hole: 150%; } }
 @keyframes rpos-opening-away { to { opacity: 0; transform: scale(1.06); } }
+
+/* a page swap focuses the new page's <h1> (ts/rpos-boost.ts: tabindex -1, so a screen reader and the keyboard start at the
+   page) and a keyboard user then saw the browser's square black outline around it (#436; owner: nothing sharp). A heading
+   is not a control: no ring on it. Real controls keep their own :focus-visible rings. */
+#rpos h1[tabindex="-1"]:focus, #rpos h1[tabindex="-1"]:focus-visible { outline: none; }
