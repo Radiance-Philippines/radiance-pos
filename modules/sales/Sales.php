@@ -621,6 +621,12 @@ class Sales extends Trongate
 
             return;
         }
+        // nor another cashier's sale for whoever lacks all-sales access (#425), answered as the list answers it
+        if ($this->not_own_sale($sale)) {
+            $this->not_found();
+
+            return;
+        }
         if ($fresh !== null) {
             $page = $fresh['page'];
             $time = $fresh['time'];
@@ -670,6 +676,11 @@ class Sales extends Trongate
         }
         if ($this->held_by_another($sale)) {
             $this->not_found($this->held_refusal($sale_id, 'invoice'));
+
+            return;
+        }
+        if ($this->not_own_sale($sale)) {
+            $this->not_found();
 
             return;
         }
@@ -1110,6 +1121,15 @@ class Sales extends Trongate
         $own = $this->own_sales_only();
 
         return $own === null || (int) ($this->db->value('SELECT employee_id FROM {sales} WHERE sale_id = :id', ['id' => $sale_id]) ?? 0) === $own;
+    }
+
+    /**
+     * Whether a sale (its sales row) is one this person may not open by its number (#425: receipt, reprint, invoice,
+     * email; owner, 2026-11-19: "sariling benta lang"): the same rule as the Sales list, may_open_sale()
+     */
+    private function not_own_sale(?array $sale): bool
+    {
+        return $sale !== null && !$this->may_open_sale((int) $sale['sale_id']);
     }
 
     /**
@@ -1859,6 +1879,12 @@ class Sales extends Trongate
 
             return;
         }
+        if ($this->not_own_sale($this->sale_row($sale_id))) {
+            $this->toast('danger', Lang::line('rpos_sales_receipt_not_found'));
+            header('HX-Reswap: none');
+
+            return;
+        }
         $mail = $this->compose_mail($type);
         if ($mail === null) {
             $this->toast('danger', Lang::line('rpos_sales_receipt_not_found'));
@@ -1891,6 +1917,11 @@ class Sales extends Trongate
         $sale_id = $this->url_id() ?? 0;
         if ($this->held_by_another($this->sale_row($sale_id))) {
             $this->not_found($this->held_refusal($sale_id, 'email'));
+
+            return;
+        }
+        if ($this->not_own_sale($this->sale_row($sale_id))) {
+            $this->not_found();
 
             return;
         }
