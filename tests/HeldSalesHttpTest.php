@@ -454,8 +454,77 @@ final class HeldSalesHttpTest extends TestCase
         $this->assertSame(403, $status);
         $this->assertStringContainsString(self::OPEN_TL, $body);
         [$status, , $body] = self::request($ivan, 'GET', 'sales/receipt/22');
-        $this->assertSame(200, $status, "kim's completed sale: its receipt as before");
-        $this->assertStringContainsString('Line of kim done', $body);
+        $this->assertSame(404, $status, "kim's completed sale: not his to open (#425)");
+        $this->assertStringNotContainsString('Line of kim done', $body);
+    }
+
+    /** the words and status the Sales list answers a sale the person may not open: Daily Sales' 404 "no sale with that number" */
+    private const NOT_FOUND_EN = 'There is no sale with that number.';
+    private const NOT_FOUND_TL = 'Walang benta na may ganyang numero.';
+
+    public function test_a_cashier_opens_only_her_own_past_sales_by_every_route(): void
+    {
+        // ivan (reports_sales only) and a sale of kim's, completed (22), by every route that shows a sale by its id (#425)
+        [$ivan, $token] = self::sign_in('ivan', 'ivan-password');
+        $after = self::last_activity();
+        foreach (['sales/receipt/22', 'sales/invoice/22', 'sales/email_preview/22/receipt', 'sales/email_preview/22/invoice'] as $page) {
+            [$status, , $body] = self::request($ivan, 'GET', $page);
+            $this->assertSame(404, $status, $page);
+            $this->assertStringContainsString(self::NOT_FOUND_TL, $body, $page . ' in his language');
+            $this->assertStringNotContainsString('Line of kim done', $body, $page);
+        }
+        foreach (['sales/send_receipt/22', 'sales/send_pdf/22/invoice'] as $path) {
+            [, $headers] = self::request($ivan, 'POST', $path, ['csrf_token' => $token], true);
+            $this->assertStringContainsString(self::NOT_FOUND_TL, $headers['hx-trigger'] ?? '', $path);
+            $this->assertSame('none', $headers['hx-reswap'] ?? '', $path);
+        }
+        // the same answer the list gives
+        [$status, , $body] = self::request($ivan, 'GET', 'sales/edit/22', [], true);
+        $this->assertSame(404, $status);
+        $this->assertStringContainsString(self::NOT_FOUND_TL, $body);
+        $this->assertSame([], self::refusals(5, $after), 'a not-found, as the list gives, is not a held-sale refusal');
+
+        // his own completed sale (21): receipt, reprint pages and the email preview open as before
+        foreach (['sales/receipt/21', 'sales/invoice/21', 'sales/email_preview/21/receipt'] as $page) {
+            [$status, , $body] = self::request($ivan, 'GET', $page);
+            $this->assertSame(200, $status, $page);
+            $this->assertStringContainsString('Line of ivan done', $body, $page);
+        }
+        [$status, $headers] = self::request($ivan, 'POST', 'sales/send_receipt/21', ['csrf_token' => $token], true);
+        $this->assertSame(200, $status);
+        $this->assertStringNotContainsString(self::NOT_FOUND_TL, $headers['hx-trigger'] ?? '');
+
+        // and his own hold opens, another cashier's hold is still the held refusal (#219)
+        [$status, , $body] = self::request($ivan, 'GET', 'sales/receipt/12');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('Line of ivan sale', $body);
+        [$status, , $body] = self::request($ivan, 'GET', 'sales/receipt/11');
+        $this->assertSame(403, $status);
+        $this->assertStringContainsString(self::OPEN_TL, $body);
+    }
+
+    public function test_whoever_sees_all_sales_opens_anyones_receipt_and_an_own_only_cashier_is_refused_in_english(): void
+    {
+        // kim holds reports_sales_all; the manager everything
+        foreach ([['kim', 'kim-password'], ['manager', 'manager-password']] as [$user, $password]) {
+            [$jar, $token] = self::sign_in($user, $password);
+            foreach (['sales/receipt/21', 'sales/invoice/21', 'sales/email_preview/21/receipt'] as $page) {
+                [$status, , $body] = self::request($jar, 'GET', $page);
+                $this->assertSame(200, $status, $user . ' ' . $page);
+                $this->assertStringContainsString('Line of ivan done', $body, $user . ' ' . $page);
+            }
+            [$status, $headers] = self::request($jar, 'POST', 'sales/send_receipt/21', ['csrf_token' => $token], true);
+            $this->assertSame(200, $status, $user);
+            $this->assertStringNotContainsString(self::NOT_FOUND_EN, $headers['hx-trigger'] ?? '', $user);
+        }
+        // a cashier with own-sales access who reads English: kim's sale is not found
+        self::$db->exec("INSERT INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (30, 'Own', 'Only', '', '', '', '', '', '', '', '', '')");
+        self::$db->exec("INSERT INTO employees (username, password, person_id, deleted, hash_version, language, language_code) VALUES ('own', '" . password_hash('own-password', PASSWORD_BCRYPT, ['cost' => 4]) . "', 30, 0, 2, '', '')");
+        self::$db->exec("INSERT INTO grants (permission_id, person_id, menu_group) VALUES ('sales', 30, 'home'), ('sales_stock', 30, '--'), ('reports_sales', 30, '--')");
+        [$own] = self::sign_in('own', 'own-password');
+        [$status, , $body] = self::request($own, 'GET', 'sales/receipt/22');
+        $this->assertSame(404, $status);
+        $this->assertStringContainsString(self::NOT_FOUND_EN, $body);
     }
 
     public function test_daily_sales_update_neither_opens_nor_saves_another_cashiers_hold(): void
