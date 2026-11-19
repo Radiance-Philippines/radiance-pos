@@ -117,9 +117,12 @@ Radiance Kasama (Kotlin, Compose)      POS v3 (this repo)                       
 
 What makes a punch true:
 
-1. **The QR on the shop PC.** Settings > Branches > a branch > **Time clock on this PC** (owner/admin): that PC shows
-   a full-screen page with a QR that changes every 30 s:
-   `rposclock:1:<location_id>:<window>:<mac>` where `window = floor(server time / 30)` and
+1. **The QR on the shop PC the owner set.** The shop's owner or an admin opens `clock` on the branch's PC and taps
+   **Use this PC** (#430; owner, 2026-11-19: "sineset lang to ng may ari kung anong device ang pwede"). Only that PC
+   (a cookie; the token is kept hashed) shows the QR: a full-screen page, the sign-in page's QR card and the top bar's
+   Time clock button. A PC where the register was opened, a personal phone or another signed-in browser shows none,
+   and `clock/qr` answers 403 there (#202's automatic "branch PC from the register" is gone). The QR changes every
+   30 s: `rposclock:1:<location_id>:<window>:<mac>` where `window = floor(server time / 30)` and
    `mac = HMAC-SHA256(key, slug|location_id|window)` cut to 16 bytes, the key derived (HKDF, its own label) from the
    shop's ENCRYPTION_KEY as Bir_device does. The page asks the server for each new window (it never makes one), so
    the PC's own clock doesn't matter. A photo of it is good for at most 60 s (this window and the one before).

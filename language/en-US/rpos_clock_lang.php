@@ -3,6 +3,7 @@
 // The time clock (#173, modules/clock): the PC's QR and setting a PC up. Same keys, same order as tl-PH/rpos_clock_lang.php.
 $lang["rpos_clock_title"] = "Time clock";
 $lang["rpos_clock_lead"] = "The QR people scan with their own linked phone to time in and out. It changes every 30 seconds and shows only on the PC you set here, so no one can time in from home.";
+$lang["rpos_clock_who_sets"] = "Only the shop's owner or an admin picks the device: open this page on that PC and tap Use this PC. The QR never shows on a personal phone, or on a PC just because the register was opened there.";
 $lang["rpos_clock_how_1"] = "On the PC at the branch's door or counter, choose the branch and tap Use this PC.";
 $lang["rpos_clock_how_2"] = "With your phone at the branch, open the app's Time clock and set the branch's spot, once.";
 $lang["rpos_clock_how_3"] = "Each person links their own phone in their Profile > My phone, and an owner or admin approves it in Office > Phones. They time in by scanning the QR on this PC.";
@@ -14,13 +15,13 @@ $lang["rpos_clock_branch"] = "Branch";
 $lang["rpos_clock_name"] = "Which PC (optional)";
 $lang["rpos_clock_name_example"] = "Front counter";
 $lang["rpos_clock_use"] = "Use this PC as the time clock";
-$lang["rpos_clock_not_here"] = "This PC isn't a time clock. The shop's owner or an admin sets one up here.";
+$lang["rpos_clock_not_here"] = "This PC isn't a time clock. Only the shop's owner or an admin picks the device that is one (Use this PC); ask them.";
 $lang["rpos_clock_sign_in"] = "Sign in to set it up";
 $lang["rpos_clock_kiosk_title"] = "Time in · Time out";
 $lang["rpos_clock_kiosk_how"] = "Open Radiance Kasama on your phone, tap Time clock, and scan this QR.";
 $lang["rpos_clock_kiosk_off"] = "No connection to the shop. Trying again…";
 $lang["rpos_clock_qr_label"] = "The time clock QR";
-// on the POS itself (#202): the top bar's Time clock and its one-minute dialog
+// on the POS itself (#202, #430): the top bar's Time clock and its one-minute dialog
 $lang["rpos_clock_button"] = "Time clock";
 $lang["rpos_clock_dialog_left"] = "Closes by itself in %1 s";
 $lang["rpos_clock_close"] = "Close";

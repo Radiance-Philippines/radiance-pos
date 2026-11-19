@@ -56,6 +56,7 @@ $rpos_on = !empty($clock_on);
         </div>
     </div>
     <p class="rpos-time-clock-who"><?php echo rpos_icon('lock'); ?><span><?php echo rpos_t('rpos_config_clock_who'); ?></span></p>
+    <p class="rpos-time-clock-who" data-rpos-time-clock-pick><?php echo rpos_icon('lock'); ?><span><?php echo rpos_t('rpos_config_clock_pick'); ?></span></p>
     <?php if ($rpos_on) : ?>
     <p class="rpos-time-clock-next" data-rpos-time-clock-next>
         <span><?php echo rpos_t('rpos_config_clock_next'); ?></span>

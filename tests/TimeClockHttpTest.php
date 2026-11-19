@@ -207,33 +207,66 @@ final class TimeClockHttpTest extends TestCase
         $this->assertLessThanOrEqual(30, $qr['left']);
     }
 
-    public function test_the_register_s_branch_puts_the_time_clock_on_the_sign_in_page_and_the_top_bar(): void
+    public function test_a_register_opened_pc_gets_no_qr_only_the_pc_the_owner_set_does(): void
     {
-        // #202 (owner, 2026-11-01: the time clock unattended, on the POS itself; his dialog: "On the POS sign-in page",
-        // "From who signs in there")
+        // #430 (owner, 2026-11-19: "bawal mag generate ng time in qr ang personal, sineset lang to ng may ari kung anong
+        // device ang pwede"); it ends #202's automatic branch PC. The owner sets a PC; Carla's register opened elsewhere
+        // makes none.
         $key = \Radiance\TimeClock::key(self::$enc);
-        $cookie = 'rpos_clockpc_' . preg_replace('/[^a-z0-9]/', '', self::$slug);
-        // a PC where no register was opened yet: no Time clock in the top bar
+        $old_cookie = 'rpos_clockpc_' . preg_replace('/[^a-z0-9]/', '', self::$slug);
         [$jar] = self::sign_in('carla', 'cashier-password');
-        [, , $home] = self::request($jar, 'GET', 'home');
-        $this->assertStringNotContainsString('data-rpos-clock-open', $home);
-        // the register opened at the branch: the PC keeps it, signed, set once
+        // the register opened at the branch: opens as before, and no clock cookie of any kind is set
         [$status, $headers] = self::request($jar, 'GET', 'sales');
         $this->assertSame(200, $status);
-        $set = implode("\n", $headers['set-cookie'] ?? []);
-        $this->assertStringContainsString($cookie . '=' . \Radiance\TimeClock::pc_value(self::$slug, 1, $key), $set);
-        $this->assertStringContainsString('HttpOnly', $set);
-        [, $again] = self::request($jar, 'GET', 'sales');
-        $this->assertStringNotContainsString($cookie . '=', implode("\n", $again['set-cookie'] ?? []), 'set only when it changes');
-        // signed in: the top bar's clock is the Time clock, with its one-minute dialog
+        $this->assertStringNotContainsString('rpos_clock', implode("\n", $headers['set-cookie'] ?? []), 'no clock cookie from a register');
+        // signed in on it: the top bar's clock is the plain clock, no Time clock, no dialog
         [, , $home] = self::request($jar, 'GET', 'home');
+        $this->assertStringNotContainsString('data-rpos-clock-open', $home);
+        $this->assertStringNotContainsString('rpos-clock-dialog', $home);
+        $this->assertStringContainsString('<div class="radiance-topbar-clock">', $home);
+        // its clock page says what it is and who sets it up; the QR is refused
+        [$status, , $page] = self::request($jar, 'GET', 'clock');
+        $this->assertSame(403, $status);
+        $this->assertStringContainsString('data-rpos-clock-not-here', $page);
+        $this->assertStringContainsString('Only the shop&#039;s owner or an admin picks the device', $page);
+        $this->assertStringNotContainsString('data-rpos-clock="', $page);
+        [$status, , $out] = self::request($jar, 'GET', 'clock/qr');
+        $this->assertSame([403, ['ok' => false]], [$status, json_decode($out, true)]);
+        // signed out, the sign-in page: the news and the sign-in card, no QR
+        self::logout($jar);
+        [$status, , $login] = self::request($jar, 'GET', 'login');
+        $this->assertSame(200, $status);
+        $this->assertStringNotContainsString('data-rpos-signin-clock', $login);
+        $this->assertStringNotContainsString('has-clock', $login);
+        $this->assertStringContainsString('radiance-news-list', $login);
+        [$status, , $page] = self::request($jar, 'GET', 'clock');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('data-rpos-clock-not-here', $page);
+        $this->assertSame(403, self::request($jar, 'GET', 'clock/qr')[0]);
+        // #202's cookie, properly signed as it used to be, is never read: no fallback
+        $mac = rtrim(strtr(base64_encode(substr(hash_hmac('sha256', 'pc|1|' . self::$slug . '|1', $key, true), 0, 16)), '+/', '-_'), '=');
+        $old = sys_get_temp_dir() . '/rpos-clock-jar-' . bin2hex(random_bytes(4));
+        file_put_contents($old, "127.0.0.1\tFALSE\t/\tFALSE\t0\t" . $old_cookie . "\t1.1." . $mac . "\n");
+        [, , $login] = self::request($old, 'GET', 'login');
+        $this->assertStringNotContainsString('data-rpos-signin-clock', $login, 'an old #202 cookie');
+        $this->assertSame(403, self::request($old, 'GET', 'clock/qr')[0], 'an old #202 cookie');
+        @unlink($old);
+
+        // the owner sets a PC: its sign-in page and its top bar show the QR, and its clock/qr answers
+        $pc = self::clock_pc();
+        [, , $home] = self::request($pc, 'GET', 'home');
         $this->assertStringContainsString('data-rpos-clock-open="rpos-clock-dialog"', $home);
         $this->assertStringContainsString('<dialog id="rpos-clock-dialog"', $home);
-        // signed out: the sign-in page shows the branch's QR as its own card, and Radiance's news stays (#208, owner
-        // 2026-11-01: "sino nag sabe na tatanggalin yung news???"); the QR answers this PC
-        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $home, $m);
-        self::request($jar, 'POST', 'login/logout', http_build_query(['csrf_token' => $m[1] ?? '']));
-        [$status, , $login] = self::request($jar, 'GET', 'login');
+        // another signed-in browser (Carla's, again) still has none, with the owner's PC set
+        [$carla] = self::sign_in('carla', 'cashier-password');
+        self::request($carla, 'GET', 'sales');
+        [, , $home_carla] = self::request($carla, 'GET', 'home');
+        $this->assertStringNotContainsString('data-rpos-clock-open', $home_carla);
+        $this->assertSame(403, self::request($carla, 'GET', 'clock/qr')[0], 'another signed-in browser');
+        // signed out, the sign-in page shows the branch's QR as its own card, and Radiance's news stays (#208, owner
+        // 2026-11-01: "sino nag sabe na tatanggalin yung news???")
+        self::logout($pc);
+        [$status, , $login] = self::request($pc, 'GET', 'login');
         $this->assertSame(200, $status);
         $this->assertStringContainsString('data-rpos-signin-clock', $login);
         $this->assertStringContainsString('data-rpos-clock="', $login);
@@ -250,21 +283,44 @@ final class TimeClockHttpTest extends TestCase
         $this->assertLessThan($qr, $news);
         $this->assertLessThan($card, $qr);
         $this->assertStringNotContainsString('Radiance support', $login);
-        [$status, , $out] = self::request($jar, 'GET', 'clock/qr');
+        [$status, , $out] = self::request($pc, 'GET', 'clock/qr');
         $this->assertSame(200, $status);
         $this->assertMatchesRegularExpression('/^rposclock:1:' . preg_quote(self::$slug, '/') . ':1:\d+:/', (string) (json_decode($out, true)['qr'] ?? ''));
-        // a forged branch, another shop's signature, another key's: the sign-in page as before, no QR
-        $forged = ['1.1.' . str_repeat('A', 22), \Radiance\TimeClock::pc_value('another-shop', 1, $key), \Radiance\TimeClock::pc_value(self::$slug, 1, \Radiance\TimeClock::key('another key'))];
-        foreach ($forged as $value) {
-            $other = sys_get_temp_dir() . '/rpos-clock-jar-' . bin2hex(random_bytes(4));
-            file_put_contents($other, "127.0.0.1\tFALSE\t/\tFALSE\t0\t" . $cookie . "\t" . $value . "\n");
-            [, , $login] = self::request($other, 'GET', 'login');
-            $this->assertStringNotContainsString('data-rpos-signin-clock', $login, $value);
-            $this->assertStringNotContainsString('has-clock', $login, $value);
-            $this->assertStringContainsString('radiance-news-list', $login);
-            $this->assertSame(403, self::request($other, 'GET', 'clock/qr')[0], $value);
-            @unlink($other);
-        }
+        // the PC the owner set: signed out, and the register's PC again: still none
+        [, , $login] = self::request($jar, 'GET', 'login');
+        $this->assertStringNotContainsString('data-rpos-signin-clock', $login);
+        // setting up says plainly that the owner or an admin picks the device
+        [$owner] = self::sign_in('manager', 'manager-password');
+        [$status, , $setup] = self::request($owner, 'GET', 'clock?setup=1');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('data-rpos-clock-who-sets', $setup);
+        $this->assertStringContainsString('Only the shop&#039;s owner or an admin picks the device', $setup);
+        [, , $tab] = self::request($owner, 'GET', 'config/tab/clock');
+        $this->assertStringContainsString('data-rpos-time-clock-pick', $tab);
+        $this->assertStringContainsString('tap Use this PC', $tab);
+    }
+
+    public function test_setting_and_stopping_the_time_clock_pc_needs_the_settings_grant(): void
+    {
+        // a cashier (no Settings grant), signed in, on the owner's own PC's jar or another: refused, nothing changes
+        [$cashier, $csrf] = self::sign_in('carla', 'cashier-password');
+        self::request($cashier, 'GET', 'sales');
+        $before = self::$db->query('SELECT COUNT(*) FROM rpos_clock_devices WHERE revoked_at IS NULL')->fetchColumn();
+        $this->assertSame(403, self::request($cashier, 'POST', 'clock/use', http_build_query(['csrf_token' => $csrf, 'location_id' => 1]))[0]);
+        $this->assertSame(403, self::request($cashier, 'POST', 'clock/stop', http_build_query(['csrf_token' => $csrf, 'location_id' => 1]))[0]);
+        $this->assertSame(403, self::request($cashier, 'GET', 'clock?setup=1')[0]);
+        $this->assertSame($before, self::$db->query('SELECT COUNT(*) FROM rpos_clock_devices WHERE revoked_at IS NULL')->fetchColumn());
+        // nobody signed in: refused too
+        $stranger = sys_get_temp_dir() . '/rpos-clock-jar-' . bin2hex(random_bytes(4));
+        $this->assertSame(403, self::request($stranger, 'POST', 'clock/use', http_build_query(['location_id' => 1]))[0]);
+        $this->assertSame(403, self::request($stranger, 'POST', 'clock/stop', http_build_query(['location_id' => 1]))[0]);
+        // the owner: set, then stop (the PC stops showing the QR)
+        $pc = self::clock_pc();
+        $this->assertSame(200, self::request($pc, 'GET', 'clock/qr')[0]);
+        [, , $home] = self::request($pc, 'GET', 'home');
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $home, $m);
+        $this->assertSame(302, self::request($pc, 'POST', 'clock/stop', http_build_query(['csrf_token' => $m[1] ?? '', 'location_id' => 1]))[0]);
+        $this->assertSame(403, self::request($pc, 'GET', 'clock/qr')[0]);
     }
 
     public function test_a_short_laptop_screen_gets_the_compact_qr_card_on_the_sign_in_page_only(): void
@@ -465,11 +521,11 @@ final class TimeClockHttpTest extends TestCase
 
     public function test_with_the_switch_off_no_screen_shows_the_time_clock_not_even_on_its_pcs(): void
     {
-        // the PC the owner set (its device cookie), and a PC where Carla opened the register (its branch cookie, #202)
+        // the PC the owner set (its device cookie), and a PC where Carla opened the register (never a time clock, #430)
         $set_pc = self::clock_pc();
         [$register_pc] = self::sign_in('carla', 'cashier-password');
         self::request($register_pc, 'GET', 'sales');
-        [, , $home] = self::request($register_pc, 'GET', 'home');
+        [, , $home] = self::request($set_pc, 'GET', 'home');
         $this->assertStringContainsString('data-rpos-clock-open="rpos-clock-dialog"', $home, 'on: the top bar has it');
         $kept = self::kept();
         try {
@@ -483,8 +539,8 @@ final class TimeClockHttpTest extends TestCase
             // flipped by Radiance support: the line says so
             $this->assertSame(['action' => 'clock.turned_off', 'summary' => 'on → off · Radiance support (villenabassi@gmail.com)', 'before_json' => '{"rpos_time_clock":"1"}', 'after_json' => '{"rpos_time_clock":"0"}', 'username' => 'super'], $log);
 
-            // signed in on the register's PC: the top bar's clock is the plain clock, no Time clock and no dialog
-            [, , $home] = self::request($register_pc, 'GET', 'home');
+            // signed in on the PC the owner set: the top bar's clock is the plain clock, no Time clock and no dialog
+            [, , $home] = self::request($set_pc, 'GET', 'home');
             $this->assertStringNotContainsString('data-rpos-clock-open', $home);
             $this->assertStringNotContainsString('rpos-clock-dialog', $home);
             $this->assertStringContainsString('<div class="radiance-topbar-clock">', $home);
@@ -585,12 +641,13 @@ final class TimeClockHttpTest extends TestCase
         }
         // on again: as it was
         $this->assertSame(200, $status);
-        $this->assertSame('The time clock is on. Its QR shows on each branch PC where the register was opened.', json_decode($headers['hx-trigger'][0] ?? '{}', true)['rpos-toast']['message'] ?? null);
+        $this->assertSame('The time clock is on. Its QR shows only on the PC the owner or an admin sets with Use this PC.', json_decode($headers['hx-trigger'][0] ?? '{}', true)['rpos-toast']['message'] ?? null);
         $this->assertSame('clock.turned_on', self::$db->query("SELECT action FROM rpos_activity WHERE action LIKE 'clock.turned_%' ORDER BY activity_id DESC LIMIT 1")->fetchColumn());
-        [, , $login] = self::request($register_pc, 'GET', 'login');
+        [, , $login] = self::request($set_pc, 'GET', 'login');
         $this->assertStringContainsString('radiance-login-layout has-clock', $login);
         $this->assertStringContainsString('data-rpos-signin-clock', $login);
-        $this->assertSame(200, self::request($register_pc, 'GET', 'clock/qr')[0]);
+        $this->assertSame(200, self::request($set_pc, 'GET', 'clock/qr')[0]);
+        $this->assertSame(403, self::request($register_pc, 'GET', 'clock/qr')[0], 'the register\'s PC: still none');
         [$owner] = self::sign_in('manager', 'manager-password');
         $this->assertSame(200, self::request($owner, 'GET', 'timesheet')[0]);
         $this->assertStringContainsString('How do I time in and out?', self::request($owner, 'GET', 'help')[2]);

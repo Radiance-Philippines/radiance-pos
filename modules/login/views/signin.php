@@ -3,7 +3,7 @@
  * The sign-in page (owner 2026-10-21): radianceph.com's news on the white
  * half (plain text on desktop, a frosted wash when stacked), one portrait card: the shop's own logo above its name,
  * or Radiance's R mark when the shop has no logo; floating-label fields; reCAPTCHA when the shop turned it on;
- * the subscription notice while it is unpaid. On a branch's PC (#202: the register was opened there) the time clock's
+ * the subscription notice while it is unpaid. On the PC the owner or an admin set as a branch's time clock (#430) the time clock's
  * QR is its own card under the sign-in card, in the same column, and the news stays on the white half (#208, owner
  * 2026-11-01: "pede ba sa baba nalang ng login page", "pero hindi same card"); on a phone or tablet the sign-in card,
  * the QR, then the news (public/css/rpos-clock.css).
