@@ -7,9 +7,12 @@ use Radiance\TimeClock;
 /**
  * The time clock on a branch's PC (#173; docs/android/DESIGN.md section 6): a full-screen page with the branch's QR,
  * new every 30 seconds, that each person scans with their own linked phone (Radiance Kasama) to time in and
- * out. The QR shows on the PC the owner set as that branch's time clock (a cookie, HttpOnly, 400 days; its token kept
- * hashed), and on a PC where the register was opened at a branch (#202: core/TimeClock::remember_pc, a signed cookie;
- * its sign-in page and its top bar show the same QR); that PC needs no one signed in.
+ * out. The QR shows ONLY on the PC the shop's owner or an admin set as that branch's time clock ("Use this PC": a
+ * cookie, HttpOnly, 400 days; its token kept hashed); its sign-in page and its top bar show the same QR, and that PC
+ * needs no one signed in. Owner, 2026-11-19 (#430): "bawal mag generate ng time in qr ang personal, sineset lang to ng
+ * may ari kung anong device ang pwede". A PC where the register was opened is not a time clock (that was #202's
+ * automatic branch PC, ended by #430; its old cookie is never read), nor is a personal phone or any other signed-in
+ * browser: they get the page that says what this is and who sets it up, and clock/qr answers 403.
  *
  *   GET  clock          on the time-clock PC: the QR page; else, for the owner or an admin: which branch this PC
  *                       is for, and Use this PC; else: what this page is, and who sets it up
@@ -65,8 +68,8 @@ class Clock extends Trongate
             'view_file' => 'setup',
             'menu_module' => 'office',
             'branches' => $this->branches(),
-            // the PC the owner set (a register opened here doesn't make it one to stop: #202)
-            'device' => $device !== null && $device['device_id'] > 0 ? $device : null,
+            // the PC the owner set, if this is it
+            'device' => $device,
             'key_ok' => TimeClock::key() !== '',
         ]);
     }
@@ -161,7 +164,7 @@ class Clock extends Trongate
 
             return;
         }
-        $was_clock = isset($_COOKIE[TimeClock::cookie_name()]) || isset($_COOKIE[TimeClock::cookie_name('pc')]);
+        $was_clock = isset($_COOKIE[TimeClock::cookie_name()]);
         header('Content-Type: text/html; charset=utf-8');
         echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex">'
             . ($was_clock ? '<meta http-equiv="refresh" content="60">' : '') . '<title>' . rpos_t('rpos_clock_title') . '</title>'
@@ -182,8 +185,7 @@ class Clock extends Trongate
     }
 
     /**
-     * This PC, if it is a branch's time clock: the one the owner set (device_id > 0), else the branch the register was
-     * opened at here (#202, device_id 0)
+     * This PC, if it is a branch's time clock: the one the owner or an admin set (clock/use), nothing else (#430)
      * @return array{device_id: int, location_id: int, name: string, branch: string}|null
      */
     private function device(): ?array

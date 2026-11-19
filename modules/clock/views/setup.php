@@ -12,6 +12,7 @@
         <div>
             <h1><?php echo rpos_t('rpos_clock_title'); ?></h1>
             <p><?php echo rpos_t('rpos_clock_lead'); ?></p>
+            <p data-rpos-clock-who-sets><?php echo rpos_t('rpos_clock_who_sets'); ?></p>
         </div>
     </header>
     <ol class="rpos-phones-how">

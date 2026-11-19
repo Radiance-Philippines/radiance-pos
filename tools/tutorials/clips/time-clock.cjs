@@ -1,12 +1,14 @@
 // Time clock: time in and out on the branch's PC with your own phone (Radiance Kasama scans the QR, new every 30 s, at
 // the shop by its location or its Wi-Fi), and where the owner sees everyone's hours (Office > Time clock) (#220, #173,
-// #202, #203; Taglish or English; everyone). The PC is the branch's once its register was opened there (#202).
+// #202, #203; Taglish or English; everyone). The PC is the branch's time clock only once the owner or an admin set it (Use this PC: #430).
 module.exports = {
     lead: { tl: 'Mag-time in at time out gamit ang sariling phone at ang QR sa PC ng branch.', en: 'Time in and out with your own phone and the QR on the branch\'s PC.' },
     async run(t) {
         const l = t.l;
-        // the register opened here makes this PC the branch's time clock (its top bar's clock becomes Time clock)
-        await t.go('sales');
+        // the owner (this recording signs in as one) sets this PC as the branch's time clock: its top bar's clock becomes Time clock
+        await t.go('home');
+        const token = await t.page.locator('meta[name="csrf-token"]').getAttribute('content');
+        await t.page.request.post(t.base + 'clock/use', { headers: { 'X-CSRF-Token': token }, form: { location_id: '1', name: 'Front counter', csrf_token: token } });
         await t.go('home');
         await t.title(l('Mag-time in at time out', 'Time in and time out'), l('Time clock · QR at Radiance Kasama', 'Time clock · QR and Radiance Kasama'));
         await t.say(l('Sa PC ng branch, pindutin ang <b>Time clock</b> sa itaas.', 'On the branch\'s PC, press <b>Time clock</b> at the top.'), 'info', { side: 'left' });

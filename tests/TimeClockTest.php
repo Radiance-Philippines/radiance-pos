@@ -183,20 +183,6 @@ final class TimeClockTest extends TestCase
             array_map([\Radiance\TimeClock::class, 'far'], [85, 999, 1000, 2224, 99940, 485543, 1250000]));
     }
 
-    public function test_a_pc_keeps_its_branch_signed_for_its_own_shop_only(): void
-    {
-        // #202: the branch the register was opened at, in a cookie only this shop's key signs
-        $key = TimeClock::key('x');
-        $value = TimeClock::pc_value('pgt', 2, $key);
-        $this->assertMatchesRegularExpression('/^1\.2\.[A-Za-z0-9_-]{22}$/', $value);
-        $this->assertSame(2, TimeClock::pc_location($value, 'pgt', $key));
-        $this->assertNull(TimeClock::pc_location($value, 'lmt', $key), 'another shop');
-        $this->assertNull(TimeClock::pc_location($value, 'pgt', TimeClock::key('y')), 'another key');
-        $this->assertNull(TimeClock::pc_location(str_replace('1.2.', '1.3.', $value), 'pgt', $key), 'another branch');
-        $this->assertNull(TimeClock::pc_location($value, 'pgt', ''), 'no key: no time clock');
-        $this->assertNull(TimeClock::pc_location('garbage', 'pgt', $key));
-    }
-
     // ---- the shop's Wi-Fi as the proof when the phone has no usable location (#203) ----
 
     private const PC_NET = '203.0.113.7';
@@ -251,7 +237,7 @@ final class TimeClockTest extends TestCase
     public function test_a_branch_pc_that_asked_lately_counts_and_a_branch_with_no_spot_takes_the_wifi(): void
     {
         $now = strtotime('2026-11-01 08:58:10');
-        // branch 3: no PC the owner set, no spot; its PC (the register's, #202) asked for the QR from the shop's network
+        // branch 3: no PC the owner set, no spot; its PC (the one the owner set) asked for the QR from the shop's network
         $qr3 = TimeClock::qr(self::SLUG, 3, TimeClock::window($now), self::KEY);
         $this->assertSame('qr', TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, ['qr' => $qr3]), $now, self::KEY, self::PC_NET)['error'], 'no PC shows its QR');
         TimeClock::seen($this->db, 3, self::PC_NET, $now - 10);
