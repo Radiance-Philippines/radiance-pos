@@ -18,7 +18,8 @@ storage/
 .phpunit.result.cache
 tools/phpunit.phar
 # agent worktrees / local Claude settings
-.claude/
+**/.claude/*
+!/.claude/rules/
 # the report engine's build output; CI builds bin/rpos-report (static musl) into the deploy branch
 reports/target/
 /bin/
