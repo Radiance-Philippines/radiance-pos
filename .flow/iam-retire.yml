@@ -18,8 +18,12 @@ params:
 steps:
   retire:
     job: posv3.iam.retire
+    # Where it runs: exactly as Flow's live posv3.* schedules (posv3.demo.reset, posv3.live.forward). `queue: posv3` is the queue of the
+    # Hostinger HTTPS runner (the admin's Runners > HTTPS runner, POST <site>/_flow/run, signed; its allow-list is core/Flow/Handlers).
+    # A step with `job:` is sent to a runner that serves that queue and lists the job name; there is NO `run:` (that is a script on
+    # ribs02) and NO `runs_on` (labels only narrow machine runners such as ribs02; the HTTPS runner has none, and a label no runner
+    # has would leave the job waiting forever).
     queue: posv3
-    runs_on: [pos]
     approval: true
     with: { shop: "${{ params.shop }}", mode: "${{ params.mode }}", confirm: "${{ params.confirm }}" }
     unique: "iam-retire:${{ params.shop }}"
