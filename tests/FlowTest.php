@@ -374,7 +374,7 @@ final class FlowTest extends TestCase
     public function testTheAllowListHasTheDocumentedNamesAndTypedParams(): void
     {
         $all = Handlers::all('/home/x/radiance-pos');
-        $names = ['posv3.live.forward', 'posv3.live.sweep', 'posv3.shop.create', 'posv3.admin.shop-list', 'posv3.admin.shop-access-emails', 'posv3.shop.apply-settings', 'posv3.admin.backup-list', 'posv3.backup.snapshot', 'posv3.cleanup.live-history', 'posv3.reports.rollup', 'posv3.demo.reset', 'posv3.shop.list', 'posv3.iam-send', 'posv3.config.apply', 'flow.selftest', 'flow.probe', 'flow.probe-report'];
+        $names = ['posv3.live.forward', 'posv3.live.sweep', 'posv3.shop.create', 'posv3.admin.shop-list', 'posv3.admin.shop-access-emails', 'posv3.shop.apply-settings', 'posv3.admin.backup-list', 'posv3.backup.snapshot', 'posv3.cleanup.live-history', 'posv3.reports.rollup', 'posv3.demo.reset', 'posv3.shop.list', 'posv3.iam-send', 'posv3.config.apply', 'posv3.iam.retire', 'flow.selftest', 'flow.probe', 'flow.probe-report'];
         $old = ['posv3.live-forward', 'posv3.live-sweep', 'posv3.new-shop', 'posv3.shops', 'posv3.shop-views', 'posv3.admin-tools', 'posv3.snapshot', 'posv3.live-prune', 'posv3.rollup', 'posv3.demo-seed', 'posv3.shop-list', 'posv3.compare'];
         $this->assertEqualsCanonicalizing(array_merge($names, $old), array_keys($all));
         foreach ($names as $name) {

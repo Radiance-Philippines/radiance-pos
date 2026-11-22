@@ -27,6 +27,17 @@ $code = match ($what) {
 
         return $r['look'] ? 1 : 0;
     })(),
+    // the Flow job posv3.iam.retire (core/Flow/IamRetire) with IAM_JOB_PARAMS: prints {"events": [every NDJSON line], "result": ..}
+    'job' => (static function () use ($root): int {
+        $events = [];
+        $c = new \Radiance\Flow\Context((array) json_decode((string) getenv('IAM_JOB_PARAMS'), true), '', '', time() + 300, static function (array $e) use (&$events): void {
+            $events[] = $e;
+        }, (string) (json_decode((string) getenv('IAM_JOB_PARAMS'), true)['shop'] ?? ''));
+        $result = \Radiance\Flow\Handlers::all($root)['posv3.iam.retire']['run']($c);
+        fwrite(STDOUT, json_encode(['events' => $events, 'result' => $result, 'outputs' => $c->outputs()]));
+
+        return 0;
+    })(),
     default => 2,
 };
 exit($code);
