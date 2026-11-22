@@ -1,38 +1,67 @@
-# POS v3 CI on Radiance Flow (radiance-flow#26): replaces .github/workflows/ci.yml. PHP syntax of every file, the browser
-# code's types (tsc strict), then PHPUnit 11, built on ribs02 (deploy/ribs02/flow-posv3-build, docs/POSV3-CI.md).
-# Two steps, two users: `fetch` (posv3git, the run's own read-only GitHub App token, git only) puts the commit in a mirror;
-# `ci` (posv3ci, no token at all) fetches it from the mirror and runs the repo's code.
-# Every branch but main (owner, 2026-11-18: "bakit sabay nag run ang CI at release?" -> "Release lang sa main"):
-# on main, posv3-release runs the same checks before it builds, so CI there only doubled the work on ribs02.
-#
-# NO pull_request trigger, on purpose: Flow refuses `job:` steps on pull requests ("job steps don't run on pull
-# requests", docs/STEPS.md section 5), so on.pull_request here would put a red status on every PR. The code of a PR
-# branch is tested when its branch is pushed. Once the Flow with push statuses is deployed (main 31797b9: a repo
-# push run posts `flow/posv3-ci` on the pushed sha), the PR shows that status on its head sha. At 3b372d9 it does not.
+# POS v3 CI on Radiance Flow, from devops-utilities templates (owner, 2026-11-23: "gusto ko ganon ang lahat ng ci kita
+# ang jobs at steps" and "Oo, pcov + coverage + PR gate"). PHP syntax of every file, the browser code's types (tsc strict,
+# then built into public/js for the tests), PHPUnit 11 with pcov coverage, then the reports and the verdict.
+# Every step is a script or compiled step in the ribs02 sandbox: no allow-listed `job:` step is left, so this pipeline can
+# also run on pull requests (Flow refuses `job:` steps there). Only the `checkout` step gets a GitHub token (the run's
+# read-only App token); the steps that run the repo's code have none.
+# Push: every branch but main (on main, posv3-release runs the same checks before it builds). Pull request into main: the
+# changed lines must be covered at least 80% (report/coverage.yml) or the run fails; elsewhere the coverage is reported.
 name: posv3-ci
-description: POS v3 CI - php -l, tsc, PHPUnit 11 on ribs02
+description: POS v3 CI - php -l, tsc, PHPUnit 11 with coverage on ribs02
 on:
   push:
     branches: ["*"]
     branches_ignore: [main]
+  pull_request:
+    branches: [main]
+  manual: true
+resources:
+  repositories:
+    - repository: devops-utilities
+      ref: v1.0.0
 steps:
-  fetch:
-    job: posv3.fetch-ci
+  checkout:
+    uses: checkout
     queue: ribs
     runs_on: [ribs02]
-    # source.sha = the commit this file was loaded from (trusted; a webhook body never reaches ribs02)
-    with: { sha: "${{ source.sha }}" }
-    github_token: read
-    # the same commit pushed twice (or re-delivered) is one run
-    unique: "posv3-ci-fetch-${{ source.sha }}"
-    timeout: 600
-    retries: 0
-  ci:
-    needs: [fetch]
-    job: posv3.ci
-    queue: ribs
-    runs_on: [ribs02]
-    with: { sha: "${{ source.sha }}" }
-    unique: "posv3-ci-${{ source.sha }}"
-    timeout: 1800
-    retries: 0
+    network: true
+    with: { repo: "${{ source.repo }}", sha: "${{ source.sha }}" }
+    env: { GITHUB_TOKEN: "${{ secrets.github }}" }
+
+  syntax:
+    template: php/syntax.yml@devops-utilities
+    needs: [checkout]
+
+  # tsc strict, then esbuild into public/js (the unit tests read the built files); npm ci inside the script
+  js:
+    template: node/build.yml@devops-utilities
+    needs: [checkout]
+    parameters:
+      command: tools/build-js.sh --check
+      network: true
+
+  phpunit:
+    template: laravel/test-coverage.yml@devops-utilities
+    needs: [syntax, js]
+    parameters:
+      phpunit: /opt/flow-tools/phpunit/phpunit-11.phar
+      pcov_dir: "."
+      filter: core modules engine
+      timeout: 1800
+
+  tests:
+    template: report/test-report.yml@devops-utilities
+    needs: [phpunit]
+
+  coverage:
+    template: report/coverage.yml@devops-utilities
+    needs: [phpunit]
+    parameters:
+      diff_min: 80
+
+  verdict:
+    template: report/verdict.yml@devops-utilities
+    needs: [tests, coverage]
+    parameters:
+      statuses:
+        PHPUNIT_STATUS: "${{ steps.phpunit_phpunit.outputs.status }}"
