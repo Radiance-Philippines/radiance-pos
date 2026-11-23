@@ -50,6 +50,7 @@ final class Handlers
         'posv3.demo.reset' => 'puts the demo shop back to its seeded self',
         'posv3.shop.list' => 'lists the shops on this server (what the per-shop jobs are run for)',
         'posv3.iam-send' => 'sends sign-ins and changes to Radiance ID (and the ones that could not be sent at once)',
+        'posv3.iam.retire' => 'retires one shop\'s accounts to Radiance ID (or steps back, or makes a new cache key): backup first, then the retirement tool\'s own steps; counts only',
         'posv3.config.apply' => 'writes the settings Radiance Flow keeps (today: the email/SMTP account) into run/config for every shop or one shop',
         'flow.selftest' => 'a test job: logs, a checkpoint and an echo, to prove Flow can reach this server',
         'flow.probe' => 'a test job: holds the request open to see how long this host allows it',
@@ -175,6 +176,12 @@ final class Handlers
                 // core/DeployedConfig reads. The whole file is replaced; no value is ever logged or returned (core/Flow/ConfigApply)
                 'script' => '(built in) run/config/posv3.json | run/config/shops/<slug>.json', 'params' => ConfigApply::params(), 'per_shop' => true, 'heavy' => false, 'locks' => [],
                 'run' => static fn (Context $c): array => ConfigApply::run($c, $home),
+            ],
+            'posv3.iam.retire' => [
+                // owner, 2026-11-23: the retirement moves to Flow (core/Flow/IamRetire): modes retire | back | new-key, confirm = the slug.
+                // Never the demo. The tool's functions run in-process, each step safe to run again; the per-shop lock is one run per shop
+                'script' => 'tools/iam-retire.php (its functions, in-process)', 'params' => IamRetire::params(), 'per_shop' => true, 'heavy' => true, 'locks' => [],
+                'run' => static fn (Context $c): array => IamRetire::run($c, $home),
             ],
             'flow.selftest' => [
                 'script' => '(built in)', 'params' => ['msg' => ['pattern' => '^[\x20-\x7e]{0,200}$', 'required' => false]], 'per_shop' => false, 'heavy' => false, 'locks' => [],
