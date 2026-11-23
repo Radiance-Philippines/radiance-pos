@@ -1,0 +1,36 @@
+# Retire one shop to Radiance ID, step it back, or make a new cache key, from the Flow web app (owner, 2026-11-23: "ilipat ang iam
+# retire sa flow"). Replaces running `php tools/iam-retire.php <slug>` by hand on Hostinger (the CLI stays, for emergencies).
+# Manual only: nothing starts it but a person pressing Run with the three parameters. The job does, in order and safe to run again:
+# refuses the demo and unknown shops, makes an integrity-checked backup of the shop file and a copy of its .env (run/pre-retire/),
+# sets RADIANCE_ID= to retired (retire) or decide (back), then runs the tool's own steps (core/Flow/IamRetire). The log and the
+# result are counts and ids only: never a hash, a key, a row or a password (docs/RADIANCE-ID.md, "Retiring a shop").
+#
+# Paying shops: the run WAITS for the owner's approval before the job is sent (approval: true), and the approval is tied to the
+# parameters, so a changed shop or mode needs a new approval. Do it while the shop is closed.
+name: posv3-iam-retire
+description: Retire a shop to Radiance ID (retire), step it back (back) or make a new cache key (new-key); backup first, owner approves
+on:
+  manual: true
+params:
+  shop:    { type: string, required: true, pattern: '^[a-z0-9_-]{1,64}$', description: "The shop's slug (never demo)" }
+  mode:    { type: choice, choices: [retire, back, new-key], required: true, description: "retire, back (the step back) or new-key (rotate the cache key)" }
+  confirm: { type: string, required: true, pattern: '^[a-z0-9_-]{1,64}$', description: "Type the shop's slug again" }
+steps:
+  retire:
+    job: posv3.iam.retire
+    # Where it runs: exactly as Flow's live posv3.* schedules (posv3.demo.reset, posv3.live.forward). `queue: posv3` is the queue of the
+    # Hostinger HTTPS runner (the admin's Runners > HTTPS runner, POST <site>/_flow/run, signed; its allow-list is core/Flow/Handlers).
+    # A step with `job:` is sent to a runner that serves that queue and lists the job name; there is NO `run:` (that is a script on
+    # ribs02) and NO `runs_on` (labels only narrow machine runners such as ribs02; the HTTPS runner has none, and a label no runner
+    # has would leave the job waiting forever).
+    queue: posv3
+    approval: true
+    with: { shop: "${{ params.shop }}", mode: "${{ params.mode }}", confirm: "${{ params.confirm }}" }
+    unique: "iam-retire:${{ params.shop }}"
+    heavy: true
+    retries: 0
+    timeout: 900
+outputs:
+  result: ${{ steps.retire.outputs.result }}
+  people: ${{ steps.retire.outputs.people }}
+  in_effect: ${{ steps.retire.outputs.in_effect }}

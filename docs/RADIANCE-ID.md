@@ -191,7 +191,7 @@ that can't be sent. Places: `Employee_store::save`/`delete` (the web's Employees
 every plain column in the associated data: a copied file shows no hash, an edited row (a pause taken off) no longer opens and is repaired
 by the nightly check. Keys, all in `~/radiance-pos/run/keys/` (0700), files 0600, never in a shop folder, a backup or a release:
 `iam-host` (Ed25519, P1), `iam-seal` (X25519, `php tools/iam-keys.php --seal`, once per POS host), `iam-cache/<slug>.key` (32 random bytes
-per retired shop, made by the retirement tool). A lost cache key loses nothing: `php tools/iam-retire.php <slug> --new-key` makes a new one
+per retired shop, made by the retirement tool). A lost cache key loses nothing: the Flow job with `mode: new-key` (by hand: `php tools/iam-retire.php <slug> --new-key`) makes a new one
 (the old file kept as `<slug>.key.old-<time>`) and pulls everything again; the yearly rotation is the same command.
 
 The pull (`tools/iam-send.php`, every minute, for each shop whose file is retired; after any answer showing the shop behind): the entries
@@ -207,8 +207,21 @@ pull repairs it. The shop follows Radiance ID for what both keep: the username, 
 2. Once per POS host: `php tools/iam-keys.php --seal`; its public half goes into radianceph `admin/config/iam.php` `pos_seal_keys` (a commit)
    and the admin is deployed. Until then Radiance ID refuses the retirement.
 3. In IAM > Shops the owner sets the shop to `retired` (a fresh passkey). The row reads "Retiring: waiting for the shop".
-4. The shop's `.env`: `RADIANCE_ID=retired`. Nothing changes yet (Decides, as built).
-5. `php tools/iam-retire.php <slug>`: drains the outbox, re-copies for retirement, makes the cache key, pulls everything, checks every
+> **Use the Flow job; the CLI stays for emergencies** (owner, 2026-11-23: "ilipat ang iam retire sa flow"). Steps 4, 5 and the step back of 8 are
+> one Radiance Flow job, `posv3.iam.retire`, started from the Flow web app by the pipeline `posv3-iam-retire` (`.flow/iam-retire.yml`, manual,
+> **waits for the owner's approval** for paying shops, tied to its parameters). Parameters: `shop` (the slug; never the demo, must exist),
+> `mode` (`retire` | `back` | `new-key`) and `confirm` (the slug typed again). One run per shop at a time (the shop's lock, and the pipeline's
+> `unique: iam-retire:<shop>`). In order, each step safe to run again: it refuses the demo, an unknown shop and a wrong `confirm` before touching
+> anything; makes an integrity-checked backup `run/pre-retire/<slug>-<ts>.sqlite` (`VACUUM INTO`, `integrity_check` = ok, else removed and refused)
+> and, when it will change, a copy of the `.env` beside it (both 0600 in a 0700 folder: they hold the OLD hashes, so they are the owner's to keep
+> or retire, and the job never deletes them); sets the `.env` `RADIANCE_ID=` line to `retired` (retire) or `decide` (back; new-key leaves it and
+> needs it at `retired`); then calls the very functions of `tools/iam-retire.php` (`core/Flow/IamRetire`), their count-only lines streamed as the
+> job's log. Outputs: `result` (JSON: people, hashes, cache key id, retired, in effect), `backup`, `env_changed`: never a hash, key, row or
+> password (and the log blanks anything shaped like one). A failure leaves the shop as the tool's own rules say and returns the tool's words;
+> run it again. The CLI below is what the job runs; use it by hand only when Flow cannot reach the host.
+
+4. The shop's `.env`: `RADIANCE_ID=retired` (the Flow job sets it). Nothing changes yet (Decides, as built).
+5. The Flow job `posv3.iam.retire` with `mode: retire` (by hand: `php tools/iam-retire.php <slug>`): drains the outbox, re-copies for retirement, makes the cache key, pulls everything, checks every
    entry against the shop's own hash, puts the markers in one transaction, tells Radiance ID. Counts only; exit 0 once retired. Run it again:
    it only checks and pulls. A hash that differs stops it before any marker, naming the person ids; "a change came in; run again" means
    someone saved an account between its steps.
@@ -216,7 +229,7 @@ pull repairs it. The shop follows Radiance ID for what both keep: the username, 
    the cursor against `cache_seq`, the last passed nightly check, and any `cache_missing` (To fix).
 7. Drill on the host: sign in on the web and in an app; make Radiance ID unreachable (the cache answers, `cache` counted); a change waits
    ("try again in a minute"); a pause in IAM refuses within a minute; a damaged cache row gives its words; step back; retire again.
-8. **The step back**: set the `.env` back (or the owner's step in IAM), and the cron runs `tools/iam-retire.php <slug> --back` within a minute,
+8. **The step back**: the Flow job with `mode: back` (it sets the `.env` to `decide` and runs it). Otherwise set the `.env` back (or the owner's step in IAM), and the cron runs `tools/iam-retire.php <slug> --back` within a minute,
    or run it by hand: the hashes come back from the cache (version 2 for bcrypt and argon2id, 3 for md5_wrapped), the cache is emptied (the
    key stays), and the shop decides at Decides again on a record that is current. If Radiance ID can't be reached AND a cache row is damaged
    it stops and the shop stays Retired. The `.env` set back is the way out whatever Radiance ID is doing.
