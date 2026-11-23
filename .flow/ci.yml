@@ -6,6 +6,11 @@
 # read-only App token); the steps that run the repo's code have none.
 # Push: every branch but main (on main, posv3-release runs the same checks before it builds). Pull request into main: the
 # changed lines must be covered at least 80% (report/coverage.yml) or the run fails; elsewhere the coverage is reported.
+#
+# Evidence (owner, 2026-11-23: one self-contained .html per test run, kept as a Flow artifact for 30 days): the `evidence`
+# entry (devops-utilities v1.1.0) builds ONE evidence.html from this run's PHPUnit JUnit and coverage files: every test's
+# result with the failed ones first (error text), the PHPUnit summary per class and the coverage table per file. Open it
+# on the run page, Artifacts tab. POS v3 has no browser tests here, so there are no screenshots.
 name: posv3-ci
 description: POS v3 CI - php -l, tsc, PHPUnit 11 with coverage on ribs02
 on:
@@ -18,7 +23,7 @@ on:
 resources:
   repositories:
     - repository: devops-utilities
-      ref: v1.0.0
+      ref: v1.1.0
 steps:
   checkout:
     uses: checkout
@@ -59,9 +64,15 @@ steps:
     parameters:
       diff_min: 80
 
+  evidence:
+    template: report/evidence.yml@devops-utilities
+    needs: [phpunit]
+    parameters:
+      title: "POS v3 test evidence"
+
   verdict:
     template: report/verdict.yml@devops-utilities
-    needs: [tests, coverage]
+    needs: [tests, coverage, evidence]
     parameters:
       statuses:
         PHPUNIT_STATUS: "${{ steps.phpunit_phpunit.outputs.status }}"
