@@ -3,4 +3,8 @@
     <testsuites>
         <testsuite name="core"><directory>tests</directory></testsuite>
     </testsuites>
+    <php>
+        <!-- pcov coverage of the whole suite needs more than PHP's 128M default (CI ran out at 21%, 2026-11-23) -->
+        <ini name="memory_limit" value="1G"/>
+    </php>
 </phpunit>
