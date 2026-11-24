@@ -8,13 +8,32 @@
 # Paying shops: the run WAITS for the owner's approval before the job is sent (approval: true), and the approval is tied to the
 # parameters, so a changed shop or mode needs a new approval. Do it while the shop is closed.
 name: posv3-iam-retire
-description: Retire a shop to Radiance ID (retire), step it back (back) or make a new cache key (new-key); backup first, owner approves
+description: Retire a shop to Radiance ID (retire), step it back (back) or make
+  a new cache key (new-key); backup first, owner approves
 on:
   manual: true
 params:
-  shop:    { type: string, required: true, pattern: '^[a-z0-9_-]{1,64}$', description: "The shop's slug (never demo)" }
-  mode:    { type: choice, choices: [retire, back, new-key], required: true, description: "retire, back (the step back) or new-key (rotate the cache key)" }
-  confirm: { type: string, required: true, pattern: '^[a-z0-9_-]{1,64}$', description: "Type the shop's slug again" }
+  shop:
+    {
+      type: string,
+      required: true,
+      pattern: '^[a-z0-9_-]{1,64}$',
+      description: "The shop's slug (never demo)"
+    }
+  mode:
+    {
+      type: choice,
+      choices: [ retire, back, new-key ],
+      required: true,
+      description: "retire, back (the step back) or new-key (rotate the cache key)"
+    }
+  confirm:
+    {
+      type: string,
+      required: true,
+      pattern: '^[a-z0-9_-]{1,64}$',
+      description: "Type the shop's slug again"
+    }
 steps:
   retire:
     job: posv3.iam.retire
@@ -25,11 +44,16 @@ steps:
     # has would leave the job waiting forever).
     queue: posv3
     approval: true
-    with: { shop: "${{ params.shop }}", mode: "${{ params.mode }}", confirm: "${{ params.confirm }}" }
+    with:
+      {
+        shop: "${{ params.shop }}",
+        mode: "${{ params.mode }}",
+        confirm: "${{ params.confirm }}"
+      }
     unique: "iam-retire:${{ params.shop }}"
     heavy: true
     retries: 0
-    timeout: 900
+    timeout: 200
 outputs:
   result: ${{ steps.retire.outputs.result }}
   people: ${{ steps.retire.outputs.people }}
