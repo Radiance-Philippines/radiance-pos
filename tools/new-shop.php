@@ -160,7 +160,10 @@ function rpos_new_shop_env(array $spec, string $base, string $now): string
         . "# the shop's own key for the secrets it saves (SMTP, SMS)\n"
         . 'ENCRYPTION_KEY=' . bin2hex(random_bytes(32)) . "\n\n"
         . "# the screens' live lines on the VPS hub (live-hub)\n"
-        . "LIVE_HUB=on\n";
+        . "LIVE_HUB=on\n\n"
+        . "# Radiance ID: a new shop starts retired (owner, 2026-12-01). The file is retired by the Flow job posv3.iam.retire\n"
+        . "# (tools/iam-retire.php) once Radiance ID has the shop's first people; until then it decides as at Decide.\n"
+        . "RADIANCE_ID=retired\n";
 }
 
 /**
