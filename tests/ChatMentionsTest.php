@@ -127,12 +127,13 @@ final class ChatMentionsTest extends TestCase
 
     public function testPeopleMentionsNameCoWorkersOfTheConversationOnly(): void
     {
+        $at = static fn (string $time): string => date('Y-m-d', time() - 3600) . ' ' . $time; // recent: the list counts the last Badges::CHAT_DAYS days
         // #69: "@" finds the conversation's other people; a message keeps those its text names, and tells them
         $chat = new Chat_store($this->db);
-        $thread = $chat->branch(1, 1, '2026-10-25 08:00:00');
+        $thread = $chat->branch(1, 1, $at('08:00:00'));
         $here = $chat->mentionable($thread, 1);
         $this->assertSame([2 => 'Company Admin', 4 => 'Johanna Maquirang', 3 => 'Rosemarie Saba'], $here, 'the branch\'s people but the writer, by first name');
-        $this->assertSame([4 => 'Johanna Maquirang'], $chat->mentionable($chat->direct(1, 4, '2026-10-25 08:00:00'), 1), 'a direct conversation: the other one');
+        $this->assertSame([4 => 'Johanna Maquirang'], $chat->mentionable($chat->direct(1, 4, $at('08:00:00')), 1), 'a direct conversation: the other one');
         // named in the text, of this conversation; each once
         $this->assertSame([4 => 'Johanna Maquirang'], Chat_store::mentioned('Hi @Johanna Maquirang, paki-check', [4, 3, 99, 4], $here));
         $this->assertSame([4 => 'Johanna Maquirang'], Chat_store::mentioned('@johanna maquirang', [4], $here), 'any letter case');
@@ -140,7 +141,7 @@ final class ChatMentionsTest extends TestCase
         $this->assertSame([], Chat_store::mentioned('@Johanna Maquirangan', [4], $here), 'a longer word is not the name');
         $this->assertSame([], Chat_store::mentioned('Hi Johanna', [4], $here), 'picked, then the "@Name" was deleted');
         // sent: kept with the name of then, in the live event of the conversation's people
-        $sent = $chat->send($thread, 1, '<b>@Johanna Maquirang</b> at @Rosemarie Saba, bilang tayo', '2026-10-25 08:01:00', [], [], [4, 3, 2, 99]);
+        $sent = $chat->send($thread, 1, '<b>@Johanna Maquirang</b> at @Rosemarie Saba, bilang tayo', $at('08:01:00'), [], [], [4, 3, 2, 99]);
         $this->assertIsArray($sent);
         $this->assertSame([3 => 'Rosemarie Saba', 4 => 'Johanna Maquirang'], $chat->messages((int) $thread['thread_id'])[0]['people']);
         $payload = json_decode((string) $this->db->value("SELECT payload FROM {rpos_events} WHERE person_id = 4 AND type = 'chat' ORDER BY event_id DESC LIMIT 1"), true);
@@ -158,7 +159,7 @@ final class ChatMentionsTest extends TestCase
         // an employee deleted is no one's to mention; the retention takes the mentions with their message
         $this->db->exec('UPDATE {employees} SET deleted = 1 WHERE person_id = 3');
         $this->assertArrayNotHasKey(3, $chat->mentionable($thread, 1));
-        $this->assertSame(1, $chat->expire('2026-12-01 00:00:00', new Chat_files(sys_get_temp_dir() . '/rpos-none'), 0));
+        $this->assertSame(1, $chat->expire(date('Y-m-d H:i:s', strtotime('+1 year')), new Chat_files(sys_get_temp_dir() . '/rpos-none'), 0));
         $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_chat_people}'));
     }
 
@@ -188,9 +189,10 @@ final class ChatMentionsTest extends TestCase
 
     public function testEveryoneInABranchChannelMentionsAllItsPeople(): void
     {
+        $at = static fn (string $time): string => date('Y-m-d', time() - 3600) . ' ' . $time; // recent: the list counts the last Badges::CHAT_DAYS days
         // owner, 2026-10-25: "wheres the mention to everyone???": "@everyone" picked in a branch's channel names all
         $chat = new Chat_store($this->db);
-        $thread = $chat->branch(1, 1, '2026-10-25 08:00:00');
+        $thread = $chat->branch(1, 1, $at('08:00:00'));
         $here = $chat->mentionable($thread, 1);
         $all = [Chat_store::EVERYONE => 'everyone'] + $here;
         $this->assertSame($all, Chat_store::mentioned('@everyone bilang tayo mamaya', [0], $here, true));
@@ -198,7 +200,7 @@ final class ChatMentionsTest extends TestCase
         $this->assertSame([], Chat_store::mentioned('@everyone', [0], $here, false), 'not in a direct conversation');
         $this->assertSame([], Chat_store::mentioned('everyone, bilang tayo', [0], $here, true), 'picked, then the "@everyone" was deleted');
         $this->assertSame([], Chat_store::mentioned('@everyones', [0], $here, true));
-        $sent = $chat->send($thread, 1, '@everyone bilang tayo', '2026-10-25 08:05:00', [], [], [0]);
+        $sent = $chat->send($thread, 1, '@everyone bilang tayo', $at('08:05:00'), [], [], [0]);
         $this->assertIsArray($sent);
         $kept = $chat->messages((int) $thread['thread_id'])[0]['people'];
         $sorted = $all;
@@ -212,8 +214,8 @@ final class ChatMentionsTest extends TestCase
             $this->assertTrue($branch($chat->list($person))['mentioned'], "person $person");
         }
         // a direct conversation does not name anyone with it
-        $direct = $chat->direct(1, 4, '2026-10-25 08:00:00');
-        $chat->send($direct, 1, '@everyone hello', '2026-10-25 08:06:00', [], [], [0]);
+        $direct = $chat->direct(1, 4, $at('08:00:00'));
+        $chat->send($direct, 1, '@everyone hello', $at('08:06:00'), [], [], [0]);
         $this->assertSame([], $chat->messages((int) $direct['thread_id'])[0]['people']);
         // marked for everyone who reads it, without a person card
         $this->assertSame('<span class="rpos-chat-at is-me is-everyone">@everyone</span> bilang tayo', Chat_view::body('@everyone bilang tayo', $all, 3));
