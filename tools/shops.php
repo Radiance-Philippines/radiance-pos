@@ -12,8 +12,10 @@ declare(strict_types=1);
  * - its release line (current or canary, from its website folder) and that line's release;
  * - live updates on or off (.env LIVE_HUB);
  * - the file's size, its last sale (the shop's own time), and its newest snapshot (tenants/<slug>/backups);
- * - last_online_at: the newest moment anyone used the shop, 'Y-m-d H:i:s' in the shop's own time like last_sale_at
- *   (the max of sessions.timestamp, non-revoked rpos_devices.last_seen_at and rpos_activity.at), null when none.
+ * - last_online_at: the newest moment a PERSON used the shop (owner ruling 2026-12-05, "tao lang"), 'Y-m-d H:i:s' in
+ *   the shop's own time like last_sale_at: the max of sessions.timestamp where the session holds a logged-in person
+ *   (data LIKE '%person_id|%'), rpos_activity.at where person_id > 0 and device <> 'cli', and the last sale. Never system
+ *   jobs, CLI tools or devices syncing by themselves (rpos_devices.last_seen_at is not read). Null when none.
  * No person, no money, no secret.
  *
  *   php tools/shops.php [--site-glob '<home>/domains/STAR/public_html']   (STAR = *)
@@ -58,12 +60,13 @@ function rpos_shops_last_online(PDO $db): ?string
     $zone = (string) rpos_shops_max($db, "SELECT value FROM app_config WHERE key = 'timezone'");
     $tz = new DateTimeZone($zone !== '' && in_array($zone, timezone_identifiers_list(), true) ? $zone : 'Asia/Manila');
     $all = [];
-    $ts = (int) rpos_shops_max($db, 'SELECT MAX(timestamp) FROM sessions');
+    $ts = (int) rpos_shops_max($db, "SELECT MAX(timestamp) FROM sessions WHERE data LIKE '%person_id|%'");
     if ($ts > 0) {
         $all[] = (new DateTime('@' . $ts))->setTimezone($tz)->format('Y-m-d H:i:s');
     }
-    $all[] = rpos_shops_max($db, 'SELECT MAX(last_seen_at) FROM rpos_devices WHERE revoked_at IS NULL');
-    $all[] = rpos_shops_max($db, 'SELECT MAX(at) FROM rpos_activity'); // indexed (rpos_activity__at)
+    // newest first on the rpos_activity__at index, stops at the first person row
+    $all[] = rpos_shops_max($db, "SELECT at FROM rpos_activity WHERE person_id > 0 AND device <> 'cli' ORDER BY at DESC LIMIT 1");
+    $all[] = rpos_shops_max($db, 'SELECT MAX(sale_time) FROM sales'); // a sale is made by a person
     $all = array_filter($all, static fn ($v): bool => $v !== null);
 
     return $all === [] ? null : (string) max($all);
