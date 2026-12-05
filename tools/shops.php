@@ -11,7 +11,9 @@ declare(strict_types=1);
  * - its name (app_config company) and address on the website;
  * - its release line (current or canary, from its website folder) and that line's release;
  * - live updates on or off (.env LIVE_HUB);
- * - the file's size, its last sale (the shop's own time), and its newest snapshot (tenants/<slug>/backups).
+ * - the file's size, its last sale (the shop's own time), and its newest snapshot (tenants/<slug>/backups);
+ * - last_online_at: the newest moment anyone used the shop, 'Y-m-d H:i:s' in the shop's own time like last_sale_at
+ *   (the max of sessions.timestamp, non-revoked rpos_devices.last_seen_at and rpos_activity.at), null when none.
  * No person, no money, no secret.
  *
  *   php tools/shops.php [--site-glob '<home>/domains/STAR/public_html']   (STAR = *)
@@ -38,6 +40,35 @@ function rpos_shops_folders(string $site_glob): array
     return $out;
 }
 
+/** one MAX() query; null when the table is missing or has no value */
+function rpos_shops_max(PDO $db, string $sql): string|int|null
+{
+    try {
+        $v = $db->query($sql)->fetchColumn();
+    } catch (Throwable) {
+        return null;
+    }
+
+    return $v === false || $v === null || $v === '' ? null : $v;
+}
+
+/** the newest use of the shop ('Y-m-d H:i:s', the shop's own time), or null */
+function rpos_shops_last_online(PDO $db): ?string
+{
+    $zone = (string) rpos_shops_max($db, "SELECT value FROM app_config WHERE key = 'timezone'");
+    $tz = new DateTimeZone($zone !== '' && in_array($zone, timezone_identifiers_list(), true) ? $zone : 'Asia/Manila');
+    $all = [];
+    $ts = (int) rpos_shops_max($db, 'SELECT MAX(timestamp) FROM sessions');
+    if ($ts > 0) {
+        $all[] = (new DateTime('@' . $ts))->setTimezone($tz)->format('Y-m-d H:i:s');
+    }
+    $all[] = rpos_shops_max($db, 'SELECT MAX(last_seen_at) FROM rpos_devices WHERE revoked_at IS NULL');
+    $all[] = rpos_shops_max($db, 'SELECT MAX(at) FROM rpos_activity'); // indexed (rpos_activity__at)
+    $all = array_filter($all, static fn ($v): bool => $v !== null);
+
+    return $all === [] ? null : (string) max($all);
+}
+
 /** @return list<array<string, mixed>> every shop, by address */
 function rpos_shops_list(string $root, string $site_glob): array
 {
@@ -54,7 +85,7 @@ function rpos_shops_list(string $root, string $site_glob): array
         $env = (string) @file_get_contents($dir . '/.env');
         $row = ['slug' => $slug, 'company' => null, 'url' => null, 'line' => null, 'release' => null,
             'live_hub' => preg_match('/^LIVE_HUB\s*=\s*on\s*$/mi', $env) === 1,
-            'db_bytes' => (int) @filesize($file), 'last_sale_at' => null, 'last_snapshot_at' => null, 'error' => null];
+            'db_bytes' => (int) @filesize($file), 'last_sale_at' => null, 'last_online_at' => null, 'last_snapshot_at' => null, 'error' => null];
         if (preg_match('/^BASE_URL\s*=\s*(\S+)\s*$/m', $env, $m) === 1) {
             $row['url'] = $m[1];
         }
@@ -69,6 +100,7 @@ function rpos_shops_list(string $root, string $site_glob): array
             $db->exec('PRAGMA busy_timeout = 2000');
             $row['company'] = $db->query("SELECT value FROM app_config WHERE key = 'company'")->fetchColumn() ?: null;
             $row['last_sale_at'] = $db->query('SELECT MAX(sale_time) FROM sales')->fetchColumn() ?: null;
+            $row['last_online_at'] = rpos_shops_last_online($db);
             $db = null;
         } catch (Throwable $e) {
             $row['error'] = 'could not read the shop file';

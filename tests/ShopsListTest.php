@@ -51,4 +51,61 @@ final class ShopsListTest extends TestCase
         $this->assertSame('no website folder', $orphan['error']);
         exec('rm -rf ' . escapeshellarg($root));
     }
+
+    /** @return array{0: string, 1: PDO} */
+    private function onlineShop(): array
+    {
+        $dir = sys_get_temp_dir() . '/rpos-online-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $db = new PDO('sqlite:' . $dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $db->exec('CREATE TABLE app_config (key TEXT PRIMARY KEY, value TEXT)');
+        $db->exec("INSERT INTO app_config VALUES ('timezone', 'Asia/Manila')");
+
+        return [$dir, $db];
+    }
+
+    public function testLastOnlineFromSessionsOnly(): void
+    {
+        [$dir, $db] = $this->onlineShop();
+        $db->exec('CREATE TABLE sessions (id TEXT, timestamp INTEGER NOT NULL DEFAULT 0)');
+        $db->exec("INSERT INTO sessions VALUES ('a', 1761300000), ('b', 1761300600), ('c', 0)");
+        // 1761300600 = 2025-10-24 10:10:00 UTC = 18:10:00 in Manila
+        $this->assertSame('2025-10-24 18:10:00', rpos_shops_last_online($db));
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
+    public function testLastOnlineFromDevicesOnlyIgnoresRevoked(): void
+    {
+        [$dir, $db] = $this->onlineShop();
+        $db->exec('CREATE TABLE rpos_devices (device_id INTEGER PRIMARY KEY, last_seen_at TEXT, revoked_at TEXT)');
+        $db->exec("INSERT INTO rpos_devices VALUES (1, '2026-11-01 08:00:00', NULL), (2, '2026-11-05 09:00:00', '2026-11-06 00:00:00'), (3, NULL, NULL)");
+        $this->assertSame('2026-11-01 08:00:00', rpos_shops_last_online($db));
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
+    public function testLastOnlineIsTheNewestOfTheThree(): void
+    {
+        [$dir, $db] = $this->onlineShop();
+        $db->exec('CREATE TABLE sessions (id TEXT, timestamp INTEGER NOT NULL DEFAULT 0)');
+        $db->exec('CREATE TABLE rpos_devices (device_id INTEGER PRIMARY KEY, last_seen_at TEXT, revoked_at TEXT)');
+        $db->exec('CREATE TABLE rpos_activity (activity_id INTEGER PRIMARY KEY, at TEXT NOT NULL)');
+        $db->exec("INSERT INTO sessions VALUES ('a', 1761300000)"); // 2025-10-24 18:00:00 Manila
+        $db->exec("INSERT INTO rpos_devices VALUES (1, '2025-10-24 17:00:00', NULL)");
+        $db->exec("INSERT INTO rpos_activity (at) VALUES ('2025-10-24 19:30:00'), ('2025-10-23 10:00:00')");
+        $this->assertSame('2025-10-24 19:30:00', rpos_shops_last_online($db));
+        $db->exec("INSERT INTO rpos_devices VALUES (2, '2025-10-25 07:00:00', NULL)");
+        $this->assertSame('2025-10-25 07:00:00', rpos_shops_last_online($db));
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
+    public function testLastOnlineNullWithNoTablesOrRows(): void
+    {
+        [$dir, $db] = $this->onlineShop();
+        $this->assertNull(rpos_shops_last_online($db));
+        $db->exec('CREATE TABLE sessions (id TEXT, timestamp INTEGER NOT NULL DEFAULT 0)');
+        $db->exec('CREATE TABLE rpos_devices (device_id INTEGER PRIMARY KEY, last_seen_at TEXT, revoked_at TEXT)');
+        $db->exec('CREATE TABLE rpos_activity (activity_id INTEGER PRIMARY KEY, at TEXT NOT NULL)');
+        $this->assertNull(rpos_shops_last_online($db));
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
 }
