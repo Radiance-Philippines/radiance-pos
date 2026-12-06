@@ -9,28 +9,19 @@
  *   account's stream slots are full (the server says so); a 204 (live updates off, signed out) stops it for good.
  * - Each event is dispatched on document as "rpos:live" and "rpos:live:<type>" ({id, type, data}); the Notice badge,
  *   the board and the chat listen there. The badges' numbers come from the server with each event.
- * - With the live hub on for the shop (cfg.hub: live-hub/server.mjs, one Node.js process for every shop's lines), the
+ * - With the live hub on for the shop (cfg.hub: radiance-hub, one Node.js process for every shop's lines), the
  *   line is held there; a ticket that ran out is renewed from cfg.ticket; a hub that does not answer three times in a
  *   row is left for posv3's own line (cfg.url).
- * - With LIVE_TRANSPORT=ws for the shop (cfg.transport "ws", radiance-flow#8) the line is a WebSocket to Radiance Flow's /ws
- *   (cfg.ws), through the vendored protobuf-es client (lib/flow-live.js, loaded from cfg.lib only then): it subscribes to
- *   topic pos.live with the Live_hub ticket from cfg.ticket (GET live/ticket: {"t", "ws"}), resumes from the last event id
- *   seen, and reconnects with backoff. A socket that cannot be held twice in a row (or a library that does not load) goes
- *   to the SSE line above, and the socket is tried again in 5 minutes. Same events, same callbacks, same tab sharing.
- * <meta name="rpos-live" content='{"url":…,"after":<the page's newest event id>,"key":"<shop>:<person>", "hub"?, "ticket"?,
- *   "transport"?:"ws", "ws"?, "lib"?}'>
+ * - The hub is radiance-hub (https://hub.radianceph.com, app "pos"); it replaced Radiance Flow's WebSocket line (LIVE_TRANSPORT=ws,
+ *   removed 2026-12-07). A hub that is down is never a blocker: after three misses the screen holds posv3's own line
+ *   (cfg.url) and tries the hub again in 5 minutes; with neither, the screens keep to their own refresh.
+ * <meta name="rpos-live" content='{"url":…,"after":<the page's newest event id>,"key":"<shop>:<person>", "hub"?, "ticket"?}'>
  */
 (function () {
     'use strict';
     // what this file reads of the rpos-live meta (modules/templates/Templates.php): after, the newest event id (a number
     // the code reads with parseInt); hub and ticket only with the live hub on
-    interface LiveConfig { url: string; after: number | string; key: string; hub?: string; ticket?: string; transport?: string; ws?: string; lib?: string }
-    // what this file uses of the vendored client (public/js/lib/flow-live.js, radiance-flow clients/js: LiveLine/connect)
-    interface FlowLiveMessage { id: number; type: string; data: unknown; at: number }
-    interface FlowLiveLine { stop: () => void; readonly offset: number }
-    interface FlowLiveLib {
-        connect: (o: { url: string; ticket: () => Promise<string>; topic?: string; after?: number; onEvent: (m: FlowLiveMessage) => void; onState?: (s: 'ws' | 'poll' | 'down') => void }) => FlowLiveLine;
-    }
+    interface LiveConfig { url: string; after: number | string; key: string; hub?: string; ticket?: string }
     var meta = document.querySelector('meta[name="rpos-live"]');
     if (!meta || !window.EventSource) { return; }
     var cfg: LiveConfig;
@@ -67,13 +58,12 @@
         if (channel) { channel.postMessage(ev); }
     };
 
-    // the live hub (live-hub/server.mjs): one process for every shop's lines, no PHP worker; posv3's own line
+    // the live hub (radiance-hub): one process for every shop's lines, no PHP worker; posv3's own line
     // (cfg.url) when the shop does not use it or it cannot be reached
     var hubMisses = 0;
     var useHub = !!cfg.hub;
     var open = function () {
-        if (source || line || wsOpening || stopped) { return; }
-        if (useWs) { openWs(); return; }
+        if (source || stopped) { return; }
         var hub = useHub && cfg.hub;
         var base = hub ? cfg.hub! : cfg.url;
         var opened = false;
@@ -119,89 +109,6 @@
 
     var close = function () {
         if (source) { source.close(); source = null; }
-        closeWs();
-    };
-
-    // the WebSocket line to Radiance Flow (LIVE_TRANSPORT=ws): the vendored client holds the socket, resumes by offset and
-    // reconnects with backoff; this only decides when it has failed enough to leave it for the SSE line
-    var useWs = cfg.transport === 'ws' && !!cfg.ws && !!cfg.ticket && !!window.WebSocket;
-    var line: FlowLiveLine | null = null;
-    var wsOpening = false;
-    var wsGen = 0;
-    var libWaiting: ((lib: FlowLiveLib | null) => void)[] | null = null;
-
-    var withLib = function (done: (lib: FlowLiveLib | null) => void) {
-        var have = (window as unknown as { RadianceFlowLive?: FlowLiveLib }).RadianceFlowLive;
-        if (have) { done(have); return; }
-        if (libWaiting) { libWaiting.push(done); return; }
-        libWaiting = [done];
-        var finish = function () {
-            var waiting = libWaiting || [];
-            libWaiting = null;
-            var lib = (window as unknown as { RadianceFlowLive?: FlowLiveLib }).RadianceFlowLive || null;
-            waiting.forEach(function (fn) { fn(lib); });
-        };
-        var tag = document.createElement('script');
-        tag.src = cfg.lib || '';
-        tag.onload = finish;
-        tag.onerror = finish;
-        document.head.appendChild(tag);
-    };
-
-    var fetchTicket = function (): Promise<string> {
-        return fetch(cfg.ticket!, { credentials: 'same-origin', headers: { 'HX-Request': 'true' } })
-            .then(function (r) { return r.status === 200 ? r.json() : Promise.reject(new Error('ticket ' + r.status)); })
-            .then(function (json: { t?: string }) { return json && json.t ? json.t : Promise.reject(new Error('no ticket')); });
-    };
-
-    var closeWs = function () {
-        wsGen++;
-        wsOpening = false;
-        if (line) { line.stop(); line = null; }
-    };
-
-    // the socket could not be held: the SSE line (what the shop had before), and the socket again in 5 minutes
-    var wsDown = function () {
-        closeWs();
-        useWs = false;
-        if (!stopped) { open(); }
-        setTimeout(function () {
-            if (stopped || useWs) { return; }
-            useWs = true;
-            if (source) { close(); open(); }
-        }, 300000);
-    };
-
-    var openWs = function () {
-        if (line || wsOpening || stopped) { return; }
-        wsOpening = true;
-        var mine = ++wsGen;
-        withLib(function (lib) {
-            wsOpening = false;
-            if (mine !== wsGen || stopped) { return; } // let go (hidden, left) while the library loaded
-            if (!lib) { wsDown(); return; }
-            // connects tried since the socket last held: the third one means two in a row failed
-            var tries = 0;
-            line = lib.connect({
-                url: cfg.ws!,
-                topic: 'pos.live',
-                after: last,
-                ticket: function () {
-                    if (tries++ >= 2) {
-                        setTimeout(wsDown, 0);
-                        return Promise.reject(new Error('socket down'));
-                    }
-                    return fetchTicket();
-                },
-                onState: function (state) { if (state === 'ws') { tries = 0; } },
-                onEvent: function (m) {
-                    if (TYPES.indexOf(m.type as RposLiveType) < 0) { return; }
-                    var ev: RposLiveEvent = { id: m.id, type: m.type as RposLiveType, data: m.data };
-                    deliver(ev);
-                    if (channel) { channel.postMessage(ev); }
-                }
-            });
-        });
     };
 
     var stepDown = function () {

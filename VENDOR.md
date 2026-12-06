@@ -21,16 +21,6 @@
 ## htmx — public/js/lib/htmx.min.js
 - htmx.org **2.0.4** (https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js), BSD-0, sha256 `e209dda5c8235479…`.
 
-## Radiance Flow's browser client — public/js/lib/flow-live.js (radiance-flow#8)
-- The screens' WebSocket to Flow's `/ws` (binary protobuf frames, resume by offset, reconnect with backoff), loaded by
-  `ts/rpos-live.ts` only on a shop with `LIVE_TRANSPORT=ws` (never otherwise). Not hand-written: it is the built bundle of
-  `clients/js` in https://github.com/Radiance-Philippines/radiance-flow at commit **20249b071a6ad99ea27ba298f2a00bc6b10d26a2**
-  (`dist/flow-live.js`, IIFE, global `RadianceFlowLive`, es2020, minified, 77,362 bytes, sha256
-  `6f4b5ded188302bf5aab65b12656b162286610a0488f9bf43a68cabdd72fdc78`); it carries @bufbuild/protobuf (protobuf-es, Apache-2.0).
-- Rebuild (on ribs02, never the laptop): in a radiance-flow checkout at the commit to take, `cd clients/js && npm ci &&
-  npm run build` (buf generates `src/gen` from `proto/`, esbuild bundles `dist/flow-live.js`), copy `dist/flow-live.js` over
-  this file and update the commit and sha256 above. `npm test` there checks the frames' bytes against the Rust server's.
-
 ## The chat's document preview — public/js/lib/preview (#125)
 - Loaded only in the chat's sandboxed preview frame (modules/chat/views/preview.php), and only the ones of the kind of
   file opened (Chat_files::PREVIEWS); never on the POS pages themselves. Exactly as the packages ship them (fetched on

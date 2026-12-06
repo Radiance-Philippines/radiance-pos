@@ -2,30 +2,34 @@
 namespace Radiance;
 
 /**
- * Publish on write (radiance-flow#15, "push based, no polling"; owner, 2026-11-17: "push based tayo"): the live events
- * of a request go to Radiance Flow (Events/PublishBatch) as soon as the response is out, instead of waiting for
- * tools/live-forward.php to find them. live-forward stays as the slower safety net: its cursor and Flow's offsets are the
- * same number (rpos_events.event_id) and Flow drops an offset at or below the last, so nothing is shown twice.
+ * Publish on write ("push based, no polling"; owner, 2026-11-17: "push based tayo"; moved from Radiance Flow to radiance-hub,
+ * owner 2026-12-07: "ikonekta sa hub ang mga apps naten na dating gumagamit ng flow"): the live events of a request go to the
+ * live hub (core/LiveHubPush, POST <hub>/pos/push) as soon as the response is out, instead of waiting for
+ * tools/live-forward.php to find them. live-forward stays as the slower safety net: its cursor and the hub's newest id per shop
+ * are the same number (rpos_events.event_id) and the hub drops an id at or below its newest, so nothing is shown twice.
  *
  * - Events::emit() calls wrote() after each row it inserts (the shop's file and the new event id). Nothing else
  *   happens in the request.
- * - flush() runs once, as a shutdown function (the pattern of Push::soon): it reads exactly those ids back from the shop's
- *   file on a connection of its own, so a row of a rolled-back transaction is not there and publishes nothing, and sends them
- *   in the mapping of live-forward (events()), in event_id order, at most BATCH to a call. Best effort: it never throws
- *   into the request; a failed call logs one line and the rest is left to live-forward.
- * - On only when run/flow.json is valid and run/live-hub.json says "publish_on_write": true (off by editing that file).
+ * - flush() runs once, as a shutdown function (the pattern of Push::soon): it lets the response go first (litespeed or
+ *   fastcgi finish request), reads exactly those ids back from the shop's file on a connection of its own, so a row of a
+ *   rolled-back transaction is not there and publishes nothing, and posts them in live-forward's mapping, in event_id
+ *   order, at most BATCH to a call. Best effort: it never throws into the request, never waits long on a hub that is down
+ *   (one short try; after a failure the rest of the request's calls are skipped); a failed call logs one line and the rest is
+ *   left to live-forward, and the screens fall back to their refresh.
+ * - On only when run/live-hub.json is valid and says "publish_on_write": true (off by editing that file).
  * Unit-tested: tests/LivePublishTest.php.
  */
 final class LivePublish
 {
-    /** at most this many events to one PublishBatch call (the same as tools/live-forward.php's round) */
+    /** at most this many events to one push (the same as tools/live-forward.php's round) */
     public const BATCH = 500;
-    public const TOPIC = 'pos.live';
+    /** seconds one push may take: after the response is out, and short so a hub that is down costs nothing */
+    public const TIMEOUT = 2;
 
     /** @var array<string, array{slug: string, ids: list<int>}> the shop's file => what this request wrote */
     private static array $pending = [];
     private static bool $registered = false;
-    /** @var array{slug: string, client: Flow\Client}|false|null this request's setting: null not read yet, false off */
+    /** @var array{slug: string, hub: array{push: string, secret: string}, transport: ?callable}|false|null this request's setting: null not read yet, false off */
     private static array|false|null $setup = null;
     private static ?string $table = null;
 
@@ -77,12 +81,18 @@ final class LivePublish
         if ($setup === false || $pending === []) {
             return 0;
         }
+        self::let_go();
         $sent = 0;
         foreach ($pending as $file => $one) {
             try {
                 $rows = self::read($file, $one['ids']);
-                foreach (array_chunk(self::events($one['slug'], $rows), self::BATCH) as $chunk) {
-                    $setup['client']->publishBatch($chunk);
+                foreach (array_chunk(LiveHubPush::rows($rows), self::BATCH) as $chunk) {
+                    $status = LiveHubPush::post($setup['hub'], LiveHubPush::body([$one['slug'] => $chunk]), self::TIMEOUT, $setup['transport']);
+                    if ($status !== 200) {
+                        // the hub is down or refused: no more tries in this request; live-forward picks the rest up
+                        error_log('radiance-pos live publish: ' . $one['slug'] . ' not published (hub ' . ($status === 0 ? 'did not answer' : 'answered ' . $status) . '), live-forward will');
+                        break 2;
+                    }
                     $sent += count($chunk);
                 }
             } catch (\Throwable $e) {
@@ -92,6 +102,19 @@ final class LivePublish
         }
 
         return $sent;
+    }
+
+    /** The response is out before the push starts (the sale never waits for the hub) */
+    private static function let_go(): void
+    {
+        try {
+            if (function_exists('litespeed_finish_request')) {
+                litespeed_finish_request();
+            } elseif (function_exists('fastcgi_finish_request')) {
+                fastcgi_finish_request();
+            }
+        } catch (\Throwable) {
+        }
     }
 
     /**
@@ -114,31 +137,6 @@ final class LivePublish
         return $rows;
     }
 
-    /**
-     * Rows as Flow's events: the same mapping as tools/live-forward.php (Events/PublishBatch, PROTOCOL section 1): the key is
-     * the shop, the offset its own event id, the audience the person (a string), the payload the row's JSON text
-     * @param list<array<string, mixed>> $rows event_id, person_id, type, payload
-     * @return list<array{topic: string, key: string, offset: int, type: string, audience: string, payload: string}>
-     */
-    public static function events(string $slug, array $rows): array
-    {
-        $events = [];
-        foreach ($rows as $r) {
-            // decoded as objects, so {} stays {} on the way (an empty array would become [])
-            $payload = json_decode((string) $r['payload']);
-            $events[] = [
-                'topic' => self::TOPIC,
-                'key' => $slug,
-                'offset' => (int) $r['event_id'],
-                'type' => (string) $r['type'],
-                'audience' => (string) (int) $r['person_id'],
-                'payload' => (string) json_encode(is_object($payload) ? $payload : new \stdClass(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
-            ];
-        }
-
-        return $events;
-    }
-
     /** Whether run/live-hub.json of the account home asks for it ("publish_on_write": true) */
     public static function switched_on(string $home): bool
     {
@@ -147,7 +145,7 @@ final class LivePublish
         return is_array($data) && ($data['publish_on_write'] ?? false) === true;
     }
 
-    /** @return array{slug: string, client: Flow\Client}|false */
+    /** @return array{slug: string, hub: array{push: string, secret: string}, transport: ?callable}|false */
     private static function setup(): array|false
     {
         if (self::$setup !== null) {
@@ -156,8 +154,8 @@ final class LivePublish
         self::$setup = false;
         if (defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR')) {
             $home = ShopMode::home(RPOS_TENANT_DIR);
-            if (self::switched_on($home) && ($config = Flow\Config::load($home)) !== null) {
-                self::$setup = ['slug' => (string) RPOS_TENANT, 'client' => $config->client()];
+            if (self::switched_on($home) && ($hub = LiveHubPush::config($home)) !== null) {
+                self::$setup = ['slug' => (string) RPOS_TENANT, 'hub' => $hub, 'transport' => null];
             }
         }
 
@@ -165,13 +163,14 @@ final class LivePublish
     }
 
     /**
-     * The tests' own setting instead of the account's files: a shop slug and a client; no client means off; null clears
-     * the setting (read from the files again)
+     * The tests' own setting instead of the account's files: a shop slug, the hub and a stand-in transport (LiveHubPush::post's);
+     * no hub means off; a null slug clears the setting (read from the files again)
+     * @param array{push: string, secret: string}|null $hub
      */
-    public static function use_for_tests(?string $slug, ?Flow\Client $client = null): void
+    public static function use_for_tests(?string $slug, ?array $hub = null, ?callable $transport = null): void
     {
         self::$pending = [];
         self::$table = null;
-        self::$setup = $slug === null ? null : ($client === null ? false : ['slug' => $slug, 'client' => $client]);
+        self::$setup = $slug === null ? null : ($hub === null ? false : ['slug' => $slug, 'hub' => $hub, 'transport' => $transport]);
     }
 }

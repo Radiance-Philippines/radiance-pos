@@ -2,9 +2,10 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * Publish on write (radiance-flow#15, core/LivePublish): the rows a request wrote go to Flow after the response, only
- * the committed ones, in live-forward's mapping, at most 500 to a call, never throwing into the request; the switch is
- * run/live-hub.json's "publish_on_write"; and tools/live-forward.php --once is the sweep that catches up what was missed.
+ * Publish on write (core/LivePublish): the rows a request wrote go to the live hub (radiance-hub, POST <hub>/pos/push, signed)
+ * after the response, only the committed ones, in live-forward's mapping, at most 500 to a call, never throwing into the
+ * request and never retrying a hub that is down; the switch is run/live-hub.json's "publish_on_write"; and
+ * tools/live-forward.php --once is the sweep that catches up what was missed.
  */
 require_once __DIR__ . '/PeopleShopTest.php';
 require_once __DIR__ . '/../tools/live-forward.php';
@@ -13,8 +14,10 @@ final class LivePublishTest extends TestCase
 {
     private Db $db;
     private string $file;
-    /** @var list<array<string, mixed>> the PublishBatch bodies Flow was sent */
+    /** @var list<array<string, mixed>> the push bodies the hub was sent */
     private array $calls = [];
+    /** @var list<array{url: string, headers: list<string>, raw: string}> */
+    private array $wire = [];
     private int $status = 200;
 
     protected function setUp(): void
@@ -22,7 +25,8 @@ final class LivePublishTest extends TestCase
         [$this->db, $this->file] = rpos_people_test_shop('live_publish');
         $this->calls = [];
         $this->status = 200;
-        Radiance\LivePublish::use_for_tests('demo', $this->client());
+        $this->wire = [];
+        Radiance\LivePublish::use_for_tests('demo', $this->hub(), $this->transport());
     }
 
     protected function tearDown(): void
@@ -32,13 +36,20 @@ final class LivePublishTest extends TestCase
         rpos_people_test_drop($this->file);
     }
 
-    private function client(): Radiance\Flow\Client
+    /** @return array{push: string, secret: string} */
+    private function hub(): array
     {
-        return new Radiance\Flow\Client('https://flow.test', 'tok', function (string $url, string $body): array {
-            $this->calls[] = json_decode($body, true);
+        return ['push' => 'https://hub.test/pos/push', 'secret' => str_repeat('s', 40)];
+    }
 
-            return [$this->status, $this->status === 200 ? '{"taken":1}' : '{"code":"unavailable","message":"down"}'];
-        });
+    private function transport(): callable
+    {
+        return function (string $url, string $body, array $headers): array {
+            $this->calls[] = json_decode($body, true);
+            $this->wire[] = ['url' => $url, 'headers' => $headers, 'raw' => $body];
+
+            return [$this->status, $this->status === 200 ? '{"ok":true,"taken":1}' : ''];
+        };
     }
 
     /** @return list<int> the offsets sent, call after call */
@@ -46,8 +57,10 @@ final class LivePublishTest extends TestCase
     {
         $out = [];
         foreach ($this->calls as $call) {
-            foreach ($call['events'] as $e) {
-                $out[] = (int) $e['offset'];
+            foreach ($call['shops'] as $rows) {
+                foreach ($rows as $e) {
+                    $out[] = $e['id'];
+                }
             }
         }
 
@@ -65,20 +78,17 @@ final class LivePublishTest extends TestCase
         $this->assertCount(1, $this->calls);
         $this->assertSame([1, 2, 3], $this->offsets());
 
-        // the mapping is exactly the one live-forward sends for the same rows
-        $rows = $this->db->select('SELECT event_id, person_id, type, payload, created_at FROM {rpos_events} ORDER BY event_id');
-        $theirs = rpos_forward_flow_events(['demo' => array_map(static function (array $r): array {
-            $payload = json_decode((string) $r['payload']);
-
-            return ['id' => (int) $r['event_id'], 'person' => (int) $r['person_id'], 'type' => (string) $r['type'], 'payload' => is_object($payload) ? $payload : new stdClass()];
-        }, $rows)]);
-        $this->assertSame($theirs, Radiance\LivePublish::events('demo', $rows));
-        $sent = $this->calls[0]['events'];
-        $this->assertSame('pos.live', $sent[0]['topic']);
-        $this->assertSame('demo', $sent[0]['key']);
-        $this->assertSame('4', $sent[0]['audience']);
-        $this->assertSame($theirs[0]['payload'], base64_decode($sent[0]['payload']));
-        $this->assertSame('{}', base64_decode($sent[2]['payload']), '{} stays {}');
+        // the mapping is the one live-forward sends (both use LiveHubPush::rows)
+        $sent = $this->calls[0]['shops']['demo'];
+        $this->assertSame(['demo'], array_keys($this->calls[0]['shops']));
+        $this->assertSame(4, $sent[0]['person']);
+        $this->assertSame('notice', $sent[0]['type']);
+        $this->assertSame(['notice_id' => 5, 'title' => 'Bago "ito" é'], $sent[0]['payload']);
+        $this->assertStringContainsString('"payload":{}', $this->wire[0]['raw'], '{} stays {}');
+        // signed as the hub checks it, to the hub's per-app push address
+        $this->assertSame('https://hub.test/pos/push', $this->wire[0]['url']);
+        $time = substr($this->wire[0]['headers'][1], strlen('X-Live-Time: '));
+        $this->assertSame('X-Live-Signature: ' . hash_hmac('sha256', $time . '.' . $this->wire[0]['raw'], str_repeat('s', 40)), $this->wire[0]['headers'][2]);
         $this->assertSame(0, Radiance\LivePublish::flush(), 'once: a second flush has nothing left');
     }
 
@@ -99,7 +109,7 @@ final class LivePublishTest extends TestCase
         $this->db->transaction(static fn (object $db) => Radiance\Events::emit($db, [3], 'chat', ['thread_id' => 2], '2026-11-17 08:01:00'));
         $this->assertSame(1, Radiance\LivePublish::flush());
         $this->assertCount(1, $this->calls);
-        $this->assertSame(['chat'], array_column($this->calls[0]['events'], 'type'));
+        $this->assertSame(['chat'], array_column($this->calls[0]['shops']['demo'], 'type'));
     }
 
     public function testBatchesOfAtMost500(): void
@@ -110,7 +120,7 @@ final class LivePublishTest extends TestCase
             }
         });
         $this->assertSame(1203, Radiance\LivePublish::flush());
-        $this->assertSame([500, 500, 203], array_map(static fn (array $c): int => count($c['events']), $this->calls));
+        $this->assertSame([500, 500, 203], array_map(static fn (array $c): int => count($c['shops']['demo']), $this->calls));
         $this->assertSame(range(1, 1203), $this->offsets(), 'event_id order across the calls');
     }
 
@@ -161,7 +171,7 @@ final class LivePublishTest extends TestCase
             $db = new PDO('sqlite:' . $home . '/tenants/' . $slug . '/pos.sqlite');
             $db->exec('CREATE TABLE rpos_events (event_id INTEGER PRIMARY KEY AUTOINCREMENT, person_id INTEGER NOT NULL, type TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL)');
         }
-        file_put_contents($home . '/run/live-hub.json', json_encode(['url' => 'https://hub.example.com', 'secret' => str_repeat('s', 40), 'via' => 'flow']));
+        file_put_contents($home . '/run/live-hub.json', json_encode(['url' => 'https://hub.example.com', 'secret' => str_repeat('s', 40), 'via' => 'flow']));  // a leftover "via": it is ignored
         file_put_contents($home . '/run/live-forward.json', json_encode(['demo' => 0, 'lr' => 0]));
         $insert = static function (string $home, string $slug, int $n): void {
             $pdo = new PDO('sqlite:' . $home . '/tenants/' . $slug . '/pos.sqlite');
@@ -175,16 +185,18 @@ final class LivePublishTest extends TestCase
         $insert($home, 'lr', 3);
         putenv('RPOS_HOME=' . $home);
         $keys = [];
-        $client = new Radiance\Flow\Client('https://flow.test', 'tok', function (string $url, string $body) use (&$keys): array {
-            foreach (json_decode($body, true)['events'] as $e) {
-                $keys[$e['key']][] = (int) $e['offset'];
+        $transport = function (string $url, string $body) use (&$keys): array {
+            foreach (json_decode($body, true)['shops'] as $slug => $rows) {
+                foreach ($rows as $e) {
+                    $keys[$slug][] = $e['id'];
+                }
             }
 
-            return [200, '{"taken":1}'];
-        });
+            return [200, '{"ok":true}'];
+        };
         try {
             ob_start();
-            $code = rpos_forward_main(['live-forward.php', '--once', '--seconds', '20'], $client);
+            $code = rpos_forward_main(['live-forward.php', '--once', '--seconds', '20'], $transport);
             $out = ob_get_clean();
             $this->assertSame(0, $code);
             $this->assertSame("forwarded 1103\n", $out);
@@ -195,7 +207,7 @@ final class LivePublishTest extends TestCase
             // a second sweep with nothing new sends nothing and exits at once
             $keys = [];
             ob_start();
-            rpos_forward_main(['live-forward.php', '--once'], $client);
+            rpos_forward_main(['live-forward.php', '--once'], $transport);
             $this->assertSame("forwarded 0\n", ob_get_clean());
             $this->assertSame([], $keys);
         } finally {

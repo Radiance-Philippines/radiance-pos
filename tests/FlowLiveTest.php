@@ -2,8 +2,8 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * #362: the live feed through Radiance Flow (tools/live-forward.php with "via": "flow") and the JSON poll
- * (modules/live Live_poll, and Live_hub::verify for its ticket).
+ * The JSON poll (modules/live Live_poll, and Live_hub::verify for its ticket). The feed through Radiance Flow (#362) is gone:
+ * the live feed goes to radiance-hub (tests/LiveForwardTest.php, tests/LivePublishTest.php, tests/LiveHubPushTest.php).
  */
 require_once __DIR__ . '/../tools/live-forward.php';
 require_once __DIR__ . '/../modules/live/lib/Live_hub.php';
@@ -11,53 +11,6 @@ require_once __DIR__ . '/../modules/live/lib/Live_poll.php';
 
 final class FlowLiveTest extends TestCase
 {
-    public function testARoundBecomesFlowEvents(): void
-    {
-        $batch = ['demo' => [
-            ['id' => 7, 'person' => 17, 'type' => 'notice', 'payload' => json_decode('{"notice_id":3,"title":"Bago \"ito\" é"}')],
-            ['id' => 8, 'person' => 2, 'type' => 'chat', 'payload' => new stdClass()],
-        ], 'lr' => [['id' => 1, 'person' => 5, 'type' => 'notice', 'payload' => json_decode('{"a":[]}')]]];
-        $events = rpos_forward_flow_events($batch);
-        $this->assertSame([
-            ['topic' => 'pos.live', 'key' => 'demo', 'offset' => 7, 'type' => 'notice', 'audience' => '17', 'payload' => '{"notice_id":3,"title":"Bago \"ito\" é"}'],
-            ['topic' => 'pos.live', 'key' => 'demo', 'offset' => 8, 'type' => 'chat', 'audience' => '2', 'payload' => '{}'],
-            ['topic' => 'pos.live', 'key' => 'lr', 'offset' => 1, 'type' => 'notice', 'audience' => '5', 'payload' => '{"a":[]}'],
-        ], $events);
-        // and the wire form: offset a string, payload base64 of that very text
-        $seen = null;
-        (new Radiance\Flow\Client('https://f.test', 't', static function (string $url, string $body) use (&$seen): array {
-            $seen = json_decode($body, true);
-
-            return [200, '{"taken":3}'];
-        }))->publishBatch($events);
-        $this->assertSame('7', $seen['events'][0]['offset']);
-        $this->assertSame($events[0]['payload'], base64_decode($seen['events'][0]['payload']));
-        $this->assertSame('{}', base64_decode($seen['events'][1]['payload']));
-    }
-
-    public function testViaFlowWithoutAFlowFileStopsAndPushIsTheDefault(): void
-    {
-        $home = sys_get_temp_dir() . '/rpos-fwd-flow-' . bin2hex(random_bytes(4));
-        mkdir($home . '/run', 0700, true);
-        putenv('RPOS_HOME=' . $home);
-        try {
-            file_put_contents($home . '/run/live-hub.json', json_encode(['url' => 'https://hub.example.com', 'secret' => str_repeat('s', 40), 'via' => 'flow']));
-            $this->assertSame(1, rpos_forward_main(['live-forward.php', '--once']), 'via flow needs run/flow.json');
-            $this->assertFileDoesNotExist($home . '/run/live-forward.lock');
-            file_put_contents($home . '/run/live-hub.json', json_encode(['url' => 'https://hub.example.com', 'secret' => 'short']));
-            $this->assertSame(1, rpos_forward_main(['live-forward.php', '--once']), 'no via: today\'s check of the hub secret');
-            file_put_contents($home . '/run/live-hub.json', json_encode(['url' => 'https://hub.example.com', 'secret' => 'short', 'via' => 'push']));
-            $this->assertSame(1, rpos_forward_main(['live-forward.php', '--once']), '"push" is the same as none');
-        } finally {
-            putenv('RPOS_HOME');
-            foreach (glob($home . '/run/*') ?: [] as $f) {
-                unlink($f);
-            }
-            rmdir($home . '/run');
-            rmdir($home);
-        }
-    }
-
     public function testThePollGivesAtMostTwoHundredEventsAfterAnId(): void
     {
         $all = [];
