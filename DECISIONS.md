@@ -669,7 +669,7 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   - Upload DR no longer files a draft's photo in Supplier papers. Supplier papers takes the monthly **statements** only; a DR posted there is refused with where it goes now; the DRs filed before stay readable and matched (nothing deleted). A receiving with its own DR is not "a receiving with no paper".
   - The DR-lines check reads attached DRs like historical ones, and a receiving linked to a DR answers that DR first (whatever the window) and never another DR's line.
 
-## Live updates push-based, on a WebSocket (owner, 2026-11-17: "also replace SSE with real websocket", "push based tayo"; radiance-flow#8, #15)
+## Live updates push-based, on a WebSocket (SUPERSEDED 2026-12-07, see "Live updates go through radiance-hub" below; owner, 2026-11-17: "also replace SSE with real websocket", "push based tayo"; radiance-flow#8, #15)
 - **Publish on write** (`core/LivePublish`): `Events::emit` remembers each row's id; when the response is out, one shutdown
   function re-reads exactly those ids from the shop's file (a rolled-back row is not there) and sends them to Flow's
   `Events/PublishBatch` in `tools/live-forward.php`'s mapping, in event_id order, at most 500 a call. Best effort, never
@@ -684,6 +684,21 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   `live/poll` stay until every shop is on `ws`.
 - Flow side: the ticket key is the `[compat] secret_file` (= `run/live-hub.json` "secret", `LIVE_SECRET`), and the site's
   address must be on `[ws] origins`. Nothing else is new there.
+
+## Live updates go through radiance-hub, not Radiance Flow (owner, 2026-12-07: "ikonekta sa hub ang mga apps naten na dating gumagamit ng flow"; store-vps is decommissioned)
+- **Before:** `core/LivePublish` (publish on write) and `tools/live-forward.php` (`"via": "flow"`) posted to Flow's `Events/PublishBatch`
+  (`https://live.radianceph.com:8443`), and a shop with `LIVE_TRANSPORT=ws` opened Flow's `/ws` from `ts/rpos-live.ts` (vendored
+  `flow-live.js`). The hub path (`live-forward` default, `Live_hub` tickets, SSE `<hub>/stream`) already existed for `LIVE_HUB=on`.
+- **Now the hub is the only live path:** radiance-hub (`https://hub.radianceph.com`, app `pos`, source `push`). `core/LiveHubPush` posts
+  `{"shops": {slug: [{id, person, type, payload}]}}` signed with `X-Live-Time` + `X-Live-Signature` (HMAC-SHA256 of `<time>.<body>`) to
+  `run/live-hub.json` "push", else `<url>/pos/push`; both `LivePublish` (after the response, one short try, no retries once the hub
+  fails) and `live-forward` (the sweep, cursor does not move on a failed push) use it. The event shape the browsers read is unchanged;
+  screens open the hub's SSE stream with the same ticket (`Live_hub::stream_url`, `live/ticket`).
+- **Removed:** the Flow publish path, `LIVE_TRANSPORT=ws`, `Live_hub::transport/ws_url`, the WebSocket code in `ts/rpos-live.ts`,
+  `public/js/lib/flow-live.js`, `tools/live-ws*.mjs`. A leftover `"via": "flow"` is ignored. `core/Flow/*` stays: jobs, config apply,
+  Radiance ID sender and `Notify` are not live updates (they are off with no `run/flow.json`).
+- **Hub down:** publishing is best effort and never blocks a sale; the sweep sends the rows later; screens move to posv3's own line, then
+  to their own refresh. Config, no secrets in the repo: `run/live-hub.json` keys `url`, `secret`, `publish_on_write` (and optional `push`).
 
 ## Flow jobs named for their role, and told by POS (owner, 2026-11-17: "paki rename ang mga jobs depende sa role nila ang gulo kase ng shops???"; "Oo, lahat"; radiance-flow#15)
 - **Names** (`core/Flow/Handlers.php`, each with a one-line `role`; the old names stay as deprecated aliases of the same entry, and

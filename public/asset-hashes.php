@@ -1,7 +1,7 @@
 <?php
 // radiance-pos tools/asset-hashes.php (#330): each file in public/ => its content's hash, for rpos_asset(); made at release
 return array (
-  'build.txt' => '31d6120c2b91',
+  'build.txt' => '00797d6d422a',
   'css/lib/bootstrap-select.min.css' => 'a58e1dc9c68f',
   'css/lib/daterangepicker.css' => '35d0fe24127e',
   'css/login.min.css' => '27a14c17f4b7',
@@ -439,7 +439,6 @@ return array (
   'js/lib/chartist-plugin-tooltip.min.js' => '313ffff344f9',
   'js/lib/chartist.min.css' => 'fa9597abf46e',
   'js/lib/chartist.min.js' => 'f2a7680fda0d',
-  'js/lib/flow-live.js' => '6f4b5ded1883',
   'js/lib/htmx.min.js' => 'e209dda5c823',
   'js/lib/jspdf.min.js' => '60777f13c397',
   'js/lib/jspdf.plugin.autotable.js' => '1c8380c4d64b',
@@ -473,7 +472,7 @@ return array (
   'js/rpos-help.js' => '40f839c31b03',
   'js/rpos-home.js' => 'ab7b0b9ee8d3',
   'js/rpos-investigation.js' => 'cf4277c3dd3a',
-  'js/rpos-live.js' => '24664d60beb9',
+  'js/rpos-live.js' => '82b1f82f04ae',
   'js/rpos-loading.js' => '8447bd988e0f',
   'js/rpos-motion.js' => '15cc6d3be7d9',
   'js/rpos-office.js' => '58b3172f9aa3',

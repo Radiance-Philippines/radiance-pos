@@ -43,21 +43,22 @@ final class Activity
      */
     public static ?\Closure $machine = null;
 
-    /** @var array<int, bool> per connection: the shop file has migration 0014 */
-    private static array $ready = [];
+    /** @var \WeakMap<object, bool>|null per connection (a WeakMap: a freed PDO's object id is reused, so an id key could answer for another file) */
+    private static ?\WeakMap $ready = null;
     /** a file without the log was said in the error log already */
     private static bool $said = false;
 
     /** Whether this shop file has the activity log (migration 0014) */
     public static function ready(object $db): bool
     {
-        $key = spl_object_id($db->pdo());
-        if (!isset(self::$ready[$key])) {
-            self::$ready[$key] = $db->driver() === 'sqlite'
+        self::$ready ??= new \WeakMap();
+        $pdo = $db->pdo();
+        if (!isset(self::$ready[$pdo])) {
+            self::$ready[$pdo] = $db->driver() === 'sqlite'
                 && $db->value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :n", ['n' => trim(\Db::table('rpos_activity'), '`')]) !== null;
         }
 
-        return self::$ready[$key];
+        return self::$ready[$pdo];
     }
 
     /**
