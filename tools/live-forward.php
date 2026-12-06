@@ -185,21 +185,26 @@ function rpos_forward_status_write(string $file, array $status): void
     }
 }
 
-/** @param callable|null $transport a stand-in for the push's HTTP call (the tests): Radiance\LiveHubPush::post's */
-function rpos_forward_main(array $argv, ?callable $transport = null): int
+/**
+ * @param callable|null $transport a stand-in for the push's HTTP call (the tests): Radiance\LiveHubPush::post's
+ * @param callable|null $statusFetch a stand-in for the hub's /status call (the tests): (url, headers) => [status, answer]; without
+ *     one and with a $transport the status is not asked at all
+ */
+function rpos_forward_main(array $argv, ?callable $transport = null, ?callable $statusFetch = null): int
 {
     require_once dirname(__DIR__) . '/core/autoload.php';
     $home = getenv('HOME') ?: dirname(__DIR__, 3);
     $root = getenv('RPOS_HOME') ?: $home . '/radiance-pos';
     $config = json_decode((string) @file_get_contents($root . '/run/live-hub.json'), true);
-    $hub = Radiance\LiveHubPush::config($root);
-    if ($hub === null) {
+    // the push's address and secret: set once here, never reassigned (the hub's /status answer goes to $hubState)
+    $hubConfig = Radiance\LiveHubPush::config($root);
+    if ($hubConfig === null) {
         fwrite(STDERR, "live-forward: no hub (run/live-hub.json)\n");
 
         return 1;
     }
-    $push = $hub['push'];
-    $secret = $hub['secret'];
+    $push = $hubConfig['push'];
+    $secret = $hubConfig['secret'];
     $lock = fopen($root . '/run/live-forward.lock', 'c');
     if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
         return 2;
@@ -230,7 +235,7 @@ function rpos_forward_main(array $argv, ?callable $transport = null): int
         $ok = true;
         $error = null;
         if ($batch !== []) {
-            $code = Radiance\LiveHubPush::post($hub, Radiance\LiveHubPush::body($batch), 5, $transport);
+            $code = Radiance\LiveHubPush::post($hubConfig, Radiance\LiveHubPush::body($batch), 5, $transport);
             $ok = $code === 200;
             $error = $ok ? null : ($code === 0 ? 'the hub did not answer' : 'the hub answered ' . $code);
             $sent += $ok ? array_sum(array_map('count', $batch)) : 0;
@@ -242,12 +247,14 @@ function rpos_forward_main(array $argv, ?callable $transport = null): int
         }
         $status = rpos_forward_status_round($status, $shops, $batch, $cursors, $at, $ok, $error, (microtime(true) - $tick) * 1000, time());
         // the hub's own state every 15 seconds (2 s at most: a round must not wait long for it)
-        if ($transport === null && microtime(true) - $asked >= 15) {
+        if (($transport === null || $statusFetch !== null) && microtime(true) - $asked >= 15) {
             $asked = microtime(true);
-            [$code, $answer] = rpos_forward_http('GET', $statusUrl, '', rpos_forward_sign('status', $secret), 2);
-            $hub = $code === 200 ? json_decode((string) $answer, true) : null;
-            if (is_array($hub)) {
-                $status['hub'] = $hub;
+            [$code, $answer] = $statusFetch !== null
+                ? $statusFetch($statusUrl, rpos_forward_sign('status', $secret))
+                : rpos_forward_http('GET', $statusUrl, '', rpos_forward_sign('status', $secret), 2);
+            $hubState = $code === 200 ? json_decode((string) $answer, true) : null;
+            if (is_array($hubState)) {
+                $status['hub'] = $hubState;
                 $status['hub_at'] = gmdate('c');
                 $status['hub_error'] = null;
             } else {

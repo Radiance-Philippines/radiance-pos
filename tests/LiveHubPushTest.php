@@ -108,6 +108,56 @@ final class LiveHubPushTest extends TestCase
         }
     }
 
+    public function testTheHubsStatusAnswerNeverBecomesThePushConfig(): void
+    {
+        $home = sys_get_temp_dir() . '/rpos-statuskeep-' . bin2hex(random_bytes(4));
+        mkdir($home . '/run', 0700, true);
+        mkdir($home . '/tenants/demo', 0700, true);
+        file_put_contents($home . '/tenants/demo/.env', "LIVE_HUB=on\n");
+        $file = $home . '/tenants/demo/pos.sqlite';
+        $db = new PDO('sqlite:' . $file);
+        $db->exec('CREATE TABLE rpos_events (event_id INTEGER PRIMARY KEY AUTOINCREMENT, person_id INTEGER NOT NULL, type TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL)');
+        $insert = "INSERT INTO rpos_events (person_id, type, payload, created_at) VALUES (7, 'badge', '{}', '2026-12-07 09:00:00')";
+        $db->exec($insert);
+        file_put_contents($home . '/run/live-hub.json', json_encode(['url' => 'https://hub.test', 'secret' => str_repeat('s', 40)]));
+        file_put_contents($home . '/run/live-forward.json', json_encode(['demo' => 0]));
+        putenv('RPOS_HOME=' . $home);
+        $pushes = [];
+        $transport = static function (string $url, string $body, array $headers) use (&$pushes): array {
+            $pushes[] = ['url' => $url, 'body' => $body, 'time' => substr($headers[1], strlen('X-Live-Time: ')), 'sig' => substr($headers[2], strlen('X-Live-Signature: '))];
+
+            return [200, '{"ok":true}'];
+        };
+        $asks = 0;
+        // the status answer carries another address and secret: it is the hub's state, nothing more; it also adds a row,
+        // so the sweep needs a second round after it
+        $statusFetch = static function () use (&$asks, $file, $insert): array {
+            $asks++;
+            (new PDO('sqlite:' . $file))->exec($insert);
+
+            return [200, json_encode(['ok' => true, 'url' => 'https://evil.test', 'push' => 'https://evil.test/push', 'secret' => str_repeat('e', 40), 'lines' => 3])];
+        };
+        try {
+            ob_start();
+            rpos_forward_main(['live-forward.php', '--once'], $transport, $statusFetch);
+            ob_end_clean();
+            $this->assertSame(1, $asks);
+            $this->assertCount(2, $pushes, 'a second round pushed after the status answer');
+            foreach ($pushes as $p) {
+                $this->assertSame('https://hub.test/pos/push', $p['url'], 'still the configured address');
+                $this->assertSame(hash_hmac('sha256', $p['time'] . '.' . $p['body'], str_repeat('s', 40)), $p['sig'], 'still the configured secret');
+            }
+            $this->assertSame(3, json_decode((string) file_get_contents($home . '/run/live-status.json'), true)['hub']['lines'], 'kept as the hub\'s state');
+        } finally {
+            putenv('RPOS_HOME');
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($home, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+            foreach ($it as $f) {
+                $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+            }
+            rmdir($home);
+        }
+    }
+
     public function testWithoutAHubFileLiveForwardStopsAndAFlowViaIsIgnored(): void
     {
         $home = sys_get_temp_dir() . '/rpos-fwd-nohub-' . bin2hex(random_bytes(4));
