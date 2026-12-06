@@ -76,27 +76,20 @@ class Live extends Trongate
 
     /**
      * GET live/ticket: a new ticket for the live hub (Live_hub), when the old one ran out: {"hub": <the line's address>},
-     * or 204 when the shop does not use the hub (the screen then uses GET live). With LIVE_TRANSPORT=ws also {"t": <the
-     * ticket itself>, "ws": <Flow's /ws address>} for the screen's WebSocket line (radiance-flow#8)
+     * or 204 when the shop does not use the hub (the screen then uses GET live)
      */
     public function ticket(): void
     {
         $person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
         session_write_close();
         $config = Live_hub::config();
-        $ws = Live_hub::transport() === 'ws';
-        if ($person_id <= 0 || !self::enabled() || (!$ws && !Live_hub::enabled()) || $config === null || !defined('RPOS_TENANT')) {
+        if ($person_id <= 0 || !self::enabled() || !Live_hub::enabled() || $config === null || !defined('RPOS_TENANT')) {
             http_response_code(204);
             exit;
         }
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
-        $answer = Live_hub::enabled() ? ['hub' => Live_hub::stream_url($config, RPOS_TENANT, $person_id)] : [];
-        if ($ws) {
-            // the WebSocket line (LIVE_TRANSPORT=ws): the raw ticket for Flow's /ws subscribe, and where it is
-            $answer += ['t' => Live_hub::ticket(RPOS_TENANT, $person_id, $config['secret']), 'ws' => Live_hub::ws_url()];
-        }
-        echo json_encode($answer, JSON_UNESCAPED_SLASHES);
+        echo json_encode(['hub' => Live_hub::stream_url($config, RPOS_TENANT, $person_id)], JSON_UNESCAPED_SLASHES);
         exit;
     }
 
