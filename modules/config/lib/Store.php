@@ -170,6 +170,7 @@ final class Store
                 throw new \DomainException('not_archived');
             }
             $name = $archived[$id];
+            \Radiance\Plan::check($db, 'locations'); // the free plan's one branch: an archived one comes back only if it fits
             foreach (self::LOCATION_MODULES as $module) {
                 $permission = self::permission_id($module, $name);
                 $holder = $db->row('SELECT location_id FROM {permissions} WHERE permission_id = :p', ['p' => $permission]);
@@ -269,6 +270,8 @@ final class Store
             }
 
             foreach ($new as $name) {
+                // the free plan's one branch (core/Plan, owner 2026-12-07): a new one is refused, nothing of this save is kept
+                \Radiance\Plan::check($db, 'locations');
                 self::check_permission_ids($db, $name);
                 $id = $db->insert('stock_locations', ['location_name' => $name, 'deleted' => 0]);
                 foreach (self::LOCATION_MODULES as $module) {

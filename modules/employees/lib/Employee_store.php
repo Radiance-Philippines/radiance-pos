@@ -110,10 +110,16 @@ final class Employee_store
      * @param string $via where from, for Radiance ID: web, windows or android
      * @return int the employee's person id
      * @throws \Radiance\RadianceIdAccountRefused
+     * @throws \Radiance\PlanLimit a new employee past the free plan's limit (core/Plan)
      */
     public function save(?int $person_id, array $person, array $employee, array $grants, ?int $by = null, string $via = 'web'): int
     {
         $now = time();
+        // the free plan's two people who sign in (core/Plan, owner 2026-12-07): a new employee is refused before anything is
+        // sent to Radiance ID, and again inside the write below; the existing ones are never touched
+        if ($person_id === null || $this->employee($person_id) === null) {
+            \Radiance\Plan::check($this->db, 'people');
+        }
         $retired = \Radiance\RadianceIdAccount::active($this->db);
         $entry = null;
         $reserved = null;
@@ -166,6 +172,7 @@ final class Employee_store
                 $mirrored = $new ? null : \Radiance\RadianceIdOutbox::snapshot($db, $person_id);
                 $person_id = People_store::save($db, $person_id, $person);
                 if ($new) {
+                    \Radiance\Plan::check($db, 'people');
                     $db->insert('employees', ['person_id' => $person_id, 'deleted' => 0] + $employee + ['hash_version' => 2]);
                 } else {
                     $db->update('employees', $employee, 'person_id = :id', ['id' => $person_id]);

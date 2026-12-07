@@ -35,6 +35,18 @@ $rpos_titles = [
 ];
 ?>
 <div class="rpos-home">
+<?php
+// the free plan's notice (core/Plan, owner 2026-12-07): one slim line for the shop's admin, what is used of each limit and the way to the full plan
+$plan ??= [];
+if ($plan !== []) :
+    $rpos_used = [];
+    foreach ($plan as $rpos_limit) {
+        $rpos_used[] = rpos_e(\Radiance\Lang::line('rpos_plan_notice_' . $rpos_limit['limit'])) . ' ' . rpos_e(\Radiance\Lang::line('rpos_plan_notice_of', (string) $rpos_limit['used'], (string) $rpos_limit['max']));
+    }
+?>
+<p class="rpos-home-plan" id="rpos-home-plan" role="note"><strong><?php echo rpos_t('rpos_plan_notice_title'); ?></strong> <span><?php echo implode(' &middot; ', $rpos_used); ?></span>
+    <a class="tw-btn tw-btn-default tw-btn-xs" href="mailto:hello@radianceph.com?subject=Full%20plan"><?php echo rpos_icon('envelope'); ?><?php echo rpos_t('rpos_plan_notice_upgrade'); ?></a></p>
+<?php endif; ?>
 <div id="home_module_list" class="rpos-home-tiles phone:tw-grid phone:tw-grid-cols-4 phone:tw-gap-x-1 phone:tw-gap-y-3.5 phone:tw-px-0 phone:tw-py-4">
     <?php foreach ($modules as $module) : ?>
         <?php $id = $module['module_id']; ?>

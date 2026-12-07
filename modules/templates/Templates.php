@@ -169,7 +169,8 @@ class Templates extends Trongate
      */
     private static function bir_badge(object $db, int $person_id): ?array
     {
-        if ($person_id <= 0) {
+        // a free shop has no BIR (core/Plan): no badge either way
+        if ($person_id <= 0 || \Radiance\Plan::free()) {
             return null;
         }
         try {

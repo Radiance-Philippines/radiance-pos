@@ -130,6 +130,15 @@ class Items extends Trongate
 
                 return $saved_id;
             });
+        } catch (\Radiance\PlanLimit $e) {
+            if ($picture !== null) {
+                @unlink($this->picture_dir() . '/' . $picture);
+            }
+            // the free plan's 300 items (core/Plan): nothing was written; the form stays with the plain words
+            $this->trigger(['rpos-toast' => ['type' => 'warning', 'message' => $e->text()]]);
+            echo $this->form($existing, $_POST, ['_' => 'rpos_plan_limit_items']);
+
+            return;
         } catch (Throwable $e) {
             if ($picture !== null) {
                 @unlink($this->picture_dir() . '/' . $picture);
@@ -192,7 +201,15 @@ class Items extends Trongate
 
             return;
         }
-        $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_table_restored', (string) $this->store()->restore($ids))]]);
+        try {
+            $restored = $this->store()->restore($ids);
+        } catch (\Radiance\PlanLimit $e) {
+            $this->trigger(['rpos-toast' => ['type' => 'warning', 'message' => $e->text()]]);
+            header('HX-Reswap: none');
+
+            return;
+        }
+        $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_table_restored', (string) $restored)]]);
         $list = $this->list($_POST);
         echo $list->body($list->fetch($this->db(), $_POST), true);
     }
@@ -335,6 +352,10 @@ class Items extends Trongate
         }
         try {
             $store->import($checked['rows'], \Radiance\Lang::line('items_inventory_CSV_import_quantity'));
+        } catch (\Radiance\PlanLimit $e) {
+            echo $this->render('csv_import', ['message' => $e->text()]);
+
+            return;
         } catch (Throwable $e) {
             error_log('radiance-pos items/import_csv_file: ' . $e->getMessage());
             echo $this->render('csv_import', ['message' => \Radiance\Lang::line('items_csv_import_failed')]);

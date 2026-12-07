@@ -99,6 +99,10 @@ final class Sales_receipt
             ];
         }
         $template = AppConfig::get('receipt_template', 'receipt_default');
+        // a free shop (core/Plan) has no BIR: its receipt is never the BIR one, and says it is not an official receipt (receipt.php)
+        if (\Radiance\Plan::free() && $template === 'receipt_bir') {
+            $template = 'receipt_default';
+        }
         // a sale whose special discount did not cover every line (#99) is printed as it was rung: its own lines' VAT
         $rung = $this->store->sale_coverage($sale_id);
         if ($rung !== []) {

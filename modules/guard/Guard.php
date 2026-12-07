@@ -233,7 +233,7 @@ class Guard extends Trongate
         // before the module runs, as a module without its grant is refused; signed out, the sign-in comes first (and the
         // time clock's own page stays its off page, core/TimeClock::on)
         if (!empty($_SESSION['rpos_person_id'])) {
-            $feature = \Radiance\Features::route_off($module, $method);
+            $feature = \Radiance\Features::route_off($module, $method) ?? \Radiance\Plan::route_off($module, $method);
             if ($feature !== null) {
                 $this->refuse_feature($feature);
             }

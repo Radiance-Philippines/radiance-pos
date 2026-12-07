@@ -37,8 +37,13 @@ $template = in_array($r['template'], $templates, true) ? $r['template'] : 'recei
             <div class="radiance-printer-head print_hide" aria-hidden="true"><span class="radiance-printer-led"></span><span class="radiance-printer-slit"></span></div>
             <div class="radiance-printer-feed<?php echo !empty($r['void']) ? ' rpos-voided' : ''; ?>">
                 <?php // a receipt prints in English whatever the language (owner, 2026-11-18, #404); the page around it does not
-                \Radiance\Lang::within(Sales_receipt::LANGUAGE, static function () use ($r, $template): void {
+                $rpos_filipino = str_starts_with(\Radiance\Lang::code(), 'tl') ? \Radiance\Lang::in('tl-PH', 'rpos_plan', 'rpos_plan_not_official') : ''; // a Filipino page adds the line in Filipino under the English one
+                \Radiance\Lang::within(Sales_receipt::LANGUAGE, static function () use ($r, $template, $rpos_filipino): void {
                     require __DIR__ . '/' . $template . '.php';
+                    // a free shop's receipt is not an official one (core/Plan; owner, 2026-12-07: BIR only on a paid plan)
+                    if (\Radiance\Plan::free()) {
+                        echo '<div id="sale_not_official" class="rpos-not-official" style="text-align:center;margin-top:8px;font-weight:bold">' . rpos_e(\Radiance\Plan::not_official()) . ($rpos_filipino !== '' ? '<br>' . rpos_e($rpos_filipino) : '') . '</div>';
+                    }
                 }); ?>
             </div>
         </div>

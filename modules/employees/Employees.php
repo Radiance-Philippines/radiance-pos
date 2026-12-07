@@ -76,6 +76,12 @@ class Employees extends Persons
         $name = $person['person']['first_name'] . ' ' . $person['person']['last_name'];
         try {
             $saved = $store->save($id, $person['person'], $login['employee'], $grants['grants']);
+        } catch (\Radiance\PlanLimit $e) {
+            // the free plan's two people (core/Plan): nothing was written, the form stays with the plain words
+            $this->trigger(['rpos-toast' => ['type' => 'warning', 'message' => $e->text()]]);
+            echo $this->form($existing, $_POST, ['_' => ['rpos_plan_limit_people', []]]);
+
+            return;
         } catch (\Radiance\RadianceIdAccountRefused $e) {
             // IAM P3a (#366), a Retired shop: Radiance ID didn't take the change; nothing was written anywhere
             \Radiance\Lang::load('rpos_iam');

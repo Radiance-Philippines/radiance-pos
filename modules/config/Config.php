@@ -295,6 +295,14 @@ class Config extends Trongate
                         $errors[$row['field']] = Lang::line($e->message_key());
                     }
                 }
+            } catch (\Radiance\PlanLimit $e) {
+                // the free plan's one branch (core/Plan): said on the new row(s), the existing ones kept as they are
+                $known = Store::locations($db);
+                foreach ($result['rows'] as $row) {
+                    if ($row['id'] === null || !isset($known[$row['id']])) {
+                        $errors[$row['field']] = $e->text();
+                    }
+                }
             }
         }
         $oob = $errors === [] ? $this->stock_html(true) : '';
@@ -341,6 +349,10 @@ class Config extends Trongate
             $name = Store::restore_location($this->db(), $this->segment_id());
         } catch (ReservedName $e) {
             $this->location_answer('danger', Lang::line('rpos_config_stock_restore_name', $e->name), 409);
+
+            return;
+        } catch (\Radiance\PlanLimit $e) {
+            $this->location_answer('danger', $e->text(), 409);
 
             return;
         } catch (\DomainException $e) {

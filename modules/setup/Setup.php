@@ -228,6 +228,12 @@ class Setup extends Trongate
                             $result['errors'][$row['field']] = Lang::line($e->message_key());
                         }
                     }
+                } catch (\Radiance\PlanLimit $e) {
+                    foreach ($result['rows'] as $row) {
+                        if ($row['id'] === null || !isset($existing[$row['id']])) {
+                            $result['errors'][$row['field']] = $e->text();
+                        }
+                    }
                 }
             }
 

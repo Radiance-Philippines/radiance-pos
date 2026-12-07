@@ -162,6 +162,17 @@ final class Features
      */
     public static function off_list(): array
     {
+        // the free plan (core/Plan; owner, 2026-12-07): the core only, so every switchable feature is off (the admin's file
+        // united with it is all of MAY_BE_OFF, in its order)
+        return Plan::free() ? self::MAY_BE_OFF : self::admin_off();
+    }
+
+    /**
+     * What the admin's file (or a test's given()) has off, without the plan
+     * @return list<string>
+     */
+    private static function admin_off(): array
+    {
         if (self::$given !== null) {
             return self::$given;
         }
@@ -321,6 +332,12 @@ final class Features
     /** A feature's name in the page's language (language/<code>/rpos_features_lang.php) */
     public static function name(string $id): string
     {
+        if ($id === Plan::BIR_ID) {
+            // not a switchable feature: the BIR pages a free shop doesn't have (core/Plan::BIR_ROUTES)
+            Lang::load('rpos_plan');
+
+            return Lang::line('rpos_plan_name_bir');
+        }
         Lang::load('rpos_features');
 
         return Lang::line('rpos_features_name_' . $id);
