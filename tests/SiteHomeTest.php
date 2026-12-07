@@ -35,7 +35,10 @@ final class SiteHomeTest extends TestCase
     public function testWithTheReleaseSinagIsTheShopsOwnAndTurns(): void
     {
         symlink(dirname(__DIR__), $this->tmp . '/home/radiance-pos/core/current');
-        symlink(dirname(__DIR__) . '/public', $this->tmp . '/public_html/_rpos');
+        mkdir($this->tmp . '/public_html/_rpos');
+        foreach (['css', 'js', 'images'] as $name) {
+            symlink(dirname(__DIR__) . '/public/' . $name, $this->tmp . '/public_html/_rpos/' . $name);
+        }
         $html = $this->render();
         $this->assertStringContainsString('class="rpos-sinag', $html, 'the layered Sinag');
         $this->assertStringContainsString('class="rpos-sinag-ring"', $html, 'the ray ring');
@@ -81,7 +84,8 @@ final class SiteHomeTest extends TestCase
         $htaccess = (string) file_get_contents(dirname(__DIR__) . '/deploy/site/htaccess');
         $this->assertStringContainsString('DirectoryIndex index.php index.html', $htaccess);
         $site = (string) file_get_contents(dirname(__DIR__) . '/deploy/site.sh');
-        $this->assertStringContainsString('ln -sfn "$RPOS_HOME/core/current/public" "$root/_rpos"', $site);
+        $this->assertStringContainsString('for name in css js images; do ln -sfn "$RPOS_HOME/core/current/public/$name" "$root/_rpos/$name"; done', $site);
+        $this->assertStringNotContainsString('ln -sfn "$RPOS_HOME/core/current/public" ', $site, 'never public/ itself: its PHP would answer outside a shop');
         $this->assertStringContainsString('$SRC/../../public/images/sinag/sinag-160.webp', $site);
         $this->assertFileExists(dirname(__DIR__) . '/public/images/sinag/sinag-160.webp');
     }
