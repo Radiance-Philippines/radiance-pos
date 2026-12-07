@@ -483,9 +483,13 @@ class Sync extends Trongate
         }
     }
 
-    /** A shop whose subscription is off or past its due date takes no pairing, push, pull or copy (as Auth refuses a sign-in) */
+    /** A shop on the free plan (core/Plan) takes no pairing, push, pull or copy at all (402 plan_free); a shop whose subscription is off or past its due date takes no pairing, push, pull or copy (as Auth refuses a sign-in) */
     private function live(): void
     {
+        // the free plan has no apps (core/Plan, owner 2026-12-07): its own code, as the unpaid refusal is
+        if (\Radiance\Plan::free()) {
+            $this->refuse(402, 'plan_free');
+        }
         if (AppConfig::get('application_status', '1') != '1' || \Radiance\ShopMode::overdue(\Radiance\ShopMode::current(), date('Y-m-d'))) {
             $this->refuse(402, 'unpaid');
         }

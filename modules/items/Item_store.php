@@ -94,6 +94,7 @@ final class Item_store
 
             $new_item = $existing === null;
             if ($new_item) {
+                \Radiance\Plan::check($db, 'items'); // the free plan's 300 items (core/Plan, owner 2026-12-07): a new one is refused
                 $item += ['low_sell_item_id' => 0];
                 $item_id = $db->insert('items', $item);
                 if (!array_key_exists('low_sell_item_id', $parsed['item'])) {
@@ -201,6 +202,11 @@ final class Item_store
      */
     public function restore(array $item_ids): int
     {
+        // the free plan's 300 items: archived ones come back only while they fit (core/Plan)
+        if (\Radiance\Plan::free()) {
+            $back = (int) $this->db->value('SELECT COUNT(*) FROM {items} WHERE deleted = 1 AND item_id IN (' . implode(',', array_map('intval', $item_ids)) . ')');
+            \Radiance\Plan::check($this->db, 'items', $back);
+        }
         \Radiance\Activity::log($this->db, 'item.restored', 'items', count($item_ids) === 1 ? (string) $item_ids[0] : '', (string) count($item_ids), null, ['item_ids' => array_values($item_ids)]);
 
         return $this->db->in_batches($item_ids, function (object $db, int $item_id): void {
@@ -272,6 +278,8 @@ final class Item_store
      */
     public function import(array $rows, string $comment): int
     {
+        // the free plan's 300 items: an import that would pass them writes nothing at all (core/Plan)
+        \Radiance\Plan::check($this->db, 'items', count(array_filter($rows, static fn (array $r): bool => $r['item_id'] === null)));
         $now = date('Y-m-d H:i:s');
         $comment = Stock_reasons::comment(Stock_reasons::IMPORT, $comment);
         \Radiance\Activity::log($this->db, 'item.import', 'items', '', count($rows) . ' · ' . $comment, null, ['new' => count(array_filter($rows, static fn (array $r): bool => $r['item_id'] === null)), 'updated' => count(array_filter($rows, static fn (array $r): bool => $r['item_id'] !== null))], $this->person_id);

@@ -76,6 +76,11 @@ class Home extends Trongate
         $refer = !isset($hidden['refer']) && Refer::offer($db, $person_id);
         $checklist = \Radiance\Grants::has($db, $person_id, 'config');
         $tutorials = \Radiance\Tutorials::on_page($db, $person_id, 'home');
+        // a free shop's admin sees what is used of each limit, in one slim line (core/Plan; owner 2026-12-07); nobody else, and no one on a paid plan
+        $plan = $checklist ? \Radiance\Plan::summary($db) : [];
+        if ($plan !== []) {
+            \Radiance\Lang::load('rpos_plan');
+        }
         $rail = null;
         if ($checklist || $refer || $tutorials !== [] || ($training !== null && !($training['open'] === null && $training['done']))) {
             $rail = [];
@@ -93,6 +98,7 @@ class Home extends Trongate
             'panels' => $panels,
             'bento' => $bento,
             'rail' => $rail,
+            'plan' => $plan,
             'checklist' => $checklist,
             'training' => $training,
             'refer' => $refer,

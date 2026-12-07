@@ -73,6 +73,9 @@
 /* ---------------------------------------------------------------- Home: "Today" (owner, 2026-10-24)
    The person's sales today, their notices, low stock, what expires soon and Radiance's news, each panel loading by
    itself behind a skeleton (modules/home/views/home.php). The module tiles stay for phones only. */
+/* the free plan's one slim line (core/Plan; owner, 2026-12-07): what is used of each limit and the way to the full plan */
+#rpos .rpos-home-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 12px; padding: 8px 14px; font-size: 13px; background: var(--rpos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-xl, 16px); }
+#rpos .rpos-home-plan .tw-btn { margin-left: auto; }
 /* the bento (owner: "Pls bentofy"): tiles of one or two cells meeting edge to edge, each placed by
    Home_dashboard::bento for this person's panels (--d-* four columns from 1200px, --t-* two on a tablet, --p-* two on a
    phone); a row is at least a figure tile tall and grows with what is in it, the tiles of a row as tall as each other */

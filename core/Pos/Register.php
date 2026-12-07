@@ -560,6 +560,12 @@ final class Register
             // RR 13-2020, RR 1-2023)
             return $this->reload(['error' => ['key' => 'rpos_sales_buyer_id_required', 'args' => [$buyer['id_label']]]]);
         }
+        // the free plan's 500 sales a month (core/Plan, owner 2026-12-07): a sale that would be the 501st saves nothing and says
+        // so plainly (the cart stays); a return, a quote and a work order take no slot, and a paid shop is never asked
+        if (\Radiance\Plan::free() && $this->store instanceof SqliteStore && !in_array($this->get_mode(), ['return', 'sale_quote', 'sale_work_order'], true) && !\Radiance\Plan::room($this->store->db(), 'sales_month')) {
+            \Radiance\Lang::load('rpos_plan'); // the words are in rpos_plan, not loaded with the register's
+            return $this->reload(['error' => ['key' => 'rpos_plan_limit_sales_month', 'args' => []]]);
+        }
         // #350: a return (Return mode, or a minus line in a sale or invoice) completes only with its reason and its original
         // receipt, checked against that receipt here, inside the sale's write lock; anything missing or not matching saves
         // nothing and says what to fix (the cart stays)

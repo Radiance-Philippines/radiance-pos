@@ -49,3 +49,4 @@ $lang["rpos_sync_error_not_due"] = "Hindi kailangang palitan ang password mo. Ma
 $lang["rpos_sync_error_system_only"] = "Ang Radiance lang ang makakapagbago ng bahaging ito ng Mga setting. Magpatulong sa Radiance support.";
 $lang["rpos_sync_error_tab"] = "Hindi mase-save mula sa app ang tab na iyon ng Mga setting. I-update ang app.";
 $lang["rpos_sync_error_other"] = "May nangyaring mali. Subukan ulit.";
+$lang["rpos_sync_error_plan_free"] = "Walang app ang free plan. Makipag-usap sa Radiance para lumipat sa buong plan.";

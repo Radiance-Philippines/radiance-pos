@@ -208,6 +208,10 @@ final class Bir_catalog
      */
     public static function listing(array $grants, bool $shop_sales = true): array
     {
+        // a free shop has no BIR books or readings (core/Plan, owner 2026-12-07: BIR only on a paid plan)
+        if (\Radiance\Plan::free()) {
+            return [];
+        }
         $has = static fn (string $page): bool => in_array(self::PAGES[$page]['perm'], $grants, true);
         $out = [];
         if (!$shop_sales && $has('x_reading')) {

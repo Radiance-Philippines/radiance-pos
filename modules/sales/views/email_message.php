@@ -137,6 +137,9 @@ $footer = in_array($kind, ['receipt', 'invoice', 'tax_invoice'], true) ? Sales_m
     <?php endif; ?>
     <tr>
         <td style="padding:24px 28px 26px;<?php echo $font; ?>">
+            <?php if (\Radiance\Plan::free() && in_array($kind, ['receipt', 'invoice', 'tax_invoice'], true)) : /* a free shop's receipt is not an official one (core/Plan) */ ?>
+            <div style="margin-bottom:12px;text-align:center;font-size:13px;font-weight:700;color:#334155;"><?php echo rpos_e(\Radiance\Plan::not_official()); ?></div>
+            <?php endif; ?>
             <?php if ($footer !== '') : ?>
             <div style="padding:16px 18px;background:<?php echo $tint; ?>;border-radius:12px;text-align:center;font-size:15px;line-height:1.5;font-weight:600;color:<?php echo $brand; ?>;"><?php echo nl2br(rpos_e($footer)); ?></div>
             <?php endif; ?>
