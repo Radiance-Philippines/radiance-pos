@@ -845,3 +845,9 @@ steps:
   (Manila), and replaces only staging files. The deploy unit runs as the staging user, never root. The deploy runs the real `activate.sh`; `RPOS_STAGING_DEPLOY=1` skips its shops-closed
   guard only where `<RPOS_HOME>/STAGING` exists (production has none), and `activate.sh` now writes `core/<line>.previous`
   (the release it switched away from; that release is kept from the clean-up) for a Rollback job.
+
+## Free sign up from the posv3 home page (owner, 2026-12-07 dialog: "payagan ang free tier na limited lang ang free"; "Email verify, tapos auto")
+
+| Date | Decision | Owner's words / source |
+|---|---|---|
+| 2026-12-07 | Anyone may open a **free** shop at posv3.radianceph.com/signup/. The shop is made **automatically** (the existing queue, `tools/new-shop.php --queue`) after the person presses the link in the e-mail; the link works once, for 24 hours, and a GET only shows a button (a POST confirms). The free plan is limited: Register, Inventory and reports; 1 branch, 2 people who sign in, 300 items, 500 sales a month; no apps; receipts are not official BIR receipts; the full plan lifts all of it. Against abuse: at most 3 sign ups per IP and 30 in all per day, a honeypot, a 3 s minimum fill time, a CSRF token. The page takes no sign up until the limits' code (`core/Plan.php`) is live on `core/current`. A free shop has `run/plans/<slug>.json`; no file means the paid plan. | "payagan ang free tier na limited lang ang free"; "Email verify, tapos auto" (docs/SIGNUP.md) |
