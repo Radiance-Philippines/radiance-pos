@@ -2,6 +2,15 @@
 # Every address that is not a shop gets our own Not found page instead of Hostinger's (#60). The shops' own folders
 # send every address that is not a file to the shop (deploy/tenant.htaccess), so this does not change them.
 ErrorDocument 404 /not-found.html
+# The site root's own home page (deploy/site/index.html) before Hostinger's default page. The shops' folders have no
+# index.html, so they keep their index.php.
+DirectoryIndex index.html index.php
+<Files "index.html">
+    # a public page that changes with a release: the browser asks again each time (PERFORMANCE_BLUEPRINT.md §3)
+    <IfModule mod_headers.c>
+        Header always set Cache-Control "no-cache"
+    </IfModule>
+</Files>
 <Files "not-found.html">
     # never kept by the CDN: an address that is not a shop today may be a new shop in a minute (the admin's New shop)
     <IfModule mod_headers.c>

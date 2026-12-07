@@ -1,0 +1,193 @@
+<!doctype html>
+<!--
+  posv3.radianceph.com's own home page (owner, 2026-12-07: "gumawa ka ng posv3 homepage", "kasama ang apk at windows
+  downloads"), in place of Hostinger's default page. deploy/site.sh installs it as public_html/index.html and
+  deploy/site/htaccess makes it the site root's index; the shops' own folders keep their index.php.
+  The app downloads come from the same update manifests the apps check (downloads.radianceph.com, open to any origin),
+  so this page never names a version by hand: Windows says "Coming soon" until its manifest exists.
+  Self-contained: no file it needs can itself be missing.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radiance POS · Radiance Innovation Centers in the Philippines</title>
+<meta name="description" content="Radiance POS: the point of sale for Philippine pharmacies and stores. Open your shop, or get the Android and Windows apps.">
+<link rel="canonical" href="https://posv3.radianceph.com/">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:"Poppins",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#0f172a;background:#f6f8fb;background-image:radial-gradient(60rem 30rem at 50% -10rem,#e8f1fb 0,rgba(232,241,251,0) 70%),radial-gradient(40rem 24rem at 100% 110%,#fff3e2 0,rgba(255,243,226,0) 70%);display:flex;flex-direction:column;min-height:100vh;-webkit-font-smoothing:antialiased}
+main{flex:1;width:100%;max-width:64rem;margin:0 auto;padding:2rem 1rem 1rem}
+.h-top{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.h-brand{display:inline-flex;align-items:center;text-decoration:none;color:#0f172a}
+.h-brand svg{width:2.25rem;height:2.25rem;flex:none}
+.h-brand span{margin-left:calc(-.048 * 2.25rem);display:flex;flex-direction:column;text-align:left;line-height:1.1}
+.h-brand b{font-size:.95rem;font-weight:700;letter-spacing:-.01em}
+.h-brand small{font-size:.75rem;color:#64748b}
+.h-hero{display:grid;grid-template-columns:1fr auto;gap:2rem;align-items:center;margin-top:2.5rem}
+.h-sun{width:9rem;height:9rem;animation:h-float 6s cubic-bezier(0.65,0,0.35,1) infinite}
+@keyframes h-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.h-sun{animation:none}}
+.h-eyebrow{margin:0;font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#0369a1}
+h1{margin:.4rem 0 0;font-size:2.4rem;line-height:1.1;letter-spacing:-.02em}
+.h-fil{margin:.4rem 0 0;font-size:1.1rem;color:#475569;font-weight:600}
+.h-lead{margin:1rem 0 0;color:#334155;font-size:1.02rem;line-height:1.6;max-width:36rem}
+.h-card{background:#fff;border:1px solid #e2e8f0;border-radius:1.25rem;box-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 32px -12px rgba(15,23,42,.12);padding:1.5rem}
+.h-open{margin-top:2rem}
+.h-open h2,.h-apps h2{margin:0;font-size:1.15rem}
+.h-open h2 small,.h-apps h2 small{display:block;font-size:.9rem;font-weight:600;color:#64748b;margin-top:.15rem}
+.h-form{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1rem;align-items:stretch}
+.h-field{flex:1 1 18rem;display:flex;align-items:center;border:1px solid #cbd5e1;border-radius:.7rem;background:#fff;overflow:hidden}
+.h-field:focus-within{outline:3px solid #7dd3fc;outline-offset:2px;border-color:#0369a1}
+.h-field span{padding:0 0 0 .85rem;color:#64748b;font-size:1rem;white-space:nowrap}
+.h-field input{flex:1;min-width:6rem;border:0;outline:0;padding:.7rem .85rem .7rem .1rem;font:inherit;font-size:1rem;color:#0f172a;background:transparent}
+.h-note{margin:.6rem 0 0;font-size:.85rem;color:#64748b}
+.h-err{margin:.6rem 0 0;font-size:.9rem;color:#b91c1c}
+.h-btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:2.75rem;padding:.6rem 1.15rem;border-radius:.7rem;font-weight:600;font-size:.95rem;text-decoration:none;line-height:1.15;border:0;cursor:pointer;font-family:inherit;transition:background-color 160ms cubic-bezier(0.22,1,0.36,1),transform 100ms cubic-bezier(0.22,1,0.36,1)}
+.h-btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.h-btn{transition:background-color 150ms}.h-btn:active{transform:none}}
+.h-btn:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}
+.h-btn svg{flex:none}
+.h-primary{background:#0369a1;color:#fff;box-shadow:0 6px 16px -8px rgba(3,105,161,.7)}
+.h-primary:hover{background:#075985}
+.h-secondary{background:#fff;color:#0f172a;border:1px solid #cbd5e1}
+.h-secondary:hover{background:#f8fafc}
+.h-btn span{display:flex;flex-direction:column;align-items:flex-start;text-align:left}
+.h-btn small{display:block;font-weight:500;font-size:.75rem;opacity:.85}
+.h-apps{margin-top:2.5rem}
+.h-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:1rem}
+.h-app{display:flex;flex-direction:column}
+.h-app svg.h-icon{color:#0369a1}
+.h-app h3{margin:.75rem 0 0;font-size:1.05rem}
+.h-app p{margin:.4rem 0 0;color:#475569;font-size:.92rem;line-height:1.5}
+.h-app p[lang=fil]{color:#64748b;flex:1}
+.h-app .h-btn{margin-top:1rem;align-self:flex-start}
+.h-fine{margin:.6rem 0 0;font-size:.78rem;color:#64748b}
+.h-soon{margin-top:1rem;align-self:flex-start;display:inline-flex;flex-direction:column;padding:.4rem .8rem;border-radius:999px;background:#f1f5f9;border:1px solid #e2e8f0;font-size:.85rem;font-weight:600}
+.h-soon small{font-weight:500;color:#64748b;font-size:.75rem}
+.h-example{display:inline-block;padding:.05rem .4rem;border-radius:.4rem;background:#f1f5f9;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85em;word-break:break-all}
+.h-more{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:2rem}
+footer{padding:1.5rem 1rem;text-align:center;font-size:.8rem;color:#94a3b8}
+@media (max-width:52rem){.h-grid{grid-template-columns:1fr}}
+@media (max-width:36rem){.h-hero{grid-template-columns:1fr}.h-sun{width:6rem;height:6rem;order:-1}h1{font-size:1.9rem}.h-form .h-btn{width:100%}.h-more .h-btn{width:100%}}
+</style>
+</head>
+<body>
+<main>
+  <div class="h-top">
+    <a class="h-brand" href="https://radianceph.com/" aria-label="Radiance Innovation Centers in the Philippines">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="nf-beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F38A35"/><stop offset="1" stop-color="#F38A35" stop-opacity="0.35"/></linearGradient></defs><path fill="#0f172a" fill-rule="evenodd" d="M5 4.3A1.3 1.3 0 0 1 6.3 3h10.5a7.6 7.6 0 0 1 0 15.2h-6.6v9.5A1.3 1.3 0 0 1 8.9 29H6.3A1.3 1.3 0 0 1 5 27.7zm5.2 3.6v5.4h6.6a2.7 2.7 0 0 0 0-5.4z"/><path d="M12.6 18.2h3.9L29.5 29H18.2z" fill="url(#nf-beam)"/></svg>
+      <span aria-hidden="true"><b>adiance Innovation Centers</b><small>in the Philippines</small></span>
+    </a>
+  </div>
+
+  <section class="h-hero" aria-labelledby="h-title">
+    <div>
+      <p class="h-eyebrow">Radiance POS</p>
+      <h1 id="h-title">The point of sale behind the counter.</h1>
+      <p class="h-fil" lang="fil">Ang POS sa likod ng counter.</p>
+      <p class="h-lead">The register, Office and reports for Philippine pharmacies and stores, with the BIR's books built in. Open your shop in any browser, or get the apps.</p>
+      <p class="h-lead" lang="fil">Ang Kahera, Office at mga report para sa mga botika at tindahan sa Pilipinas, kasama na ang mga libro ng BIR. Buksan po ang inyong shop sa kahit anong browser, o i-download ang mga app.</p>
+    </div>
+    <!-- Sinag (#220): the plain whole picture (public/images/sinag/sinag-160.webp), as on the Not found page -->
+    <img class="h-sun" src="data:image/webp;base64,UklGRhwwAABXRUJQVlA4WAoAAAAQAAAAnwAAnwAAQUxQSLYVAAAB/yckSPD/eGtEpO4TEBpJciRNX7vZ3Sz+gMf8Q4jo/wSMM7o8PTDPBwEi9mOMh/4mqyB3RLS0PO6HN0IAZnJ/No9KvpqFnE2X/GABT8QAbgxBsF4BKeD7y6MCbuw7+M2vMlNlzIqdm8PORW2IeN+TWBtKOzNjVWdeFS9gx52Z9b9cMxS0bSPF/GHvPh2CiJiA9p7Wi+soCu211RaFsU3Hek45LIgzetCgm1mOW5K22jShc90zGD6sFzr0he234rb9/73W2ntmRGYGGZLG4eTdJE2Zuf0wMzMzMzMz85sZy4xhZjux44aMsixpZvZe66B9k6T26HMQERPgt7Zt145t2yqltT4mEJtzYsD2YkvbgJ22F9ur7cP2YGtb5UyiEuc0MEarwsSKCTIx5YiYAPz/gkqVuVksy5KblZiZAFIRr+9EiJnZWhXnvYreIAZsIzJBLImTdyIMpjC84WZ77rmFmoPcHgRjdfd9wNbFT9VSh9wagogzd6LC0X3nrjhRbhBom1ELny0sQzW3BiAi46AAByJC3JaCUL0DuHlkyE0BRiWA050JkNtBExEPCNUH5+FmFAw+YgQkkLx1liIRQEB3AHsgieRNs6sLjQET0QwQOwnnAqIkeWvsPp1KMYAJQPXBeTtxCEBRUjWHb0ydthMfd8eEkAqm65HqCYkAlrp86PDWrGj9Xz8aGSYoSEkJxIlAQQCIFADI2OLPfebDzptireDRv7x10SpBlUgJAWufoVQABEBBIJs8HM2/wj7XiogUUC+QfGZD95QDC0gRqCQM7qPLFBAZr4AQc+vu9Lmhh0wuMVdBQ6SkQuqHEDJV6qvMMYSITC0IHkaGPVpIaaiSExGCja/XV+3wey5sRJg0Wi1iJhX1pYjGqAxheW3raRWADD28/CoPB+4UE5pa3HH3y5ecAix34YPjhUnyUVopqU4ObjDbRsJwTh5RikKFg2rH8GwZQuDC19H/vd+PASsJlifd9vXvPmC8sh+ZuDA7nvK4QXy0FnEsa2OtgCaii6uxAwgKqIVh9WvpohWB8ed209+OY97zTvgfJ7vtYEl6UpBJb8W/r+smApYKBWjd8YUv/O7foUEjJ5351o3p2U/Nv4VnUgUybKlzaJrYK6XzG4M/su8H90X+l626MgOXXU9KBpk7Ki9f52yqqigQQOt+/8Y3/f13yHIjcSA//tpXtbYVgsxJ0G5mSxyRhXI8+xU9r7FntrQzuehFPFmFqmdjqLXrcFtO2SSbzadG1ghzkAlNJjBVKjYHwVD7XY/93QI3EhE6/+/rrojAZvqgqqrZBuPrVi0RaTCz8cG9JVUOsCW6nIp4owCQGhuYdhzoCcgYuRef2QDLQVTYdHtraOpclwnhNX7geV+lRlLF77eCDYGh26o2YfSzP7+vxAKYWu1hPUHgAGu652ORqs972GVqNQZ9mO01hn1xzWR1c8o2yJtffmIwtKWWVAqCQfbv56pEjaPAwtft9AoC7JZSslHbHaOvsVMguHjr1gOJUqA9Y0mZXfnAxh7ERza1GzbdWGlnY+QWvH93CxnO2NyW7iBju0rtcgpF2vlNJ0TQQOJNx6AqERETqpQ5c63t4blpdkBQbb1rZZqMpfZ1Xo1LJo+PZE+v2RSSooByB1vTs6FydrsaDjK6rf20DUxZ3asgIpBr6yslvoGgPrYkNRgyRW1tNzOHq9ffeHhJBMzl68fOOBuaJbO1P8ywu3BJe0cjctXSpcm+ESbZgtcG+sUGVkYGZlzAb3Y1AAR1nE28qjaMqngO1JNRMsykC0xBah4ovJ4KOFzasGYKhdaelfhrekONq4lzfdlCwFI6f3RH6CUpYt/2wAShtozjWkhEVmVCVJV8ykHqFQ2sKmyVjYAIZN01mCizPHxH7azC2Hi2vXt83dpil8HnaDjKZdp0aAzla5fO7uvaRNbagYnOawbGGPt0D6CACkDOi2rjwFTTW6+tSmFrp6KCCzd/84UZpyrnP/OtE+c58wwCEABU5t1Tk3NLtbDnO/C/EioHUW2WKhJLg7ziQBfd2xLOyqpTVbNS+6qdh6mlozMYCIhnHynnChBk6fzhU4t0xzce39/uyGZaVh2QkGOO8dUBWl3dqUbJcb6aOojOju7ksSEFiPKMSkDlzMGZrxj/SJ4oCHIFATNkMgMSXnWwLGutXqWawnQlQWDk6W3fT4AS8swKQmk6+0xLxnOQa98ZgtZaZUZ5/WpRXevdqlqV66NzCWcLXTkfQInwIpWw+GI1VWRad9yjWPamGCR5bVVdVV3eL2tb8voL5Vzb+FYPJULdCvuWS6tEHQ8giVZXQKvktVu9uu2qbWvv7jafq1a7Nm2AKqO+x9eXr6WtYw7gbuulVdeh7+5P21pr3Z3e3a+PLVte6t06BmXUu3ZtwxuVfPsU28e3dbesXvd3/drsyFBbQNYCkhwZ3M65m/taDBo0auu+pzdLL3+iGx7WBGGGODryqqwOtj4SkzEGqhIfqwZnBvsJ1BgEHdhweuXIyV5ygA2yUfvX3h30vBotiw2//c+ZqUrEqoBLrqycK7GiYZVW9++fzxEUlM1Hw/d/+v2WvBJq26IItt29rmNpQQAFmUJvggZPz5SqibCNch27bofuzjzwOo3tUkoi6zo3DdHcIimFua4d2mhoP7Maa5DNjN+9tvT6LIc+YuqMbLgaEW2Yt9nrxjvK01XKduzsQcNvzJ6ONdO5+0YcOljLWtuCRVmqr0zhhIgaa7N5bt9w38jMfG7zOBqftsSzZuzLbqi8/IZltqZKtTtj64nIdtdWgRQzh1HWtNxw+9ZDvdugjafh9ksL35zbd8pliNhay+p1TDt5rRuKsj/9PVE5JoYyEeA1uPQDT23JltAkl1rueeXLdm5MjCXDzAGlGL3/E98MUzcctv3a7tFes1QSEIhAKvTu9x6c1iahmH753/8z70NjmK31cW77A+vwfd+o9QOD09Ta3jOSry7EkSVmIV5YnFqgZkEL+0or3rAxASU6dPsdEeY/+J+nA60bIrv42oU57unY1EPnSmHETGZxchbaJACaPLfkjDWIg00PbQVe//SJkcOpoo7AzCuzM0uFnuK28tQ8hUFw+WiV0DyTPZdBajt33t2Jy//3eGZwsB91TUwexPHVqUt6x3335pcrFTo5BW0eSmdOr9qJXZuBFz8xOTow1Jp4V1/EIFUwVq+czG+4/4bNV48crBGaqTtw6qu2Y+69j+fGRodQY0NST8RMSmACOLx88MDSyERozkObidJUfObYkyfHN67LpWKMEBNR3WgYhEAMl5KpTh05lbvrX3Jd9+SvDr9r57B4IoZAoOTFYAgRWSMiomS869icXJdYnJ8zqkHIxlo41YDkBajBJEQW1rLCEHG2b4NX57rVxRQ2pCg0SNmLxJg8iyKAQyQyd/ZMXa0GNjIcjvfKte3ouAaOAi50D27O73USDJGQJ1MEZEAV+W/OtmI5nw2TcnYj5drEji1iuNjWsnX75oG295WICCTGzNN4DgmGCqH2P52bNm9ZM1YcemO+iKsDRjB6iwK0cHL/nqIBJoCBkDxFqYEiEUolfeHYchol2a7+pNCOK9xWLC9Pz07tOT51CcNMEA0EYJLLSlEdAY2qk8pq6dr05IXpzp2dTUht8Ngr2VxHqsYQmAGEQBgyF8kgZiKYBjLkYd+HaFLRwU7o9QE6ly+4Qm5pra1KIAYoRFX0oiLDTAZqQQIJSY7xAhPm0JRb4tiRre7qLirEIwJQ59RfYrEJAxAjQhqMzjGHSioBmnPeVmFtd2sVCLsE8OKTVMwlJjS5TmsN4zAiR3QmLVdjTpsRIZOLTaFrs0xCJGokVb9SSRK5oK2ZuD+IneQ4MPuM7FJlFw8uuBh0fQBb8O07uo9jVEBdTbE1GX51T7XIB1Vh8JslFVVEoEBBzEhwOE3RjNXkeUuE4VzBAosM8cD9nzjWuUB395X9bRyYXk2Vah5Rs84vS1MCdbQXNCmDEMjMse/eiaabb3+6woWUOVIUgCMLsDQY4EMr2pyQDWpiHCRCnDkyACEtry2bfJBNkzuuwgPKCFJWCxrMHNzcrOavZteIEqAAhj3HEBCp7Xmpf+kHgX2596sSpH7f9zkyR/aZyVHhzGNLHk06re4d2iAKAhNI9zr1Zogk+NhiLxentf/mkYAVZuK+J+93dkIziy2xNKlKeukZl2X2bIWw1iqaUi9TabEtl8XV1y8ZmKqiU1Zt7clBENRqvimRVkyyfL6i0DRWIfuR1OEDkt5iLrxoJK2Sd6QGjRVKspa1Wb9Sa9MrBJda8V68VxUFSFQCjEVkLkLEp6KqAMHCLqxWZq3W0JTTJGvEi6h4VUQhADCzYeIJVPRN0bGkanXbmUwurJaakVIFrRkWp86pijCCgQAwvqAiClVKQLT7tLTu+4sj9qpvRoDruKn/4rWF5RTwzsUAAhLGF9wAQUG2yLR2jQ3lPfxzFzv5+igd3ftVrVg+d/DY2QseOgEIIs8AQYMUOh4caTVAeerK+V3ZzvAK6dOvda4dGNgBXDyy570zJhJeZEBwG+8unXvt2EXt6du4y5ei64Paq8enV1Vz/eNrdvz8N378fgwvVeLYox9ZdB3j1w119O3orTi9QqkrHXthenGx6rirY6/9f/FCEwWiC8/2jbdF1gzfjiY+/T97xCWVgzWP8HKDgIhNHAV24F4IUZNS5Wu/vyddjcWI+oIQiXpPxCZzL3yA5u3Nnl9jEu8USF6KIJAq2GK4Tw2audD1j4eGidnkxQBMTCAwEuw0XHc/+d9x4kXAhqhuGIYtcZx0b7+1Kte9Up5evrRqGIE1qFciE1rvw7W3rYercvV9dqLLLy5rLmLSuglNOPCura249MFXf5C5bvHKf9JQcSyqwIaoVybedVeHSw6/b2p057q6cnD0249Mp/1Da79jk4PWCVH7j2PlhWcXNm4arb1x7cJ7fri29MbFtO2R310/abU+hFZfMC/rtg19zkd79lw38oN/5WqUzM8+TTMLqFPx5X+Yn1jfJmo1v+f7zDWLP7nzaJI6T/qed5+DrxPX9m7j6K2Q/80PCDUv8lvvbesSghf4JEOoV3tbFNWwf+JsarWJ4UvDnuVAoeq9IdSv1VKgPGA/uHlhU9GpgYBEUeeFKBAbvxiTNKtsnwmqTFA0YhARzpaemWP6XBTaSPq5MMqBtSYEqDEIRghswb96NlXPQhSKhlUAGvFMk1luz2dDVSgatsBMvmV4JNPJA4jyK/9TbhikH3qZeXTGrt+xebirNSuqaNQUaqGjb81DP3EDZORff/jBH3z7v1Yaxlf/59v+4Otf+9RdAh2/+icPbil2FlQA1cZgEJH1Wq3Bzy8GHCaPPX1keue2YHLmrk6huhOz8lj3Bhx4/r//7VVVlVoNIJc4BhEa9E3GiqbA6tzVpDX92JRzNvCEyQu3dQFUVwqz9Om1EwQbr166klB1/uqSh1QSbwyBGoNBMCbjBeKry4u9K++9Eqj31lptyx+72mVAdaTkX4m+cqEE7yrVRJxPry3VPCGN30obgQhkbRiCJXXJii/922oYiyCwtnUXPnCmpTNPSnWihCsvoPir2WdXkzSOE+9j7yqxU4FLYBgEbQgmG9kdDKiI6t/XwkQVxGFmIjwzNyyS7QhJ6fkUhNW9z5/dWl3+sWhvmsaJExXP6kQ8oKwGRA0ShJldfaqkYmrVIKwpCRvDPbvK77kjVxPHudaAkucJhOrJF45dLYX+sXt+8vC0j1Ov6n1aUwCkuEFBigYQMGHmxmJJAabaShykCgUHhr4Uf3H9GknJhAatLCRPFYT55f37Z6+VqixXn/zRb//4SuyciHMuJYaqyO4daaqqWn/EhrdtK82CwGklTRNVUWOz8aP4MN/oLGzUOXavO/S9X70XSPJhCQj//+Mvj0a7nt13abkKj6PH/nz7B5Ik9ZI68eK8UxF768bLThoCHNxTmRxjC19LvGcG++RNX3f43dclUJDNbglfP3BhOSoWOzMGgAIgKAggQCrz56ernTO9X5k5ulCuqSb0lP3PuafDWD35OIjCjZsWyVT9LecmxUn9KUkgx9cGoNi5VGUGqO2r37/yO0PGg2BM63j18Nra6rWFNDts8oVMZIiESMXHcXlOr66arp7Wqm4ePXqhXBN1ifvATf/18dPkVdVbG+W3rlsgWcrPXfYODShYPvnwfKSpgzqREOzj252/X+uMlciyjOOpQtF5RTLa9qlZF0S5QrbVLMWllcTZjgdH9zhD5Kp08/L+clW9iL/6iZ/7jr+IVKFKbLPBuvUrafeJAy2pSv2Jpnis/2t1ueYUIpJE8vCxfQeKMYEMcbg7eeJmIoJt3SJHr9YqKeW7++nqtVUfhNnuidHZ8w6U4NqOiefmq+q9pLT35V35gOlNxEFAxfHB2X9sN4IGVHGu9L9XfKkaO9E3EeJ3D/UKlNiYdH30dOs6YSK0F2ZsNlaOhiecDE5dqDkwFiba5sWL07I8cHm/86LiEv1fZDwDAAFMpEl8qKXg0RiSpvHZpJw4EVXhPFOaADDGMu6UD99gDBO41ewttCiZ1nVIpHPNmUUnkMsTbQsqcB4Luzc+taKiIt6HNiEAqlAiJcYJm/WQRoCKuIRQSZ2o4q2TQ0BgNpFbP/hSZpO3BJYBHO8LLQWtWSXyXVhMRfzlni2XYiUnVI0enTwWOFURFbxZoXhLdWkiaFQV8UKJ86L4XBUgZpuR+/HuLdaADfvh2kyRjOWopgApe6ci85V756qqXpUqN489U/ZOoYrPVaGq4p1Qozy5EBGZdN3w8epGxwxC2HsafVR1kMBRmWgiu2fe8N6rmNX2+6cqAQDF5xtmuMbE1t+K920vgMGaFPnZ7oJVWhEmMqMS7+QD8E4VTLcUyxZvo8S4bvTKqY1gsEpasM9uirqtIHgcaxLvl7bWThjxAor8lt3dFX7bUGKLu/CR3lFhVvW8/6+2rsFWkjaQfZFJ3fz/SW+qAlCArltuXyLo2wQAv2ai8sJGZiKCuvJUX960HmyCx94OzsXTUSRQKChMd39ldo5E3x5UKcn2P5YbV8MgVVXjiTXsvSI5oiPiyCsgqgRTGrrx/BURvE2K4yO/u30kGxoGAFUhYlPEguSQKCpeFVCFwvsT7zuZpG8b6n3tQEdbaBkEKBQgYJguYB66jIiq4q3Vu8WzcSp4O82DXSVAEoJDjtXgsVtC0DyiJe7J24LywYkTlkCOwshbHy4NmbkD6CMgt2fIfvLQbfaKmFsiickcd5nUaQ7k5jQh1LFbJw/irRFgyPp/sp3moPDGgBCs/+/Vd8debW4NwcYWHrEr0CgxROqtAZGx2N1+1eQvoAgibk4lEObu7NQr/7Sh3Ri+PaBQXjpO8vy2EYSEm5SI5/bQhhEbmHcogHdOlYOA8M5UVFwq1hrCO1VV8SDCO1qh+H9WAVZQOCBAGgAAMF0AnQEqoACgAD4xFIhCoiEhF1xdoCADBLYAaxbtP1X8QO7KoT0D8YvzF+SKof0r7/f2b/1/6f5RdcvUnk7+Wfq3+k/uf7pf5L4E/6D2Zfor/fe4B+mv+Z/sn+M/739t7n/7b/jN8BP5n/Zf+B/pfdZ/xv7De5r9jf2V/2PyBfzj+w/872tP9v7Dv7WewJ+x/qzf73/3f7H4Jf2u/9/+g+Ar+Yf1P/qfn58gHoAf9r1AOw+/nX4efqf5Tf5/8bvOP8Y+if0v5X+uJlX7ANUH5f9/v1v+D/b72v8JflrqC/kn9I/0PzO8ydaX0FPb/7R/u/tm9PH/A9J/s/7AX8x/qn+k9b/+V4pHmvsBf0j+6/9T7qvpm/sf/V/rf83+4Ht0/Q/81/5v878Bf80/sH/M/xH70/GZ7KP2y9mf9rG4NDE2egIhCpnIAGam15/tooiniIo95byhMhRBN05EpTcFco+Ewp4ZL7rfebSNEMdfwV7jXA8api6RvizpteBwXGF7wThe2NM/yWhVWDUKmI+TOfWtEO3Bj88R/q5nh1rb0LdkX7RZpRdzJUJeyQ7XyXtEHs6tSKCBY5LdoMzHWubmECCbqpYANiAFzP5eSBcxs7wFI5Pe8ikQFmHPftrA9sqoyu88JH6YV1P6wKQULMAhOau38eFs1A7pGIUTKzur3wqdP1ql7qP3O5xokCw5s70mVe5IuHevPV131sZ1t6ILOw1LDShr0gMj3GwKgeHBVwn2ro/pQpJd+9vI1Zr3W3qIs42E0rof4HcI8547nVjjhfLeW8rE/SvKhd3JoFZUCIXg3oYsKBwl8BLTlS5QNcGf2mH7ut3ctgGTy2fTjNYrcb4WA6cSKW5jt93cokodZ6jlPlJRiHm4X0Rpgs8jzj+meQabK2hr4Rpfw+BqTyhlmBgLS6vB8lEyuSdedZKkMl4uK5g7SqUJt9epU3ul9DnkDkyNmqvZewkGR0Vep48NyH2jeVXZHb9DWBLkCF0gE4FzYAD+/4+8eeShwuJKivVl1ZqsuIQYzZYgQJy12svRL52ryZ1I8X+qDl+hGgukJI/eX34rRD94WL8tDutuO/H32HotG4EQLy877BstFTxc3Cw5bu9x+pPC7vgfDOUUV9U/5Xqiv/t/GSnaUMK+UbPIV7PHogzC1zGRoMxx5MlJUtcb3UH6csggtfo4neAIVgD7jnTlBb3+s0/W2c1ywlc8dwivQ1/Ul0JrSm+fcAHMP+60Htxt1bfi6TkskS1goFxMkdm594dQnaTNAApOc0uMnR0mqD2CyqxhONcoKF34jXFXxOcUgI+qJtFPYXXTD0YS1vRrufoa9n/VUfbxwy5Qza8l6E8i+sSFUn1zsN5r8ea8T225eHL/SmhbytFKs5GJsf+V6Uk+OUfBGkP7lyeyg5KYCZBtvZ+2fAv1bGKOI5O4Ocp+g0DyzyrcWQm5VRbURfEmST3s0g3DjjN/wdxNANFvP/Dfx+bHM/u6cvna+1tro00Wn3RuMOmrvYcaRr38TVuX9FpH1+iMo2IjZhaZY8CE/BY2c03H35j52HCucvoOseDv6t7HNRAqwrI4IlwRgjMrWuv7J2NLCxuY/8+Xec/REtzJE5MSYb7f/gCh+ZPNEiW9cCBBEZjd2RIXzPSwqWmgOtbUe25R9EliHpI8n7QtyuJTs39F33zMXxgsdOlwjPjJCPt8Yp0rSf1B7OoXbyo3n5FE+C2E6WE1siAfM64quRJLPc1IzPC39vMc3WmyrlMtzCjqQc9Tb07ZN9oi/fdUlmJ7BdYsxAV/b7QOOOok1CFerq3wFT8Ou2Lbs0AcketYBo47PRw66j5eWuRSxoVJLQuKT9LD29cBLMOronZ7cyo/52Ubi+WIREoH8cDwJ7Nh1QW6FeMvnONcE52K250X0OhSqNZ+ffljqbkgYIAtWCyIMBKGspVpF9f68WAexydhszhF8i1TGMfbDqgG9ZLcBFKhfICh4oapWPct7yzUsIy3ty+yfSwOnCNpKV0OOJUk7Gftr+/uFYU6Qt8aZY75R/f+Pyli2bbie4yFEnnYs1vvCZovRTiDsUkzwmMiU7Nl8TFQvoJ5uj7aEqplKFgTXkYwJSTxIXfHHO1xdiIjFxPzqev1WzWZA81+A5O/pTq378MOlMNAwPA3MICAtHxK779ZDwL19aM3p/vfv6ebtmdJCo4NgUI6zTn+O0ePaMtOwoSgRGTnMhHcP9ezFkQigsZT5OWO2Zk1mZlLeVgJjezCZ6wwCOxR+Yeb2aOfkWponi5iW7Pcp7qoEjX9rmHQEIFddhc+2AZpFB3xf/9X3chNyvXDMHp95GIkz08wYiJ5cUT0XAVWPD3veAVcNIikwQliGaJ7vhFr5ZWg2lZHOJX2Oif8tU8YhQgMhqIHKIY64fbftIwOrgJ/0Y02LoX3d3Den66B1A/XbPrrSKeKCS1wb2P7TmH9d3RxN5u6y1Fp4/IJ0B4rC3435apBQ8GCFg1aFsaKj4/j9qrJUX4UAtoYDn/Wm6OsoDy/391a+5UoSOF7cuM+XPecKIihl6pyd+i/xoeJrzADJ+UhWzLIA5Qc8eVVRQf4ymOHp7+Cb6BRBlW05R9UzFVbiXHivMHlwKhfzvwdL37qKn+scBt7qJfs1XNHTgvh4SM5T4yKq7T0/kTADXOamEh1nMsrsettlGrqk6AuZ/kmhJMjUJEu6Cl4zE8V5qnPl4ksAQg6loxxnpsMG8hs72DG+dJIBoPpZzNHysk83cNkhY4Bm/N4CKZqGNmxF1sFzB2fapN6K2/2Qzex4o47nWXv8cvN3+Z1kYyp/Lfu304g/TYh7LPUPvorPFpxHRFJqPICD/q8UUQD8j9T4qHLZIy7VH1L5sa6mV2Xb9p+v/lWxDNr6Qrw85Z7jYhjywQtr1EpWLqCH7MzL/fUiniv7pZSh9vxiUY2FNrC5MeCAjkZLYJc3tAFb9UPvAJ9JK/KZUMUS9VUFjaoiznIjU2OJe/EYb7wFQYwCRwOUyehD/Pu+AbXW2Ago6eDNM6kTrFVfpaWsf8q01g75HoIYD/KL2ffRQFuR85zfgK9SE5grhbYj0qhAYgwt3662wnH9qr0BBKcdYrz7ga5BMJ0I31UGZlPnj1HyUcseC2CL1hS6S8/vCuYm48caTClrpVP0fvPEkGcw9TkGVj/PflJugEhcPbF0Dkw1xYNIGMBSrbUzsGI87J/z+fiprp+NUKRfC5FXmCstNx/ctE0bYyXleVC5myiiy1Z7oSOAFmEMrDPV/Q2MppKu/pegOTuOrxshg34EsxBSGmvwmx8qoYnDGqm3szDseaBQKLrnACgGUHZt4aSJwpt0VBtXhaIqOTG+EYQgt0Gml55vMH5oVpUk/wDApkqbeeGLX+2GTqGbwrfOyZAUtoLk9UPOA8QBdPPdkENXlB46vl4kx4c0oMn/jEFLcw2HLvSuyJZ0DlyQzvbqdVu2LkeEOfEJaolllta4iHLFwIrqzhCHlrjsvWbpRxLLza5JyRs2cxaDJmuXzfQjPlP0SVk5WCB4EDoE4V+FvGnzHmTLcm6zMUalYlruvGt9Ia94Qv3XL7W4rVjHtf9G9RG2BRSp7BoEr1ZPQrNcptt6UkMHtan7TvbkXBHbDpIQM7jZRORaSpLjR7W+8VLvFc3zgqOxTQedKUOFSnXbLqXura3t3e+5459SLZkqxqgoczfDb9L9JTPtYz/ebp5qEi3qOgddNhsTF+DPpj8HX3/4jczj5dMLzj09Zk0b75FZecm+VqF7NmCZHoqsrpLB9KS2YFE2d/yRLMg6L5ns5of22O9bLkDSv4I3Bgsp36anD8Ul6EFX+Mxn+0ID7d1yWPNcNAfHn25XKtcv7Aj4FcIwF+EpturETIsuwxzxEiF6VcSE+kjACMfDf5V38OL51Id41GBzyCr15pLQ5WKLq/wfVm18mlpcbpjyGh6Ox0HskHO8ztHH9aQmG6luhuDmkk7ctulPcuWCXnUHg+6AHvVRat7i1WqUPO5FjbCratB2rmRk7i91BcxVeQfPJGC56K0vGXBoMf+puO1ZmT4mI3GA6H58hwtQ9nIFuHrgvjeUS/0iWY/w2BuBJFOFn0vjN6d73uCJy1yT1UZ0CBqAPS8lbzOaK5sUFiLgXe6YOG31RANICv/Bw6sOaN+oBDi+jVxIxpGqsjDlO8233dKD3Ts8WCipgpcvT6OGGStOsIJaULPLikH5G0jDZWYPp/EQwvfJ8ep7DFLDCvovN6xYL8xFI92Hf/Kc7rJek/N8+eWglLU5mFtEBwd6zWUvsIQhqMb2MUm+XteyAIxwlJ07Ic93GhErvOpRj/2wNao9yCX9vs66oToQdqvwT990s//8Yp8trGcOZn3qb2j462YI+qS6rfPrUKra3nhhINOkFoXw2NLr64dtvjqvohgjUkTPkvD7CAyNs09q7F/53uiLH4WvnmNwfriQ5tUCFXPaL9MwC97vgmL1sqNG77e6V+6n38oDtBzMmk/kVnpBnUmPFr57/vf06zyj9PMlD+YlGVgXhagzW07XGQ+I0DRKrNP3zSR349tX6u9fOc0GF43DowrT/ExxD5+IOiYxHgaW3xd6vdAA3/Pf+OPq/8Rp0xUUBtfqsfrZESgom6XfB4WeFHNkzCONEBFOhMNkthpO9vaoT3ip+uWII4eOmYVibjIUC1GDf4hg9PMTo6E7Sf6ao4ATwt0awoXxkcUP+mXi4fw8+eA+fnclyuZKD5WazQMf4u472/3FeKDmmCid3Sdhq3z4l1aNNgrhkXTTnCJMMTKlyaW7PyyExL/doy0FPfcL0oFtGjW1umLBUeTZZMznyehptExEbqzhdV3iUkIX/zExafPhfgB7jmeN0DVew3EBpJNbYkakCq/shwKaxlpGeynDCUKhl5T0eY/2L5hdmXLX2Mdp1OotPTfBP67P8vq5KE+u9imHpi67PHAz/r0oPf5XfemT5gzoipHmW2nFwmXlglC225vXHlL9F3SCWFqlTts8EZbifz0lpH7ZN+njau/oVe8MISNgPAdd7i1AVmktuFCPVDmBGQT5qnh63kRRmOykadPxcZvRbpC5k08X/F/xkqjeUNMAQOx5f/gtp/52JVj/bOEdIzqeTqjxaZzMdxIqB7JQrDu3f4M+OUGzVSWmrUUyBgUuG/ihPX4gzZKcVtbjLTlho+5A+X8qJRP0Tut/NnpCbJauUX8y658z+b9bu23tBIvFUA199td9YKqaxoLEQxiF/QM/bhRMoeswEBPYt3ElY7nWQ2MLaQvizggxJuQYZLonBhypMqyL3t3QYvCTosZUZ1bWVDGuypPN9g2InNNhgCm+PA0GLSuVb2jBTJxpgL/2KPja+vJSvxqcQ57ZIp5oyQ8j/G3/0q7hon2w7nLVPAgkrnAHWnTiY7ZpUCqXAvbUlAwepU+KRfaH5N7Y7c+QEtHj06RkzFiGOSYxNr1tkUkDp1+qClLfdYNEgm0u8YZbVDnZ7R66IFmdXOf4lg5TyTjoMJ9zC4w1KLB0gjHr8NBf6hw1Jesyh4YEWCaqJxX6Q1kj46IpEdDkHbpvhGaEsudN2ELfifhUoY6kHQjwFvuSYOJJwRTHeo9UYzBlIZpF9Tj6se65iv4ZJu7WrvjgdSENGNj6+5wNxt9eoF1NVNPLn6aJP9+Xh8FWkcR7ZNzicn73WxVr5aRd+CG73N2t/PiLbIRH7wDwMGVLONVgn8bHCI8LK64hVd6p3cZv4+QPFd/hCewF6Gwq6ZowMqowFH/kFh0QFSDb4Al5Nz5448yLEiLrx+bL7Y0Y7fyK7FEMcHgETp/xJnT/vDf8ENkjvOqeWL9tgq+/3MHQmykRQr10VYBee/Smj9zaRnZc6sl56f+4xARxskAbKgHLmiYwkYXy/V9pbP6ofFePm5fmtrH2eTNM3P2s+hNXzdn0U2T+bgJ6Q3GEcuQKnFpJ7Jd0OfFUA9vgtLq46iiZhHHh15h33Fz7RjpeXaPxEURk6b9JNqxJSL/3rvDytKLT2qoe9jgGOuGz9EnTmrda/FWrZaf9y8KTHn4Tjo6woEiq24X2CCpLpccJJuS22mlVnwxv4n1K34K5BCZ62vK/CpcHXBO2G1qeedKNu5Ep+FJKwjVdfPKYfHWKrEyM/nLfMT1Ij3R+jAqGWXKMvqAiwM5JX622dz3bwVncR5ZIQSio3/BVm+2WQjfSv1MqcFQAr+KVSqo1/Qm+B/seJ3bFQALeZb/ng2M+gGAAyf8ny6J0jpp93VPsgGtgqLd2VoNUckM4oTIAYqalZfM7Gx1u4N4nAWb0PA9Jb4EPL6rVpu700TdCP3vKgpbt2LDsgfgAG9ln8qyZTUfDt6h54nnjeOZXrx94YGsTNvtXcdniJkIe7Ih7u+/JsIMICBfMErS9U7ailmYfgzTycJdyiA5VbXcaD/HwmIqlHWZ5GXtG/FllFGiwBvzLt6VzuA7YyPLMcPxzWr5PRhNOTgR9IwmQjICpvFV3j9wDDFbjOYY2coWOE3u0eEvdcew4ZAPiGOE/bLyktj/4UOdKPFHy8X9ID4mCHpBm+1I6RszJ3Q5kZ1hWKY9QfkK7WGPZ+/tL/MDAwnm4/7ryVt0ABrIZePTu8uBAqb067ioQnbBDl0ZPd9PyrAmV1q0D4UKHMTylKnCDN/MAh7/XhDEjMMa314LuiYXjnXO0nfXRLzQ5GJBPehTLqLnKUAXY2m2nomZe2Enwe7KYH8MqrHf4mDCsQe+bE14Lnia+lV771/VXeuQzw3sVyV2TAO5G4kfaleZDbo1RBmSoh0sjGQNeTtHKBbUXcJ5KhMyk+MXEkF199tT+RtTqhr7IgeQae+E1QJUAJqH4PWnOs3yX1BtK8yb2u4QbVtu3R12bukqWVsGt+hqPdyzoWnOMaMtoveXuU1hP9E1aonCYvtLqhLLK/rfCkPvsuof9rbIDn8tZ0Y/8OZOKR7a9w8L+AHVcQwlgVRpbPUdaonMQE6Mm5cUIo7I55lnec2zuv/+S3uWk8AT+1zouqR8U5B6T3VcREAHKFRXhURWs2b42pwCZrN1Gvc/4Ne5vCzUH0s7fCzQFLN0Q/Nk15f0125PTtCVXTFFmUojpEx+yRXUXhHtM3Hiix3YwnzzU3nTX+WkBQw24DB4fKdiaXpp4RP+oLjUrn7AOh2cCmgcoev/gEapU0x+OZ4lrAmBmyffRN7w7scSblpm+2FWmlUZm+t53xXiN6iGIBehmts3PpSDSDFn6IE6mOPBATWUOgFEQzGlBwvNlraQ+b6bIK6QXSdmPhI0NI4OsLT0nrKKOIhN8H2W2Kfqs3fACw0cOUpg9caahc5VZ1nLSt8Nv9gCqqtGLTG4pP+/P5jxLyDg6XV/cEM6c6icCBIr+dWR/ytmvs45Z0gBSJccG0ozdsimHS8qNgNYcbX/nvw4mG18LmiNTXyD46Wf+CMpwsB1nN0G9q71Pdew+OepCB3wk4IWGaSo56yZ4B5l60DKCDuxhWnFPY08wde8eIH3dIZNsIrl2rkz/iL8jI0NHD4x2vquTEQRg84nzHp5wmLN3n01XCf4uXp6yviE9mf+4MlSgqvPpiviORXtRGZhPYEHEasxDKE0NSpMPJWGGIoYb/3lw3ad1h2iu+P4FuuqQXLXQW5elb4GBI3M5ZZmay3HdJmMPncGcP86P0Z0aQV7JbJLGZ+eGxRnF0hih+8dsMKORBN9n1s+bZS2uDjtYyVyk6m6prG7+0bH9l8JLPOmbecvcED1jhscDv92yIhhobQ584kfAy4VowuzA3uba0qSEd0GXai4s6Z+aKRgAkDetoqSSz8mFTnqJWOD0ne4UujVZYHvC4KWtQgPsSgYbDI2C67miCq4D+dZ7MX3Q9Gy8WQNcvYHUO3ZpXFPl5CyIh8lRlxZKKqb48+zseVgCWvXz3lNJJckxVCWlpjKt8fu6WkXHMAWwH8TLG9rNpfXzszaJTc7pZ19lN/DelUIJYHjboyWRpEnyj4HtjfvOljNNiFdUOjVTkeyOg49GGZFywl/c9FtxmGVhso7O1+1iS0vC7Mim0ioLxcE0LPDyUbgJyY5WinNwMW+4jBmNmzmGM43M3usZOB+2xHsZ++hrn7Ajyz1jX4WUDDX6cQ73OjY5V3wy6NIF4kIMKPj/SedA/+l6aexoCAdgTCwRYx10qsLscpzmfUaJaRpEsyyaBgvld06ZkmB0gsgAABppvnVQxgXMUUSmQSatbXeeEVTvBffiGOhsjD5zLEBV8UFJwa+TP1dtMlnPU6JQDFnQVfFWvGDsk+4z02p1I9R94KxYwihf/X+32ap+VTOJL/QZ/cPVE21kq7uKN1NqI2aQICHS43IVL+1La2N//sd4p/jCdzMdp8RW/0DrjRN2xO8fraiRhEeapDnmGfHTwKuuWPFq+n/DSO2ar1dTONoG/AGetdu0z/58q1AOJ9JDAbEyIldqs1Vx8HkMnEhwQaxDTU03MZWSRrNIf5NHv9HfW+/loPr6sqb38KP/4tX+PQm+TQ2RjHS/BBUTlYsQS7DlZzjJd0l767b1dH4p4uOlmvCVl0S9+SpTXt3QScLw0UCUc5VsiWPcWSPZtY3J5x2PhBo5Gpnb7sXmNQiV6OpChQjVwmpG6O5MOT9gDB02azAuwYvWe1LzUknK02rrNL4Xy44CeZXD8xyiqzrg1TyWI9Q2hNZSHbZsynAAM8K9sfWG/87Z48FUKu52zbMopmL+GFabAAApSjzxjSMRk3zn6RZYazEcAciJX4CCOz4QgQqS/u599XxN2CJ4E46cd+Gt7PpRz32AAQhvMLiSjB1sOvkIieVdG50qEjU7GkwkxJha+AaUy3K+kqbwv/PHoiyD20uRvSpwdXoxbu2qfptAzm9M7J6t5NqolX69aBGxkuKtpsBzr2I6Vl5MXX1AYRZ+Kz+gpljMi37hqf8tQyn/mYfmJmFFArqxANBFxdk9x+N4v91bRiEd3CRGS57oe6l//TjgAAAAAAA" width="160" height="160" alt="" aria-hidden="true">
+  </section>
+
+  <section class="h-card h-open" aria-labelledby="h-open-title">
+    <h2 id="h-open-title">Open your shop<small lang="fil">Buksan ang inyong shop</small></h2>
+    <form class="h-form" id="h-form" novalidate>
+      <label class="h-field" for="h-shop">
+        <span aria-hidden="true">posv3.radianceph.com/</span>
+        <input id="h-shop" name="shop" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="your-shop" aria-label="Your shop's name in its address" aria-describedby="h-shop-note h-shop-err" maxlength="64">
+      </label>
+      <button class="h-btn h-primary" type="submit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg><span>Open my shop<small lang="fil">Buksan</small></span></button>
+    </form>
+    <p class="h-note" id="h-shop-note">Your shop's address is on your sign-in page and in the message we sent when your shop was set up. <span lang="fil">Nasa sign-in page po ninyo ito at sa mensaheng ipinadala namin noong ginawa ang inyong shop.</span></p>
+    <p class="h-err" id="h-shop-err" role="alert" hidden></p>
+  </section>
+
+  <section class="h-apps" aria-labelledby="h-apps-title">
+    <h2 id="h-apps-title">Get the apps<small lang="fil">I-download ang mga app</small></h2>
+    <div class="h-grid">
+      <div class="h-card h-app" id="h-android">
+        <svg class="h-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
+        <h3>Android</h3>
+        <p>For phones and tablets: the register, Office and reports.</p>
+        <p lang="fil">Para sa phone at tablet: ang Kahera, Office at mga report.</p>
+        <div data-slot="action"><span class="h-soon">Checking…<small lang="fil">Tinitingnan…</small></span></div>
+      </div>
+      <div class="h-card h-app" id="h-windows">
+        <svg class="h-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/></svg>
+        <h3>Windows</h3>
+        <p>For the counter PC.</p>
+        <p lang="fil">Para sa PC sa counter.</p>
+        <div data-slot="action"><span class="h-soon">Checking…<small lang="fil">Tinitingnan…</small></span></div>
+      </div>
+      <div class="h-card h-app">
+        <svg class="h-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+        <h3>Any browser</h3>
+        <p>Nothing to install: open your shop's address, like <span class="h-example">posv3.radianceph.com/your-shop/</span></p>
+        <p lang="fil">Walang ii-install: buksan lang po ang address ng inyong shop.</p>
+        <a class="h-btn h-secondary" href="#h-open-title"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg><span>Open my shop<small lang="fil">Buksan ang shop</small></span></a>
+      </div>
+    </div>
+  </section>
+
+  <div class="h-more">
+    <a class="h-btn h-secondary" href="https://radianceph.com/pos/"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>About Radiance POS<small lang="fil">Tungkol sa Radiance POS</small></span></a>
+    <a class="h-btn h-secondary" href="https://academy.radianceph.com/"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg><span>Learn it in Radiance Academy<small lang="fil">Pag-aralan sa Radiance Academy</small></span></a>
+    <a class="h-btn h-secondary" href="mailto:support@radianceph.com"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg><span>Ask us for help<small lang="fil">Humingi ng tulong</small></span></a>
+  </div>
+</main>
+<footer>© Radiance Innovation Centers in the Philippines</footer>
+<script>
+(function () {
+  // Open my shop: the name as it appears in the address (letters, digits, - and _), then that shop's own page
+  var form = document.getElementById('h-form');
+  var input = document.getElementById('h-shop');
+  var err = document.getElementById('h-shop-err');
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = (input.value || '').trim().replace(/^https?:\/\//i, '').replace(/^posv3\.radianceph\.com\/?/i, '').replace(/\/.*$/, '').toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(v)) {
+      err.textContent = 'Type your shop\'s name as it is in its address, like your-shop. / I-type po ang pangalan ng shop gaya ng nasa address nito.';
+      err.hidden = false;
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+      return;
+    }
+    err.hidden = true;
+    input.removeAttribute('aria-invalid');
+    window.location.href = '/' + encodeURIComponent(v) + '/';
+  });
+
+  // The apps: what their update manifests say today
+  var icon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>';
+  var ANDROID = { 24: '7', 26: '8', 28: '9', 29: '10', 30: '11', 31: '12', 33: '13', 34: '14' };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function soon(slot) { slot.innerHTML = '<span class="h-soon">Coming soon<small lang="fil">Malapit na</small></span>'; }
+  function app(id, manifest, label, labelFil, fine) {
+    var slot = document.querySelector('#' + id + ' [data-slot=action]');
+    fetch(manifest, { cache: 'no-store' }).then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(function (m) {
+      var file = m && (m.apk || m.installer || m.url);
+      if (!m || typeof m.version !== 'string' || typeof file !== 'string' || file.indexOf('https://') !== 0) { soon(slot); return; }
+      var parts = ['Version ' + esc(m.version)];
+      if (typeof m.size === 'number') parts.push(Math.round(m.size / 1e6) + ' MB');
+      var f = fine(m); if (f) parts.push(f);
+      slot.innerHTML = '<a class="h-btn h-primary" href="' + esc(file) + '" download>' + icon + '<span>' + label + '<small lang="fil">' + labelFil + '</small></span></a><p class="h-fine">' + parts.join(' · ') + '</p>';
+    }).catch(function () {
+      // a missing manifest's 404 carries no CORS header, so it fails like a network error: online means not out yet
+      if (navigator.onLine !== false) { soon(slot); return; }
+      // offline: not "coming soon", just not known right now
+      slot.innerHTML = '<a class="h-btn h-secondary" href="https://radianceph.com/pos/#download">' + icon + '<span>See the downloads<small lang="fil">Tingnan ang mga download</small></span></a>';
+    });
+  }
+  app('h-android', 'https://downloads.radianceph.com/radiance-pos-android/latest.json', 'Download the APK', 'I-download ang APK',
+    function (m) { return ANDROID[m.minAndroid] ? 'Android ' + ANDROID[m.minAndroid] + ' or newer' : ''; });
+  app('h-windows', 'https://downloads.radianceph.com/radiance-pos-windows/latest.json', 'Download for Windows', 'I-download para sa Windows',
+    function () { return 'Windows 10 or 11'; });
+})();
+</script>
+</body>
+</html>
