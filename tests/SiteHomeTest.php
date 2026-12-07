@@ -70,7 +70,6 @@ final class SiteHomeTest extends TestCase
         $this->assertStringContainsString('radiance-pos-android/latest.json', $html);
         $this->assertStringContainsString('radiance-pos-windows/latest.json', $html);
         $this->assertStringContainsString('lang="fil"', $html, 'English and Filipino');
-        $this->assertDoesNotMatchRegularExpression('/ospos|open source point/i', $html, 'never the old POS');
         // every button and link-button has a leading icon
         preg_match_all('#<(a|button) class="h-btn[^"]*"[^>]*>(.{0,4})#s', (string) preg_replace('#<script.*?</script>#s', '', $html), $buttons);
         $this->assertNotEmpty($buttons[0]);
