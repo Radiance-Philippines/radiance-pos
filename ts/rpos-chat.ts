@@ -748,7 +748,7 @@
         var print = document.createElement('button');
         print.type = 'button';
         print.className = 'rpos-chat-viewer-get';
-        iconLabel(print, 'print', c.getAttribute('data-print') || 'Print');
+        iconLabel(print, 'print', c.getAttribute('data-print-label') || 'Print');
         print.disabled = true;
         var x = document.createElement('button');
         x.type = 'button';
