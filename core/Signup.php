@@ -52,10 +52,13 @@ final class Signup
         $this->mailer = $mailer;
     }
 
-    /** The home and site as tools/new-shop.php finds them */
-    public static function fromEnv(): self
+    /**
+     * The home and site as tools/new-shop.php finds them. $user: the account's home folder when the web server's PHP has
+     * no HOME (Hostinger's web PHP has none: the page passes the folder its own place gives)
+     */
+    public static function fromEnv(?string $user = null): self
     {
-        $home = (string) getenv('HOME');
+        $home = rtrim((string) (getenv('HOME') ?: $user), '/');
 
         return new self(getenv('RPOS_HOME') ?: $home . '/radiance-pos', $home . '/domains/posv3.radianceph.com/public_html');
     }

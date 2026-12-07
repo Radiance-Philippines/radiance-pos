@@ -12,7 +12,10 @@ declare(strict_types=1);
  * Self-contained look (as ../index.html); no third-party scripts.
  */
 
-$home = getenv('RPOS_HOME') ?: (string) getenv('HOME') . '/radiance-pos';
+// the account's home: HOME on the command line; the web server's PHP has none, so the place of this page
+// (<home>/domains/<site>/public_html/signup/index.php) gives it
+$user = rtrim((string) (getenv('HOME') ?: dirname(__DIR__, 4)), '/');
+$home = getenv('RPOS_HOME') ?: $user . '/radiance-pos';
 $lib = $home . '/core/current/core/Signup.php';
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -151,7 +154,7 @@ require_once $lib;
 
 use Radiance\Signup;
 
-$signup = Signup::fromEnv();
+$signup = Signup::fromEnv($user);
 $support = Signup::SUPPORT;
 $btnAgain = '<a class="h-btn h-primary" href="/signup/">' . icon('retry') . '<span>Start again<small lang="fil">Ulitin</small></span></a>';
 $btnHome = '<a class="h-btn h-secondary" href="/">' . icon('home') . '<span>Back to the home page<small lang="fil">Bumalik sa home page</small></span></a>';
