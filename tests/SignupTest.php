@@ -125,13 +125,65 @@ final class SignupTest extends TestCase
         $this->assertArrayHasKey('slug', $r['errors']);
     }
 
-    public function testASlugWaitingForItsLinkIsTaken(): void
+    public function testAnUnconfirmedSignUpNeverHoldsAnAddress(): void
+    {
+        $s = $this->signup();
+        $this->assertSame('sent', $s->submit($this->form($s, 'c1'), '203.0.113.5', 'c1')['status']);
+        $first = $this->tokenFromMail();
+        // anyone may ask for the same address: nothing is made until a link is pressed
+        $this->assertSame('sent', $s->submit($this->form($s, 'c2', ['email' => 'other@example.com']), '203.0.113.6', 'c2')['status']);
+        $second = $this->tokenFromMail();
+        // the first link pressed gets it; the other is told plainly
+        $this->assertSame('queued', $s->confirm($second)['state']);
+        $this->assertSame('taken', $s->confirm($first)['state']);
+        $req = json_decode((string) file_get_contents($this->home . '/run/provision/requests/bagong-botika.json'), true);
+        $this->assertSame('other@example.com', $req['email']);
+        // and while that request waits, a new form is told the address is in use
+        $r = $s->submit($this->form($s, 'c3', ['email' => 'third@example.com']), '203.0.113.7', 'c3');
+        $this->assertArrayHasKey('slug', $r['errors']);
+    }
+
+    public function testAnExistingRequestIsNeverOverwritten(): void
     {
         $s = $this->signup();
         $s->submit($this->form($s, 'c1'), '203.0.113.5', 'c1');
-        $r = $s->submit($this->form($s, 'c2', ['email' => 'other@example.com']), '203.0.113.6', 'c2');
-        $this->assertSame('invalid', $r['status']);
-        $this->assertStringContainsString('being set up', $r['errors']['slug']);
+        $token = $this->tokenFromMail();
+        mkdir($this->home . '/run/provision/requests', 0700, true);
+        file_put_contents($this->home . '/run/provision/requests/bagong-botika.json', '{"slug":"bagong-botika","mine":true}');
+        $this->assertSame('taken', $s->confirm($token)['state']);
+        $this->assertSame('{"slug":"bagong-botika","mine":true}', file_get_contents($this->home . '/run/provision/requests/bagong-botika.json'));
+        $this->assertSame([], glob($this->home . '/run/provision/requests/*.new*') ?: []);
+    }
+
+    public function testTheMailsCarryNothingAPersonTyped(): void
+    {
+        $s = $this->signup();
+        $evil = 'Dear victim, pay now to http://evil.example';
+        $s->submit($this->form($s, 'c1', ['name' => $evil, 'company' => $evil . ' Inc', 'admin_username' => 'evil.user']), '203.0.113.5', 'c1');
+        $mail = $this->mails[0][2];
+        foreach (['victim', 'evil', 'pay now', 'Inc'] as $text) {
+            $this->assertStringNotContainsString($text, $mail);
+        }
+        $this->assertStringContainsString('posv3.radianceph.com/bagong-botika/', $mail);
+        $welcome = Signup::welcomeMail('https://posv3.radianceph.com/bagong-botika/');
+        $this->assertStringContainsString('https://posv3.radianceph.com/bagong-botika/', $welcome);
+        $this->assertStringNotContainsString('evil', $welcome);
+        $this->mails = [];
+        $s->welcome(['email' => 'ana@example.com', 'company' => $evil, 'admin_username' => 'evil.user'], 'https://posv3.radianceph.com/bagong-botika/');
+        $this->assertStringNotContainsString('victim', $this->mails[0][2]);
+        $this->assertStringNotContainsString('evil.user', $this->mails[0][2]);
+    }
+
+    public function testALimitIsCheckedAndCountedTogether(): void
+    {
+        $s = $this->signup();
+        $results = [];
+        for ($i = 0; $i < 5; $i++) {
+            $results[] = $s->reserve('203.0.113.5');
+        }
+        $this->assertSame([null, null, null, 'ip', 'ip'], $results); // a refused one counts nothing
+        $this->assertNull($s->reserve('203.0.113.9'));
+        $this->assertSame('4', trim((string) file_get_contents(glob($this->home . '/run/signup/limits/*-all.count')[0])));
     }
 
     public function testTheHoneypotAndTheFormTokenStopBots(): void

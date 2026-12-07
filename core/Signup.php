@@ -160,23 +160,52 @@ final class Signup
         return $this->count($this->counterFile($this->ipKey($ip))) >= self::PER_IP_DAY ? 'ip' : null;
     }
 
-    /** One more sign up today for this IP and in all (or one fewer: $by -1, when the e-mail could not be sent) */
-    private function bump(string $ip, int $by): void
+    /** Runs $fn with the one exclusive lock every counter change and check goes through */
+    private function locked(callable $fn): mixed
     {
-        foreach ([$this->counterFile($this->ipKey($ip)), $this->counterFile('all')] as $file) {
-            $h = fopen($file, 'c+');
-            if ($h === false) {
-                continue;
-            }
-            flock($h, LOCK_EX);
-            $n = max(0, (int) stream_get_contents($h) + $by);
-            ftruncate($h, 0);
-            rewind($h);
-            fwrite($h, (string) $n);
+        $h = fopen($this->dir('limits') . '/.lock', 'c');
+        if ($h === false) {
+            throw new \RuntimeException('could not lock the limits');
+        }
+        flock($h, LOCK_EX);
+        try {
+            return $fn();
+        } finally {
             flock($h, LOCK_UN);
             fclose($h);
-            @chmod($file, 0600);
         }
+    }
+
+    private function add(string $file, int $by): void
+    {
+        file_put_contents($file, (string) max(0, $this->count($file) + $by));
+        @chmod($file, 0600);
+    }
+
+    /**
+     * Check and count in one step, under one lock, so two requests at once cannot both pass the last place: null when a
+     * place was taken for this IP and in all today; 'ip' or 'all' when that limit is reached (nothing counted)
+     */
+    public function reserve(string $ip): ?string
+    {
+        return $this->locked(function () use ($ip): ?string {
+            $limit = $this->limitReached($ip);
+            if ($limit === null) {
+                $this->add($this->counterFile($this->ipKey($ip)), 1);
+                $this->add($this->counterFile('all'), 1);
+            }
+
+            return $limit;
+        });
+    }
+
+    /** The place reserved is given back (the e-mail could not be sent) */
+    private function refund(string $ip): void
+    {
+        $this->locked(function () use ($ip): void {
+            $this->add($this->counterFile($this->ipKey($ip)), -1);
+            $this->add($this->counterFile('all'), -1);
+        });
     }
 
     /** Old counters and used or expired files cleared (called by submit; nothing else needs a cron) */
@@ -214,24 +243,18 @@ final class Signup
 
     // ---- sign up ----
 
-    /** The slug is waiting for its link (or its request is queued): taken for now */
-    private function slugPending(string $slug): bool
+    /**
+     * The address is in the queue or being built: taken for now. An unconfirmed sign up never holds an address (it could be
+     * squatted): conflicts are settled when the link is pressed
+     */
+    private function slugInFlight(string $slug): bool
     {
         if (is_file($this->home . '/run/provision/requests/' . $slug . '.json')) {
             return true;
         }
         $status = json_decode((string) @file_get_contents($this->home . '/run/provision/status/' . $slug . '.json'), true);
-        if (is_array($status) && ($status['state'] ?? '') === 'building') {
-            return true;
-        }
-        foreach (glob($this->dir('pending') . '/*.json') ?: [] as $f) {
-            $d = json_decode((string) @file_get_contents($f), true);
-            if (is_array($d) && ($d['slug'] ?? '') === $slug && (int) ($d['expires_at'] ?? 0) >= $this->now()) {
-                return true;
-            }
-        }
 
-        return false;
+        return is_array($status) && ($status['state'] ?? '') === 'building';
     }
 
     /**
@@ -262,8 +285,8 @@ final class Signup
         if ($spec['phone'] !== '' && preg_match('/^[0-9 +()\-]{7,40}$/', $spec['phone']) !== 1) {
             $errors['phone'] = 'A mobile number has digits, spaces, + ( ) or dashes only.';
         }
-        if (!isset($errors['slug']) && $this->slugPending($spec['slug'])) {
-            $errors['slug'] = 'That address is being set up for someone else. Choose another.';
+        if (!isset($errors['slug']) && $this->slugInFlight($spec['slug'])) {
+            $errors['slug'] = 'That address is being made for someone else right now. Choose another.';
         }
         if (mb_strlen($password) < self::MIN_PASSWORD) {
             $errors['password'] = 'The password is at least ' . self::MIN_PASSWORD . ' characters.';
@@ -305,23 +328,28 @@ final class Signup
         if ($errors !== []) {
             return ['status' => 'invalid', 'errors' => $errors];
         }
-        $limit = $this->limitReached($ip);
+        $this->tidy();
+        // reserve first (check and count under one lock), refund when anything after it fails
+        $limit = $this->reserve($ip);
         if ($limit !== null) {
             return ['status' => 'limit', 'limit' => $limit];
         }
-        $this->tidy();
         $token = bin2hex(random_bytes(24));
         $file = $this->dir('pending') . '/' . hash('sha256', $token) . '.json';
-        $this->write($file, [
+        try {
+            $this->write($file, [
             'company' => $spec['company'], 'slug' => $spec['slug'], 'email' => $spec['email'], 'phone' => $spec['phone'],
             'name' => $spec['name'], 'admin_username' => $spec['admin_username'],
             'admin_password_hash' => password_hash((string) $in['password'], PASSWORD_BCRYPT, ['cost' => $this->cost]),
             'created_at' => $this->now(), 'expires_at' => $this->now() + self::LINK_HOURS * 3600,
-        ]);
-        $this->bump($ip, 1);
-        if (!$this->send($spec['email'], 'Confirm your free Radiance POS shop', self::linkMail($spec['name'], $spec['company'], self::BASE . '/signup/?t=' . $token))) {
+            ]);
+            $sent = $this->send($spec['email'], 'Confirm your free Radiance POS shop', self::linkMail($spec['slug'], self::BASE . '/signup/?t=' . $token));
+        } catch (\Throwable $e) {
+            $sent = false;
+        }
+        if (!$sent) {
             @unlink($file);
-            $this->bump($ip, -1);
+            $this->refund($ip);
 
             return ['status' => 'error'];
         }
@@ -379,7 +407,7 @@ final class Signup
         [$spec, $errors] = rpos_new_shop_check($d + ['admin_password_hash' => (string) $d['admin_password_hash']], $this->home, $this->site);
         $slug = (string) $d['slug'];
         $request = $this->home . '/run/provision/requests/' . $slug . '.json';
-        if (isset($errors['slug']) || is_file($request)) {
+        if (isset($errors['slug']) || $this->slugInFlight($slug)) {
             @unlink($claimed);
 
             return ['state' => 'taken'];
@@ -394,15 +422,50 @@ final class Signup
             @rename($claimed, $pending);
             throw new \RuntimeException('could not make ' . $dir);
         }
-        $this->write($request, [
+        // atomic and never over an existing request: written aside, then linked into place (link() fails when it exists)
+        $body = json_encode([
             'slug' => $slug, 'company' => $spec['company'], 'address' => '', 'phone' => $spec['phone'], 'email' => $spec['email'],
             'location' => '', 'admin_username' => $spec['admin_username'], 'admin_password_hash' => $spec['admin_password_hash'],
             'plan' => 'free', 'contact_name' => (string) ($d['name'] ?? ''), 'requested_at' => gmdate('c', $this->now()), 'source' => 'signup',
-        ]);
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (!$this->createNew($request, (string) $body)) {
+            @unlink($claimed);
+
+            return ['state' => 'taken'];
+        }
         $this->write((string) $this->tokenFile('confirmed', $token), ['slug' => $slug, 'at' => $this->now()]);
         @unlink($claimed);
 
         return ['state' => 'queued', 'slug' => $slug];
+    }
+
+    /** $file made with $body (0600), only if it does not exist; whole when it appears; false when it exists */
+    private function createNew(string $file, string $body): bool
+    {
+        $tmp = $file . '.new' . bin2hex(random_bytes(3));
+        if (file_put_contents($tmp, $body) === false) {
+            throw new \RuntimeException('could not write ' . basename($file));
+        }
+        chmod($tmp, 0600);
+        if (@link($tmp, $file)) {
+            @unlink($tmp);
+
+            return true;
+        }
+        @unlink($tmp);
+        if (is_file($file)) {
+            return false;
+        }
+        // no hard links here: exclusive create instead (the new-shop queue reads *.json only after it is whole)
+        $h = @fopen($file . '.part', 'x');
+        if ($h === false) {
+            return false;
+        }
+        fwrite($h, $body);
+        fclose($h);
+        chmod($file . '.part', 0600);
+
+        return !is_file($file) && @rename($file . '.part', $file);
     }
 
     /**
@@ -452,7 +515,7 @@ final class Signup
     /** The welcome mail (tools/new-shop.php, once the shop is made) */
     public function welcome(array $spec, string $url): bool
     {
-        return $this->send((string) $spec['email'], 'Your Radiance POS shop is ready', self::welcomeMail((string) $spec['company'], $url, (string) $spec['admin_username']));
+        return $this->send((string) $spec['email'], 'Your Radiance POS shop is ready', self::welcomeMail($url));
     }
 
     private static function wrap(string $inner): string
@@ -461,22 +524,24 @@ final class Signup
             . $inner . '<p style="color:#64748b;font-size:12px">Radiance Innovation Centers in the Philippines</p></body></html>';
     }
 
-    public static function linkMail(string $name, string $company, string $link): string
+    /** Fixed text, the shop's address (checked: small letters, numbers, dashes) and the link: nothing a person typed */
+    public static function linkMail(string $slug, string $link): string
     {
         $e = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $btn = '<p><a href="' . $e($link) . '" style="display:inline-block;background:#0369a1;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:bold">Confirm and open my shop</a></p>';
 
-        return self::wrap('<p>Hello ' . $e($name) . ',</p><p>Press the button to open your free Radiance POS shop, <b>' . $e($company) . '</b>. The link works once and for ' . self::LINK_HOURS . ' hours.</p>'
-            . $btn . '<p style="color:#475569" lang="fil">Pindutin po ang button para mabuksan ang inyong libreng Radiance POS shop. Isang beses lang gumagana ang link, at hanggang ' . self::LINK_HOURS . ' oras.</p>'
+        return self::wrap('<p>Someone asked for a free Radiance POS shop at <b>posv3.radianceph.com/' . $e($slug) . '/</b> with this e-mail address. Press the button to open it. The link works once and for ' . self::LINK_HOURS . ' hours.</p>'
+            . $btn . '<p style="color:#475569" lang="fil">May humiling ng libreng Radiance POS shop sa <b>posv3.radianceph.com/' . $e($slug) . '/</b> gamit ang e-mail address na ito. Pindutin po ang button para mabuksan ito. Isang beses lang gumagana ang link, at hanggang ' . self::LINK_HOURS . ' oras.</p>'
             . '<p style="font-size:13px;color:#64748b">If the button does not work, open this address: ' . $e($link) . '<br>If you did not ask for this, ignore this e-mail: nothing is made.</p>');
     }
 
-    public static function welcomeMail(string $company, string $url, string $username): string
+    /** Fixed text and the shop's address, nothing a person typed */
+    public static function welcomeMail(string $url): string
     {
         $e = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-        return self::wrap('<p>Your shop <b>' . $e($company) . '</b> is ready.</p><p>Address: <a href="' . $e($url) . '">' . $e($url) . '</a><br>Sign in name: <b>' . $e($username) . '</b> (with the password you chose).</p>'
-            . '<p lang="fil">Handa na po ang inyong shop. Ang address: ' . $e($url) . '. Sign-in name: ' . $e($username) . ' (at ang password na pinili ninyo).</p>'
+        return self::wrap('<p>Your free Radiance POS shop is ready.</p><p>Address: <a href="' . $e($url) . '">' . $e($url) . '</a><br>Sign in with the sign-in name and password you chose.</p>'
+            . '<p lang="fil">Handa na po ang inyong libreng Radiance POS shop. Address: ' . $e($url) . '. Mag-log in gamit ang sign-in name at password na pinili ninyo.</p>'
             . '<p style="font-size:13px;color:#64748b">Free plan: Register, Inventory and reports, 1 branch, 2 people who sign in, 300 items, 500 sales a month, no apps. Receipts are not official BIR receipts. Need more? Write to ' . self::SUPPORT . '.</p>');
     }
 }

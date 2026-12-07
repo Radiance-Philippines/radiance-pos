@@ -18,3 +18,5 @@ that token's shop only), `limits/<Manila date>-<hashed IP>.count` and `-all.coun
 **Mail** goes through `Sales_mail` with the account Radiance Flow deploys (`run/config/posv3.json`, `smtp_*`); without it PHP `mail()` from hello@radianceph.com.
 
 **Stop it:** remove `public_html/signup/`, or `core/current/core/Plan.php` is the switch for the closed state. Test: `tests/SignupTest.php`.
+
+**Abuse notes.** The e-mails hold only fixed text, the shop address and the link (no name or shop name). Limits are checked and counted under one lock (reserve first, refund if the mail fails). An unconfirmed sign up never holds an address: a conflict is settled when the link is pressed (the request file is created only if absent; otherwise "that address was just taken", start again).

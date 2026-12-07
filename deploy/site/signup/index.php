@@ -229,7 +229,7 @@ if ($token !== '') {
         case 'expired':
             state('bad', 'This link is more than ' . Signup::LINK_HOURS . ' hours old. Please sign up again.', 'Lampas ' . Signup::LINK_HOURS . ' oras na ang link na ito. Mag-sign up po ulit.', $btnAgain . $btnHome, 410);
         case 'taken':
-            state('bad', 'That shop address was taken in the meantime. Please sign up again with another address.', 'Nakuha na ng iba ang shop address na iyon. Mag-sign up po ulit gamit ang ibang address.', $btnAgain, 409);
+            state('bad', 'That address was just taken. Please start again and choose another address.', 'Kakakuha lang ng iba sa address na iyon. Ulitin po at pumili ng ibang address.', $btnAgain, 409);
         default:
             state('bad', 'This link is not valid. It may have been used, or the address was typed wrongly.', 'Hindi valid ang link na ito. Baka nagamit na ito, o mali ang pagkaka-type ng address.', $btnAgain . $btnMail, 404);
     }
