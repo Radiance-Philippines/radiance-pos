@@ -23,6 +23,11 @@ declare(strict_types=1);
  * half-made settings folder is moved aside to run/provision/failed/ (nothing is deleted), so the same address can be
  * asked for again; a shop that already exists, in either place, is refused and left alone.
  *
+ * A request with "plan": "free" (the sign up page, deploy/site/signup + core/Signup, owner 2026-12-07) is a self-serve shop: its
+ * admin chose their own password (no new password asked), run/plans/<slug>.json is written ({"v":1,"plan":"free","at":<unix>};
+ * no file means the paid plan) and a welcome e-mail with the shop's address is sent. The rules a request is checked by are in
+ * core/NewShopCheck.php, shared with the sign up page.
+ *
  * The admin (admin.radianceph.com, same host account) asks through a queue: it writes
  * run/provision/requests/<slug>.json, and the cron runs this tool with --queue every minute. The tool takes each
  * request, makes the shop, writes run/provision/status/<slug>.json (building, then done or failed, with the steps),
@@ -39,56 +44,8 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/migrate.php';
-require_once dirname(__DIR__) . '/core/Support.php';
 
-const RPOS_NEW_SHOP_RESERVED = ['css', 'js', 'images', 'fonts', 'uploads', 'admin', 'api', 'hub', 'live', 'www', 'jvm', 'default', 'index', 'cgi-bin', 'well-known', 'super', 'downloads', 'oauth', 'google-oauth', '_flow'];
-
-/**
- * The request, checked and cleaned: [spec, errors]. An error is a field => plain words for the admin.
- * @return array{0: array<string, string>, 1: array<string, string>}
- */
-function rpos_new_shop_check(array $in, string $root, string $site): array
-{
-    $text = static fn (string $k): string => is_string($in[$k] ?? null) ? trim(preg_replace('/\s+/u', ' ', $in[$k]) ?? '') : '';
-    $spec = [
-        'slug' => strtolower($text('slug')),
-        'company' => $text('company'),
-        'address' => $text('address'),
-        'phone' => $text('phone'),
-        'email' => $text('email'),
-        'location' => $text('location'),
-        'admin_username' => $text('admin_username') ?: 'admin',
-        'admin_password_hash' => is_string($in['admin_password_hash'] ?? null) ? $in['admin_password_hash'] : '',
-    ];
-    $errors = [];
-    if (preg_match('/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/', $spec['slug']) !== 1 || strlen($spec['slug']) < 2) {
-        $errors['slug'] = 'The shop address is 2 to 40 small letters, numbers or dashes (not at either end).';
-    } elseif (in_array($spec['slug'], RPOS_NEW_SHOP_RESERVED, true)) {
-        $errors['slug'] = 'That address is kept for the site itself. Choose another.';
-    } elseif (file_exists($root . '/tenants/' . $spec['slug']) || file_exists($site . '/' . $spec['slug'])) {
-        $errors['slug'] = 'A shop with that address already exists.';
-    }
-    foreach (['company' => 100, 'address' => 255, 'phone' => 40, 'email' => 100, 'location' => 100] as $k => $max) {
-        if (mb_strlen($spec[$k]) > $max) {
-            $errors[$k] = "At most $max characters.";
-        }
-    }
-    if ($spec['company'] === '') {
-        $errors['company'] = 'The shop\'s name is needed.';
-    }
-    if ($spec['email'] !== '' && filter_var($spec['email'], FILTER_VALIDATE_EMAIL) === false) {
-        $errors['email'] = 'That is not an e-mail address.';
-    }
-    // as the employee form (Employee_rules): at least 5 characters; never super's
-    if (preg_match('/^[A-Za-z0-9._@-]{5,32}$/', $spec['admin_username']) !== 1 || \Radiance\Support::is_name($spec['admin_username'])) {
-        $errors['admin_username'] = 'The sign-in name is 5 to 32 letters, numbers or . _ @ -, and not "super".';
-    }
-    if (preg_match('#^\$2y\$(?:1[0-4])\$[./A-Za-z0-9]{53}$#', $spec['admin_password_hash']) !== 1) {
-        $errors['admin_password'] = 'The password did not arrive as a bcrypt hash.';
-    }
-
-    return [$spec, $errors];
-}
+require_once dirname(__DIR__) . '/core/NewShopCheck.php'; // RPOS_NEW_SHOP_RESERVED and rpos_new_shop_check()
 
 /**
  * The shop's SQLite file at $file, from the schema, the install's rows, every migration and the request. $new_password:
@@ -180,13 +137,15 @@ function rpos_new_shop(array $spec, string $root, string $repo, string $base, ca
     $tenant = $root . '/tenants/' . $spec['slug'];
     $now = (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d H:i');
     $made = false;
+    $plan_made = false;
     try {
         if (!mkdir($tenant, 0700, true)) {
             throw new RuntimeException('could not make ' . $tenant);
         }
         $made = true;
         $partial = $tenant . '/pos.sqlite.partial';
-        rpos_new_shop_build($partial, $spec, $repo, true);
+        // a self-serve shop's admin chose their own password: nothing to change at the first sign-in
+        rpos_new_shop_build($partial, $spec, $repo, $spec['plan'] !== 'free');
         rename($partial, $tenant . '/pos.sqlite');
         chmod($tenant . '/pos.sqlite', 0600);
         $say('Shop file made: the base install, every migration, the shop\'s details.');
@@ -194,12 +153,25 @@ function rpos_new_shop(array $spec, string $root, string $repo, string $base, ca
         file_put_contents($env, rpos_new_shop_env($spec, $base, $now));
         chmod($env, 0600);
         $say('Settings written (its own encryption key, live updates on).');
+        if ($spec['plan'] === 'free') {
+            // the contract core/Plan reads: run/plans/<slug>.json; no file means the paid plan
+            $plan = $root . '/run/plans/' . $spec['slug'] . '.json';
+            $plan_made = true;
+            @mkdir(dirname($plan), 0755, true);
+            file_put_contents($plan . '.tmp', json_encode(['v' => 1, 'plan' => 'free', 'at' => time()]));
+            chmod($plan . '.tmp', 0644);
+            rename($plan . '.tmp', $plan);
+            $say('Plan written: free.');
+        }
         $folder($spec['slug']);
         $say('Website folder made: ' . rtrim($base, '/') . '/' . $spec['slug'] . '/');
 
         return [true, $steps];
     } catch (Throwable $e) {
         $say('Failed: ' . $e->getMessage());
+        if ($plan_made) {
+            @unlink($root . '/run/plans/' . $spec['slug'] . '.json');
+        }
         if ($made && is_dir($tenant)) {
             // moved aside, never deleted: the address is free to ask for again
             $aside = $root . '/run/provision/failed/' . $spec['slug'] . '-' . gmdate('YmdHis');
@@ -221,7 +193,7 @@ function rpos_new_shop_status(string $dir, string $slug, string $state, array $s
 }
 
 /** One request: refused (with the fields), or made / failed; the request file is always gone after */
-function rpos_new_shop_request(string $file, string $root, string $repo, string $site, string $base, callable $folder): int
+function rpos_new_shop_request(string $file, string $root, string $repo, string $site, string $base, callable $folder, ?callable $welcome = null): int
 {
     $status = $root . '/run/provision/status';
     $in = json_decode((string) @file_get_contents($file), true);
@@ -239,7 +211,15 @@ function rpos_new_shop_request(string $file, string $root, string $repo, string 
     [$ok, $steps] = rpos_new_shop($spec, $root, $repo, $base, $folder, static function (string $line, array $steps) use ($status, $spec, $extra): void {
         rpos_new_shop_status($status, $spec['slug'], 'building', $steps, $extra);
     });
-    rpos_new_shop_status($status, $spec['slug'], $ok ? 'done' : 'failed', $steps, $extra);
+    rpos_new_shop_status($status, $spec['slug'], $ok ? 'done' : 'failed', $steps, $extra + ['plan' => $spec['plan'] ?: 'paid']);
+    if ($ok && $spec['plan'] === 'free' && $welcome !== null && $spec['email'] !== '') {
+        // best effort: the status page shows the address too
+        try {
+            $welcome($spec, $extra['url']);
+        } catch (Throwable $e) {
+            error_log('new-shop: welcome mail: ' . $e->getMessage());
+        }
+    }
 
     return $ok ? 0 : 1;
 }
@@ -272,9 +252,11 @@ function rpos_new_shop_main(array $argv): int
         if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
             return 0;
         }
+        require_once $repo . '/core/Signup.php';
+        $welcome = static fn (array $spec, string $url): bool => (new \Radiance\Signup($root, $site))->welcome($spec, $url);
         $worst = 0;
         foreach ($requests as $file) {
-            $worst = max($worst, rpos_new_shop_request($file, $root, $repo, $site, $base, $folder));
+            $worst = max($worst, rpos_new_shop_request($file, $root, $repo, $site, $base, $folder, $welcome));
         }
         flock($lock, LOCK_UN);
 
