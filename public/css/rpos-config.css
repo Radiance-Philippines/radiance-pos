@@ -349,3 +349,49 @@
 	#rpos .rpos-switch { min-height: 44px; }
 	#rpos .rpos-time-clock-switch-row .tw-btn, #rpos .rpos-time-clock-next .tw-btn { min-height: 44px; }
 }
+
+/* ---- Settings > Table (Mesa) (#392, T2, views/table.php, mesa_*.php): the Time clock card's look, the whole width; the areas
+   strip's chips are round pills (a radio group that filters the list); a state line (slow, error, offline) under the list;
+   the Manage areas dialog's rows wrap on a phone; nothing sharp */
+#rpos .rpos-mesa { max-width: none; }
+#rpos .rpos-mesa .rpos-time-clock-head h3 .rpos-icon { margin-right: 8px; }
+#rpos .rpos-mesa-explained { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 14px; line-height: 1.55; color: var(--r-muted); }
+#rpos .rpos-mesa-explained .rpos-icon { flex: none; margin: 3px 0 0; }
+#rpos .rpos-mesa-list { min-width: 0; }
+#rpos .rpos-mesa-areas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 10px; }
+#rpos .rpos-mesa-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#rpos .rpos-mesa-chip { position: relative; margin: 0; font-weight: 600; cursor: pointer; }
+#rpos .rpos-mesa-chip input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+#rpos .rpos-mesa-chip span { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px; font-size: 13.5px; color: var(--r-soft); background: var(--r-wash-2); border: 1px solid transparent; border-radius: 999px; }
+#rpos .rpos-mesa-chip span b { font-weight: 700; color: var(--r-muted); }
+#rpos .rpos-mesa-chip input:checked + span { color: var(--r-ink); background: var(--rpos-bg, #fff); border-color: var(--r-line); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+#rpos .rpos-mesa-chip input:focus-visible + span { box-shadow: var(--r-ring); }
+#rpos .rpos-mesa-area-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#rpos .rpos-mesa .tw-btn, #rpos .rpos-mesa-manage .tw-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
+#rpos .rpos-mesa .tw-btn .rpos-icon, #rpos .rpos-mesa-manage .tw-btn .rpos-icon { margin: 0; }
+#rpos .rpos-mesa-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#rpos .rpos-mesa-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 0; padding: 10px 14px; font-size: 14px; color: var(--r-text); background: var(--r-wash); border: 1px solid var(--r-line-soft); border-radius: var(--r-radius); }
+#rpos .rpos-mesa-state[hidden] { display: none; }
+#rpos .rpos-mesa-state.is-error { color: var(--r-danger-ink, var(--r-danger)); background: var(--r-danger-wash, var(--r-wash)); border-color: var(--r-danger-line, var(--r-line)); }
+#rpos .rpos-mesa.is-offline .rpos-mesa-area-actions, #rpos .rpos-mesa.is-offline .rpos-mesa-bulk { opacity: .6; }
+#rpos .rpos-mesa-help { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--r-muted); }
+#rpos .rpos-mesa-manage .rpos-mesa-help { margin: 0 0 10px; }
+#rpos .rpos-mesa-area-list, #rpos .rpos-mesa-archived ul { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+#rpos .rpos-mesa-area-row { padding: 10px 12px; border: 1px solid var(--r-line); border-radius: var(--r-radius); }
+#rpos .rpos-mesa-area-row.has-error { border-color: var(--r-danger); }
+#rpos .rpos-mesa-area-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; }
+#rpos .rpos-mesa-area-edit .tw-input { flex: 1 1 180px; min-width: 0; }
+#rpos .rpos-mesa-area-count { font-size: 13px; color: var(--r-muted); white-space: nowrap; }
+#rpos .rpos-mesa-area-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+#rpos .rpos-mesa-area-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; }
+#rpos .rpos-mesa-area-add .tw-input { flex: 1 1 200px; min-width: 0; }
+#rpos .rpos-mesa-archived summary { cursor: pointer; font-size: 14px; color: var(--r-muted); }
+#rpos .rpos-mesa-archived li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 4px; }
+@media screen and (max-width: 767px) {
+	#rpos .rpos-mesa-areas { flex-direction: column; align-items: stretch; }
+	#rpos .rpos-mesa-area-actions .tw-btn { flex: 1 1 100%; justify-content: center; }
+}
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+	#rpos .rpos-mesa .tw-btn, #rpos .rpos-mesa-manage .tw-btn, #rpos .rpos-mesa-chip span { min-height: 44px; }
+	#rpos .rpos-mesa-area-edit .tw-input, #rpos .rpos-mesa-area-add .tw-input { height: 44px; font-size: max(16px, 1em); }
+}

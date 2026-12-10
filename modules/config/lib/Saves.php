@@ -31,7 +31,7 @@ final class Saves
     public const TABS = ['info', 'general', 'locale', 'barcode', 'receipt', 'invoice', 'reward', 'table', 'clock', 'ewallets'];
 
     /** The language files Settings' rules and words read (Config's own; a paired device's save loads the same) */
-    public const LANG = ['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra', 'rpos_bir', 'rpos_setup', 'rpos_ewallet', 'cashups', 'rpos_cashups', 'common'];
+    public const LANG = ['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra', 'rpos_bir', 'rpos_setup', 'rpos_ewallet', 'rpos_mesa', 'cashups', 'rpos_cashups', 'common'];
 
     /**
      * Save $tab from $post (one of TABS)
@@ -160,6 +160,13 @@ final class Saves
     private static function tables(object $db, array $post, int $person_id): array
     {
         $enabled = Batch::flag_value($post, 'dinner_table_enable') === '1';
+        // the tab's own switch (#392): the tables are the list's now (Config::save_mesa_table, Mesa), so a post of the switch alone
+        // changes the switch and nothing else; a paired device that still posts the old name rows keeps the old save
+        if (!array_key_exists('dinner_table', $post) && !array_key_exists('dinner_table_new', $post)) {
+            Store::save_config($db, ['dinner_table_enable' => $enabled ? '1' : '0'], $person_id);
+
+            return ['saved' => true, 'errors' => [], 'warnings' => [], 'values' => ['dinner_table_enable' => $enabled ? '1' : '0'], 'enabled' => $enabled, 'rows' => Store::tables($db)];
+        }
         $result = $enabled ? Rules::tables($post, Store::tables($db)) : ['rows' => [], 'errors' => []];
         if ($result['errors'] === []) {
             Store::save_tables($db, $enabled, $result['rows'], $person_id);

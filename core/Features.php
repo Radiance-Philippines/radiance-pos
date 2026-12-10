@@ -40,14 +40,14 @@ final class Features
     public const DIR = '/run/features';
 
     /** The features the admin may switch off, in the admin's order */
-    public const MAY_BE_OFF = ['time_clock', 'ewallets', 'giftcards', 'item_kits', 'invoices', 'chat', 'notices', 'expenses', 'supplier_orders', 'refer'];
+    public const MAY_BE_OFF = ['time_clock', 'ewallets', 'giftcards', 'item_kits', 'invoices', 'chat', 'notices', 'expenses', 'supplier_orders', 'refer', 'tables', 'kitchen'];
 
     /** The core every shop has, never switched off (an id of these in the file is ignored) */
     public const ALWAYS_ON = ['register', 'items', 'cashups', 'reports', 'employees', 'config'];
 
     /** Every id by its group (the admin's headings), the switchable ones and the core alike */
     public const GROUPS = [
-        'selling' => ['register', 'ewallets', 'giftcards', 'invoices'],
+        'selling' => ['register', 'ewallets', 'giftcards', 'invoices', 'tables', 'kitchen'],
         'stock' => ['items', 'item_kits', 'supplier_orders'],
         'money' => ['cashups', 'expenses', 'reports'],
         'team' => ['employees', 'time_clock', 'chat', 'notices'],
@@ -60,12 +60,17 @@ final class Features
         'item_kits' => ['item_kits'],
         'notices' => ['notices'],
         'expenses' => ['expenses', 'expenses_categories'],
+        // the Kitchen screen (#392, docs/KITCHEN.md): its own module and grant, on Home (Grants::MENU_MAP)
+        'kitchen' => ['kitchen'],
     ];
 
     /** A feature's permissions inside another module: never held while it's off, off the Permissions tab */
     public const PERMISSIONS = [
         Wallets::PERMISSION => 'ewallets',
         'reports_expenses_categories' => 'expenses',
+        // a table's order (#392): serve it, and void what was already sent; both are the Register's, so they need `sales`
+        Grants::TABLES_SERVE => 'tables',
+        Grants::TABLES_VOID => 'tables',
     ];
 
     /**
@@ -82,6 +87,7 @@ final class Features
         'chat' => 'chat',
         'orders' => 'supplier_orders',
         'refer' => 'refer',
+        'kitchen' => 'kitchen',
         'timesheet' => 'time_clock',
         'clock' => 'time_clock',
         'sales' => ['giftcard_search' => 'giftcards'],
@@ -93,6 +99,11 @@ final class Features
             'save_clock' => 'time_clock', 'spot' => 'time_clock', 'save_spot' => 'time_clock',
             'save_ewallets' => 'ewallets', 'wallet' => 'ewallets', 'save_wallet' => 'ewallets', 'wallet_fees' => 'ewallets', 'save_wallet_fees' => 'ewallets', 'archive_wallet' => 'ewallets',
             'save_invoice' => 'invoices',
+            'save_tables' => 'tables',
+            // the Table tab's list, areas and forms (#392, T2)
+            'mesa_rows' => 'tables', 'mesa_table' => 'tables', 'save_mesa_table' => 'tables', 'mesa_areas' => 'tables', 'mesa_area' => 'tables', 'save_mesa_area' => 'tables',
+            'move_mesa_area' => 'tables', 'archive_mesa_area' => 'tables', 'restore_mesa_area' => 'tables', 'archive_mesa_tables' => 'tables', 'restore_mesa_tables' => 'tables',
+            'mesa_move' => 'tables', 'move_mesa_tables' => 'tables',
         ],
     ];
 
@@ -100,10 +111,10 @@ final class Features
     public const OPEN_ROUTES = ['chat' => ['person']];
 
     /** Settings' tabs that are a feature's own: gone from Settings (and from a device's settings.editable) while it's off */
-    public const TABS = ['clock' => 'time_clock', 'ewallets' => 'ewallets', 'invoice' => 'invoices'];
+    public const TABS = ['clock' => 'time_clock', 'ewallets' => 'ewallets', 'invoice' => 'invoices', 'table' => 'tables'];
 
     /** The shop's own switches (app_config): read as off while the admin has the feature off; their value is kept */
-    public const SWITCHES = ['rpos_time_clock' => 'time_clock', 'rpos_ewallets' => 'ewallets', 'invoice_enable' => 'invoices', 'work_order_enable' => 'invoices'];
+    public const SWITCHES = ['rpos_time_clock' => 'time_clock', 'rpos_ewallets' => 'ewallets', 'invoice_enable' => 'invoices', 'work_order_enable' => 'invoices', 'dinner_table_enable' => 'tables'];
 
     /** Settings fields of another tab (Settings > General) that are a feature's: not shown and never saved while it's off */
     public const FIELDS = [
@@ -141,6 +152,8 @@ final class Features
         'expenses' => 'expenses', 'expense_categories' => 'expenses', 'rpos_expense_schedules' => 'expenses', 'rpos_expense_schedule_done' => 'expenses',
         'rpos_orders' => 'supplier_orders', 'rpos_order_items' => 'supplier_orders', 'rpos_order_received' => 'supplier_orders',
         'rpos_wallets' => 'ewallets', 'rpos_wallet_entries' => 'ewallets', 'rpos_wallet_counts' => 'ewallets',
+        // the floor (migration 0074, #392): the areas and the tables. The orders, sends and tickets of T5 to T10 go here too
+        'dinner_tables' => 'tables', 'rpos_table_areas' => 'tables',
     ];
 
     /** @var array<string, list<string>> what is off for a shop, read once a request (slug => ids) */

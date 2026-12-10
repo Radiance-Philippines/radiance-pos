@@ -73,6 +73,11 @@ final class Employee_store
         if (!\Radiance\Wallets::on($this->db)) {
             unset($offered[\Radiance\Wallets::PERMISSION]);
         }
+        // the shop doesn't use tables (its Table switch is off, or the admin has the feature off: core/AppConfig reads it as off,
+        // #392): "Serve tables" and "Void sent items" are not offered, so whoever holds them keeps them
+        if (!\Radiance\AppConfig::enabled('dinner_table_enable')) {
+            unset($offered[\Radiance\Grants::TABLES_SERVE], $offered[\Radiance\Grants::TABLES_VOID]);
+        }
         // a feature the admin has off for the shop (#326, core/Features): its permissions are not offered (Expenses'
         // report too), so whoever holds them keeps them
         $offered = array_filter($offered, static fn (string $module, int|string $permission): bool => \Radiance\Features::module_on($module) && \Radiance\Features::permission_on((string) $permission),

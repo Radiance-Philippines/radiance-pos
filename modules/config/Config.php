@@ -4,11 +4,13 @@ require_once __DIR__ . '/lib/NumberLocale.php';
 require_once __DIR__ . '/lib/Crypt.php';
 require_once __DIR__ . '/lib/Rules.php';
 require_once __DIR__ . '/lib/Store.php';
+require_once __DIR__ . '/lib/Mesa.php';
 require_once __DIR__ . '/lib/Logo.php';
 require_once __DIR__ . '/lib/Mailchimp.php';
 require_once __DIR__ . '/lib/Form.php';
 require_once __DIR__ . '/lib/SystemInfo.php';
 require_once __DIR__ . '/lib/Licenses.php';
+require_once dirname(__DIR__) . '/table/Table_query.php';
 require_once dirname(__DIR__) . '/table/Table_list.php';
 require_once dirname(__DIR__) . '/reports/bir/Bir_format.php';
 require_once dirname(__DIR__) . '/reports/bir/Bir_device.php';
@@ -27,6 +29,7 @@ use RposConfig\Form;
 use RposConfig\Licenses;
 use RposConfig\Logo;
 use RposConfig\Mailchimp;
+use RposConfig\Mesa;
 use RposConfig\NumberLocale;
 use RposConfig\ReservedName;
 use RposConfig\Rules;
@@ -852,12 +855,469 @@ class Config extends Trongate
         $this->saved('reward', $result['errors'], [], $oob);
     }
 
+    /** POST config/save_tables: the shop's Table switch (#392: the tables themselves are the list's, below it); a toast and the tab's card again */
     public function save_tables(): void
     {
         $this->allow_post(__FUNCTION__);
         $result = Saves::save($this->db(), 'table', $_POST, $this->person_id());
-        $oob = $result['saved'] ? $this->view_html('table_rows', ['tables' => $result['rows'], 'enabled' => $result['enabled'], 'oob' => true]) : '';
-        $this->saved('table', $result['errors'], [], $oob);
+        $on = $result['enabled'];
+        $ok = $result['errors'] === [];
+        $this->mesa_answer($ok ? 'success' : 'danger', Lang::line($ok ? ($on ? 'rpos_mesa_saved_on' : 'rpos_mesa_saved_off') : 'config_saved_unsuccessfully'),
+            $ok ? 200 : 409, $ok ? $this->view_html('table', $this->mesa_data($_GET) + ['oob' => true, 'c' => Store::config($this->db())]) : '');
+    }
+
+    // ---------------------------------------------------------------- the Table (Mesa) tab (#392, T2)
+    // The areas and the tables of the floor (docs/KITCHEN.md section 2): the shop's Table switch, a strip of areas, and a
+    // list (modules/table: paginated, search, Active / Archived / All, sort) whose rows open in the slide-over. The rules
+    // and the writes are RposConfig\Mesa. A table is archived, never deleted. Every address below needs the `tables`
+    // feature on for the shop (core/Features::ROUTES) and the shop's switch on.
+
+    /** GET config/mesa_rows: the list's rows again (HTMX: search, sort, page, status, area) */
+    public function mesa_rows(): void
+    {
+        $this->allow();
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        $list = $this->mesa_list($_GET);
+        echo $list->body($list->fetch($this->db(), $_GET), true);
+    }
+
+    /** GET config/mesa_table/<id>: a table's form (0: a new table), in the slide-over */
+    public function mesa_table(): void
+    {
+        $this->allow();
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        $id = $this->segment_id();
+        $table = $id > 0 ? Mesa::table($this->db(), $id) : null;
+        if ($id > 0 && ($table === null || $table['deleted'] === 1)) {
+            http_response_code(404);
+            echo rpos_t('rpos_mesa_missing');
+
+            return;
+        }
+        $values = $table !== null
+            ? ['name' => $table['name'], 'area_id' => (string) $table['area_id'], 'seats' => $table['seats'] > 0 ? (string) $table['seats'] : '', 'shape' => $table['shape']]
+            : ['name' => '', 'area_id' => (string) (Mesa::areas($this->db())[0]['area_id'] ?? ''), 'seats' => '', 'shape' => 'square'];
+        echo $this->view_html('mesa_table_form', $this->mesa_form_data($table, $values, []));
+    }
+
+    /** POST config/save_mesa_table/<id>: the form again with what to fix, or a toast, the list lit up and the dialog closed */
+    public function save_mesa_table(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        $db = $this->db();
+        $id = $this->segment_id();
+        $table = $id > 0 ? Mesa::table($db, $id) : null;
+        if ($id > 0 && ($table === null || $table['deleted'] === 1)) {
+            $this->mesa_answer('danger', Lang::line('rpos_mesa_missing'), 404);
+
+            return;
+        }
+        $areas = array_column(Mesa::areas($db), 'area_id');
+        $parsed = Mesa::parse_table($_POST, $areas, static fn (string $name): bool => Mesa::table_name_taken($db, $name, $id > 0 ? $id : null));
+        if ($parsed['errors'] !== []) {
+            echo $this->view_html('mesa_table_form', $this->mesa_form_data($table, $parsed['values'], $parsed['errors']));
+
+            return;
+        }
+        try {
+            $saved = Mesa::save_table($db, $table !== null ? $id : null, $parsed['table'], $this->person_id());
+        } catch (Throwable $e) {
+            error_log('radiance-pos config/save_mesa_table: ' . $e->getMessage());
+            echo $this->view_html('mesa_table_form', $this->mesa_form_data($table, $parsed['values'], ['_' => ['rpos_mesa_not_saved', []]]));
+
+            return;
+        }
+        $this->mesa_answer('success', Lang::line($table === null ? 'rpos_mesa_added' : 'rpos_mesa_changed', $parsed['table']['name']), 200, $this->mesa_strip(),
+            ['rpos-table-refresh' => ['table' => 'mesa', 'highlight' => (string) $saved], 'rpos-dialog-close' => true]);
+    }
+
+    /** GET config/mesa_areas: the areas managed in the slide-over: rename, order, archive, restore */
+    public function mesa_areas(): void
+    {
+        $this->allow();
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        echo $this->view_html('mesa_areas', $this->mesa_areas_data());
+    }
+
+    /** GET config/mesa_area/<id>: the Add area form (a name), in the slide-over */
+    public function mesa_area(): void
+    {
+        $this->allow();
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        echo $this->view_html('mesa_area_form', ['name' => '', 'error' => null]);
+    }
+
+    /**
+     * POST config/save_mesa_area/<id>: an area added (0) or renamed. From the Add area form it closes the dialog; from the
+     * Manage areas dialog (from=manage) the dialog is drawn again
+     */
+    public function save_mesa_area(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        $db = $this->db();
+        $id = $this->segment_id();
+        $manage = ($_POST['from'] ?? '') === 'manage';
+        $area = $id > 0 ? Mesa::area($db, $id) : null;
+        if ($id > 0 && ($area === null || $area['deleted'] === 1)) {
+            $this->mesa_answer('danger', Lang::line('rpos_mesa_area_missing'), 404);
+
+            return;
+        }
+        $parsed = Mesa::parse_area($_POST, static fn (string $name): bool => Mesa::area_name_taken($db, $name, $id > 0 ? $id : null));
+        if ($parsed['errors'] !== []) {
+            $message = Lang::line($parsed['errors']['name'][0], ...$parsed['errors']['name'][1]);
+            if ($manage) {
+                $this->mesa_manage_answer('danger', $message, $id, is_string($_POST['name'] ?? null) ? $_POST['name'] : '');
+            } else {
+                echo $this->view_html('mesa_area_form', ['name' => is_string($_POST['name'] ?? null) ? $_POST['name'] : '', 'error' => $message]);
+            }
+
+            return;
+        }
+        try {
+            Mesa::save_area($db, $area !== null ? $id : null, $parsed['name'], $this->person_id());
+        } catch (Throwable $e) {
+            error_log('radiance-pos config/save_mesa_area: ' . $e->getMessage());
+            $this->mesa_answer('danger', Lang::line('rpos_mesa_not_saved'), 500);
+
+            return;
+        }
+        $message = Lang::line($area === null ? 'rpos_mesa_area_added' : 'rpos_mesa_area_renamed', $parsed['name']);
+        if ($manage) {
+            $this->mesa_manage_answer('success', $message);
+        } else {
+            $this->mesa_answer('success', $message, 200, $this->mesa_strip(), ['rpos-table-refresh' => ['table' => 'mesa'], 'rpos-dialog-close' => true]);
+        }
+    }
+
+    /** POST config/move_mesa_area/<id>: one place earlier (by=-1) or later (by=1) in the order of the areas */
+    public function move_mesa_area(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        $by = (int) ($_POST['by'] ?? 0) < 0 ? -1 : 1;
+        Mesa::move_area($this->db(), $this->segment_id(), $by);
+        $this->mesa_manage_answer('success', Lang::line('rpos_mesa_area_moved'));
+    }
+
+    /** POST config/archive_mesa_area/<id>: archived (never the last one, never with active tables in it) */
+    public function archive_mesa_area(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        try {
+            $name = Mesa::archive_area($this->db(), $this->segment_id(), $this->person_id());
+        } catch (\DomainException $e) {
+            $this->mesa_manage_answer('danger', Lang::line(['last' => 'rpos_mesa_area_last', 'tables' => 'rpos_mesa_area_has_tables'][$e->getMessage()] ?? 'rpos_mesa_area_missing'));
+
+            return;
+        }
+        $this->mesa_manage_answer('success', Lang::line('rpos_mesa_area_archived', $name));
+    }
+
+    /** POST config/restore_mesa_area/<id>: an archived area back, last in the order */
+    public function restore_mesa_area(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        try {
+            $name = Mesa::restore_area($this->db(), $this->segment_id(), $this->person_id());
+        } catch (\DomainException $e) {
+            $this->mesa_manage_answer('danger', Lang::line($e->getMessage() === 'taken' ? 'rpos_mesa_area_taken' : 'rpos_mesa_area_missing'));
+
+            return;
+        }
+        $this->mesa_manage_answer('success', Lang::line('rpos_mesa_area_restored', $name));
+    }
+
+    /** POST config/archive_mesa_tables: the ticked tables (ids[]) or one (id) to Archived; the list again. Never a delete */
+    public function archive_mesa_tables(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        $ids = $this->mesa_ids();
+        if ($ids === []) {
+            $this->mesa_rows_answer('danger', Lang::line('rpos_table_none_ticked'));
+
+            return;
+        }
+        $n = Mesa::archive_tables($this->db(), $ids, $this->person_id());
+        $this->mesa_rows_answer('success', Lang::line('rpos_table_archived', (string) $n));
+    }
+
+    /** POST config/restore_mesa_tables: the ticked archived tables (ids[]) or one (id) back to Active; the list again */
+    public function restore_mesa_tables(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        $ids = $this->mesa_ids();
+        if ($ids === []) {
+            $this->mesa_rows_answer('danger', Lang::line('rpos_table_none_ticked'));
+
+            return;
+        }
+        $result = Mesa::restore_tables($this->db(), $ids, $this->person_id());
+        if ($result['refused'] !== []) {
+            $this->mesa_rows_answer($result['restored'] > 0 ? 'warning' : 'danger', Lang::line('rpos_mesa_restore_refused', implode(', ', $result['refused'])));
+
+            return;
+        }
+        $this->mesa_rows_answer('success', Lang::line('rpos_table_restored', (string) $result['restored']));
+    }
+
+    /** GET config/mesa_move?ids[]=..: the Move to area form for the ticked tables, in the slide-over */
+    public function mesa_move(): void
+    {
+        $this->allow();
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        $ids = $this->mesa_ids($_GET);
+        if ($ids === []) {
+            echo '<p class="rpos-note">' . rpos_t('rpos_table_none_ticked') . '</p>';
+
+            return;
+        }
+        echo $this->view_html('mesa_move', ['ids' => $ids, 'areas' => Mesa::areas($this->db()), 'error' => null]);
+    }
+
+    /** POST config/move_mesa_tables: the ticked tables into an area, last in its order; a toast, the list, the dialog closed */
+    public function move_mesa_tables(): void
+    {
+        $this->allow_post(__FUNCTION__);
+        if (!$this->mesa_ready()) {
+            return;
+        }
+        $db = $this->db();
+        $ids = $this->mesa_ids();
+        $area = ctype_digit((string) ($_POST['area_id'] ?? '')) ? (int) $_POST['area_id'] : 0;
+        if ($ids === [] || !in_array($area, array_column(Mesa::areas($db), 'area_id'), true)) {
+            echo $this->view_html('mesa_move', ['ids' => $ids, 'areas' => Mesa::areas($db), 'error' => Lang::line('rpos_mesa_area_choose')]);
+
+            return;
+        }
+        $n = Mesa::move_tables($db, $ids, $area, $this->person_id());
+        $this->mesa_answer('success', Lang::line('rpos_mesa_moved', (string) $n), 200, $this->mesa_strip(), ['rpos-table-refresh' => ['table' => 'mesa'], 'rpos-dialog-close' => true]);
+    }
+
+    /** What the tab shows (table.php): the switch, and while on the areas strip and the list */
+    private function mesa_data(array $get): array
+    {
+        $db = $this->db();
+        $on = (Store::config($db)['dinner_table_enable'] ?? '') === '1';
+        $data = ['mesa_on' => $on];
+        if ($on) {
+            $this->mesa_lang();
+            $list = $this->mesa_list($get);
+            $data['mesa_list_html'] = $list->render($this->view_html('mesa_toolbar', ['status' => Table_list::status($get), 'strip' => $this->mesa_strip(false, $get)]), $list->fetch($db, $get));
+        }
+
+        return $data;
+    }
+
+    /** The words of the list (modules/table) and of the tab */
+    private function mesa_lang(): void
+    {
+        foreach (['common', 'bootstrap_tables', 'datepicker', 'rpos_table', 'rpos_mesa'] as $file) {
+            Lang::load($file);
+        }
+    }
+
+    /** The shop's Table switch is on; else 409 and the reason (the write was checked by allow_post) */
+    private function mesa_ready(): bool
+    {
+        $this->mesa_lang();
+        if ((Store::config($this->db())['dinner_table_enable'] ?? '') === '1') {
+            return true;
+        }
+        $this->mesa_answer('danger', Lang::line('rpos_mesa_off'), 409);
+
+        return false;
+    }
+
+    /** @return list<int> the ticked tables (ids[]) or the one asked for (id) */
+    private function mesa_ids(?array $source = null): array
+    {
+        $source ??= $_POST;
+        $ids = [];
+        foreach (is_array($source['ids'] ?? null) ? $source['ids'] : [] as $id) {
+            if (is_string($id) && ctype_digit($id) && (int) $id > 0) {
+                $ids[] = (int) $id;
+            }
+        }
+        if (isset($source['id']) && is_string($source['id']) && ctype_digit($source['id']) && (int) $source['id'] > 0) {
+            $ids = [(int) $source['id']];
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /** The areas strip (areas as chips that filter the list, Add area, Manage areas); $oob: drawn out of band after a change */
+    private function mesa_strip(bool $oob = true, ?array $get = null): string
+    {
+        $get ??= $_POST;
+        $area = ctype_digit((string) ($get['area'] ?? '')) ? (int) $get['area'] : 0;
+        $areas = Mesa::areas($this->db());
+        if ($area > 0 && !in_array($area, array_column($areas, 'area_id'), true)) {
+            $area = 0;
+        }
+
+        return $this->view_html('mesa_strip', ['areas' => $areas, 'area' => $area, 'oob' => $oob,
+            'total' => (int) $this->db()->value('SELECT COUNT(*) FROM {dinner_tables} WHERE deleted = 0')]);
+    }
+
+    private function mesa_areas_data(string $message = '', string $type = 'danger', int $edited = 0, string $typed = ''): array
+    {
+        return ['areas' => Mesa::areas($this->db()), 'archived' => Mesa::areas($this->db(), true), 'message' => $message, 'message_type' => $type, 'edited' => $edited, 'typed' => $typed];
+    }
+
+    private function mesa_form_data(?array $table, array $values, array $errors): array
+    {
+        return ['table' => $table, 'values' => $values, 'errors' => $errors, 'areas' => Mesa::areas($this->db())];
+    }
+
+    /** The list of tables for a request: Active / Archived / All, one area, search, sort, pages (modules/table) */
+    private function mesa_list(array $get): Table_list
+    {
+        $status = Table_list::status($get);
+        $area = ctype_digit((string) ($get['area'] ?? '')) ? (int) $get['area'] : 0;
+        $where = [];
+        $params = [];
+        if (($by_status = Table_list::status_where($status, 'dt.deleted')) !== null) {
+            $where[] = $by_status;
+        }
+        if ($area > 0) {
+            $where[] = 'dt.area_id = :area';
+            $params['area'] = $area;
+        }
+        $query = new Table_query([
+            'select' => 'dt.dinner_table_id, dt.name, dt.seats, dt.shape, dt.deleted, dt.area_id, a.name AS area_name',
+            'from' => '{dinner_tables} dt LEFT JOIN {rpos_table_areas} a ON a.area_id = dt.area_id',
+            'where' => $where,
+            'params' => $params,
+            'sortable' => ['area' => 'a.sort', 'name' => 'dt.name', 'seats' => 'dt.seats', 'shape' => 'dt.shape', 'state' => 'dt.deleted'],
+            'search' => ['dt.name', 'a.name'],
+            'default_sort' => ['area', 'asc'],
+            'tiebreak' => 'a.area_id ASC, dt.sort ASC, dt.dinner_table_id',
+        ]);
+        $L = static fn (string $key, string ...$args): string => Lang::line($key, ...$args);
+        $dash = "\u{2013}";
+        $row_post = static fn (string $action, int $id): string => ' hx-post="' . rpos_e(rpos_url('config/' . $action)) . '" hx-vals=\'{"id": "' . $id . '"}\' hx-target="#mesa-body" hx-swap="outerHTML" hx-sync="#mesa-table:replace" hx-indicator="#mesa-table"';
+        $add = Table_list::dialog_link(rpos_url('config/mesa_table/0'), $L('rpos_mesa_add'), rpos_icon('plus') . rpos_e($L('rpos_mesa_add')), ['submit' => $L('rpos_mesa_save')], 'button', 'tw-btn tw-btn-primary tw-btn-sm modal-dlg')
+            . Table_list::dialog_link(rpos_url('config/mesa_area/0'), $L('rpos_mesa_area_add'), rpos_icon('folder-plus') . rpos_e($L('rpos_mesa_area_add')), ['submit' => $L('rpos_mesa_save')], 'button', 'tw-btn tw-btn-default tw-btn-sm modal-dlg');
+
+        return new Table_list([
+            'id' => 'mesa',
+            'url' => rpos_url('config/mesa_rows'),
+            'clear_url' => rpos_url('config/tab/table'),
+            'query' => $query,
+            'key' => 'dinner_table_id',
+            'filtered' => $status !== 'active' || $area > 0,
+            'page_size' => (int) AppConfig::get('lines_per_page', '25'),
+            'storage_key' => (string) $this->person_id(),
+            'no_rows' => $L('rpos_mesa_none'),
+            'next' => $add,
+            'columns' => [
+                'name' => ['title' => $L('rpos_mesa_col_name')],
+                'area' => ['title' => $L('rpos_mesa_col_area'), 'value' => static fn (array $r): string => rpos_e((string) ($r['area_name'] ?? '') !== '' ? (string) $r['area_name'] : $dash)],
+                'seats' => ['title' => $L('rpos_mesa_col_seats'), 'value' => static fn (array $r): string => (int) $r['seats'] > 0 ? (string) (int) $r['seats'] : $dash],
+                'shape' => ['title' => $L('rpos_mesa_col_shape'), 'value' => static fn (array $r): string => rpos_e($L('rpos_mesa_shape_' . $r['shape']))],
+                'state' => ['title' => $L('rpos_mesa_col_status'), 'value' => static fn (array $r): string => rpos_e($L((int) $r['deleted'] === 1 ? 'rpos_table_status_archived' : 'rpos_table_status_active'))],
+                // one right-aligned actions cell: Edit, Move to area (only offered in a phone's action sheet) and Archive / Restore
+                'actions' => [
+                    'title' => '',
+                    'card' => 'open',
+                    'value' => static function (array $r) use ($L, $row_post): string {
+                        $id = (int) $r['dinner_table_id'];
+                        $name = (string) $r['name'];
+                        if ((int) $r['deleted'] === 1) {
+                            $buttons = '<button type="button" class="tw-btn tw-btn-default tw-btn-sm"' . $row_post('restore_mesa_tables', $id) . ' hx-confirm="' . rpos_e($L('rpos_table_confirm_restore')) . '">' . rpos_icon('archive-restore') . rpos_e($L('rpos_table_restore')) . '</button>';
+                        } else {
+                            $buttons = Table_list::dialog_link(rpos_url('config/mesa_table/' . $id), $L('rpos_mesa_edit_title', $name),
+                                rpos_icon('pencil') . rpos_e($L('rpos_mesa_edit')), ['submit' => $L('rpos_mesa_save')], 'button', 'tw-btn tw-btn-default tw-btn-sm modal-dlg')
+                                . Table_list::dialog_link(rpos_url('config/mesa_move') . '?ids%5B%5D=' . $id, $L('rpos_mesa_move'),
+                                    rpos_icon('folder-input') . rpos_e($L('rpos_mesa_move')), ['submit' => $L('rpos_mesa_move')], 'button', 'tw-btn tw-btn-default tw-btn-sm modal-dlg rpos-sheet-only')
+                                . '<button type="button" class="tw-btn tw-btn-default tw-btn-sm"' . $row_post('archive_mesa_tables', $id) . ' hx-confirm="' . rpos_e($L('rpos_mesa_archive_confirm', $name)) . '">' . rpos_icon('archive') . rpos_e($L('rpos_mesa_archive')) . '</button>';
+                        }
+
+                        return '<div class="rpos-row-actions" data-rpos-more="' . rpos_e($L('rpos_mesa_actions', $name)) . '">' . $buttons . '</div>';
+                    },
+                ],
+            ],
+            // the phone card's one scan line: "Main hall · 4 seats · Square" (Archived only when it is)
+            'card_line' => static fn (array $r): string => rpos_e(implode(' · ', array_filter([
+                (string) ($r['area_name'] ?? ''),
+                (int) $r['seats'] > 0 ? $L('rpos_mesa_seats_n', (string) (int) $r['seats']) : '',
+                $L('rpos_mesa_shape_' . $r['shape']),
+                (int) $r['deleted'] === 1 ? $L('rpos_table_status_archived') : '',
+            ], static fn (string $part): bool => $part !== ''))),
+            'compact_cards' => true,
+        ]);
+    }
+
+    /** A bulk or row action's answer: a toast and the list again (the filters the button sent) with the strip's counts */
+    private function mesa_rows_answer(string $type, string $message): void
+    {
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => $message, 'type' => $type]], JSON_HEX_TAG | JSON_HEX_AMP));
+        header('Content-Type: text/html; charset=utf-8');
+        $list = $this->mesa_list($_POST);
+        echo $list->body($list->fetch($this->db(), $_POST), true), $this->mesa_strip();
+    }
+
+    /** The Manage areas dialog drawn again (and the strip, out of band) after a change, with its toast; the list follows a success */
+    private function mesa_manage_answer(string $type, string $message, int $edited = 0, string $typed = ''): void
+    {
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => $message, 'type' => $type]] + ($type === 'success' ? ['rpos-table-refresh' => ['table' => 'mesa']] : []), JSON_HEX_TAG | JSON_HEX_AMP));
+        header('Content-Type: text/html; charset=utf-8');
+        echo $this->view_html('mesa_areas', $this->mesa_areas_data($type === 'danger' ? $message : '', $type, $edited, $typed)), $this->mesa_strip();
+    }
+
+    /**
+     * A Table tab answer: a toast (plus $events, ASCII JSON as a header is read as Latin-1) and $body, drawn out of band
+     * (HX-Reswap none); without scripts back to the tab, a refusal as plain text
+     */
+    private function mesa_answer(string $type, string $message, int $status = 200, string $body = '', array $events = []): void
+    {
+        http_response_code($status);
+        if (!$this->htmx()) {
+            if ($status >= 400) {
+                header('Content-Type: text/plain; charset=utf-8');
+                echo $message;
+
+                return;
+            }
+            redirect(rpos_url('config/tab/table'));
+
+            return;
+        }
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => $message, 'type' => $type]] + $events, JSON_HEX_TAG | JSON_HEX_AMP));
+        header('HX-Reswap: none');
+        header('Content-Type: text/html; charset=utf-8');
+        echo $body;
     }
 
     /**
@@ -1176,7 +1636,7 @@ class Config extends Trongate
                 $data['rewards'] = Store::rewards($db);
                 break;
             case 'table':
-                $data['tables'] = Store::tables($db);
+                $data += $this->mesa_data($_GET);
                 break;
             case 'clock':
                 $data += $this->clock_data();

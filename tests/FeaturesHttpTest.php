@@ -42,11 +42,13 @@ final class FeaturesHttpTest extends TestCase
             self::cli(['make-shop', $slug, (string) self::$port]);
             // the shop's own switches on (Settings > Time clock, E-wallets, Invoice), a gift card, and Carla with Gift cards
             $pdo = self::pdo($slug);
-            foreach ([\Radiance\TimeClock::SWITCH => '1', \Radiance\Wallets::SWITCH => '1', 'invoice_enable' => '1', 'work_order_enable' => '1', 'rpos_chat_retention_months' => '6'] as $key => $value) {
+            foreach ([\Radiance\TimeClock::SWITCH => '1', \Radiance\Wallets::SWITCH => '1', 'invoice_enable' => '1', 'work_order_enable' => '1', 'rpos_chat_retention_months' => '6', 'dinner_table_enable' => '1'] as $key => $value) {
                 $pdo->prepare('INSERT INTO app_config (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')->execute([$key, $value]);
             }
             $pdo->exec("INSERT INTO giftcards (giftcard_number, value, deleted) VALUES ('GC-0001', 50000, 0)");
             $pdo->exec("INSERT INTO grants (permission_id, person_id, menu_group) VALUES ('giftcards', 3, 'home')");
+            // the owner (2) holds the Kitchen screen; Carla (3) does not (migration 0074 gives the rows to nobody)
+            $pdo->exec("INSERT INTO grants (permission_id, person_id, menu_group) VALUES ('kitchen', 2, 'home')");
         }
         self::$secret = rpos_test_support_key(self::dir(self::$slug));
         @mkdir(self::$repo . '/dev/run/features', 0775, true);
@@ -239,6 +241,8 @@ final class FeaturesHttpTest extends TestCase
             'expenses' => ['pages' => ['expenses', 'expenses_categories'], 'gone' => [['home', $link('expenses')], ['office', $link('expenses_categories')]], 'perms' => ['expenses', 'expenses_categories', 'reports_expenses_categories'], 'tab' => null],
             'supplier_orders' => ['pages' => ['orders', 'orders/low_stock'], 'gone' => [['receivings', 'id="rpos-orders-list"'], ['receivings', 'value="order"'], ['config/tab/general', 'name="rpos_order_lead_days"']], 'perms' => [], 'tab' => null],
             'refer' => ['pages' => ['refer'], 'gone' => [['home/profile', 'rpos-profile-refer-go']], 'perms' => [], 'tab' => null],
+            'tables' => ['pages' => [], 'gone' => [['config', 'config/tab/table"']], 'perms' => [\Radiance\Grants::TABLES_SERVE, \Radiance\Grants::TABLES_VOID], 'tab' => 'table'],
+            'kitchen' => ['pages' => ['kitchen'], 'gone' => [['home', $link('kitchen')]], 'perms' => ['kitchen'], 'tab' => null],
         ];
     }
 
@@ -317,6 +321,36 @@ final class FeaturesHttpTest extends TestCase
         $this->assertStringContainsString('rpos-person-message', self::request($owner, 'GET', 'chat/person/3', [], true)[2]);
     }
 
+    /** The Kitchen's own grant (#392, migration 0074): whoever holds it opens it; Carla, the cashier, does not and is refused (not "not in this shop") */
+    public function test_the_kitchen_needs_its_own_grant_and_sits_on_home(): void
+    {
+        [$owner] = self::owner();
+        [$status, , $body] = self::request($owner, 'GET', 'kitchen');
+        $this->assertSame(200, $status, 'the owner holds it');
+        $this->assertStringNotContainsString('data-rpos-feature-off', $body);
+
+        $jar = sys_get_temp_dir() . '/rpos-features-jar-' . bin2hex(random_bytes(4));
+        [, , $page] = self::request($jar, 'GET', 'login');
+        preg_match('/name="csrf_token" value="([0-9a-f]+)"/', $page, $m);
+        [$status] = self::request($jar, 'POST', 'login/submit', ['username' => 'carla', 'password' => 'cashier-password', 'csrf_token' => $m[1] ?? '']);
+        $this->assertSame(302, $status, 'Carla signed in');
+        [$status, , $body] = self::request($jar, 'GET', 'kitchen');
+        $this->assertSame(403, $status, 'a grant not held: refused');
+        $this->assertStringNotContainsString('data-rpos-feature-off', $body, 'the grant\'s refusal, not the feature\'s');
+        [, , $home] = self::request($jar, 'GET', 'home');
+        $this->assertStringNotContainsString('/' . self::$slug . '/kitchen"', $home, 'no Kitchen on her menu');
+        // on Home for the one who holds it; never on the Office menu
+        $this->assertStringContainsString('/' . self::$slug . '/kitchen"', self::request($owner, 'GET', 'home')[2]);
+        // Office's own page lists the Office modules: Kitchen is where Gift cards (also Home's) is, not among its tiles
+        $office = self::request($owner, 'GET', 'office')[2];
+        $this->assertSame(str_contains($office, '/' . self::$slug . '/giftcards"'), str_contains($office, '/' . self::$slug . '/kitchen"'), 'Kitchen is a Home module, as Gift cards is');
+        // the feature's own page comes first while it is off
+        self::off(['kitchen']);
+        [$status, , $body] = self::request($jar, 'GET', 'kitchen');
+        $this->assertSame(403, $status);
+        $this->assertStringContainsString('data-rpos-feature-off="kitchen"', $body);
+    }
+
     public function test_nothing_is_deleted_and_the_shops_own_switches_come_back_when_it_is_on_again(): void
     {
         [$owner, $csrf] = self::owner();
@@ -327,7 +361,7 @@ final class FeaturesHttpTest extends TestCase
 
         // every Settings page as the owner sees it: none of the three tabs, and a General save keeps the hidden fields
         [, , $settings] = self::request($owner, 'GET', 'config');
-        foreach (['clock', 'ewallets', 'invoice'] as $tab) {
+        foreach (['clock', 'ewallets', 'invoice', 'table'] as $tab) {
             $this->assertStringNotContainsString('config/tab/' . $tab . '"', $settings, $tab);
         }
         // the hidden fields posted all the same (an old page, a device): never read
@@ -490,7 +524,7 @@ final class FeaturesHttpTest extends TestCase
             $this->assertSame('1', self::setting($id === 'time_clock' ? \Radiance\TimeClock::SWITCH : ($id === 'ewallets' ? \Radiance\Wallets::SWITCH : 'invoice_enable')), $id . ': never saved');
         }
         // a push that changes a feature's table: refused with its entry, nothing applied
-        foreach (['giftcards' => 'giftcards', 'expenses' => 'expenses', 'item_kits' => 'rpos_kits', 'supplier_orders' => 'rpos_orders', 'ewallets' => 'rpos_wallet_entries'] as $id => $table) {
+        foreach (['giftcards' => 'giftcards', 'expenses' => 'expenses', 'item_kits' => 'rpos_kits', 'supplier_orders' => 'rpos_orders', 'ewallets' => 'rpos_wallet_entries', 'tables' => 'dinner_tables'] as $id => $table) {
             self::off([$id]);
             [$status, $r] = $push(['tbl' => $table] + $entry);
             $refused([$status, $r], $id, 'a push to ' . $table);

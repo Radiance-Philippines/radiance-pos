@@ -16,6 +16,15 @@ final class Grants
     public const SHOP_SALES = 'reports_sales_all';
 
     /**
+     * Tables (#392, docs/KITCHEN.md section 3.6; migrations/0074): "Serve tables" opens, adds to, sends, moves, merges,
+     * splits and closes a table's order, and "Void sent items" cancels an order or a line already sent to the kitchen. Both
+     * are permissions of the Sales module (the Register's), given on top of `sales` (Employee_rules::NEEDS), and offered
+     * while the shop uses tables (its Table switch on, and the admin's `tables` feature, core/Features).
+     */
+    public const TABLES_SERVE = 'tables_serve';
+    public const TABLES_VOID = 'tables_void';
+
+    /**
      * Where each module shows (owner, 2026-10-31, #177: "Automatic", the same for everyone): the everyday screens on
      * Home, the shop's own running in Office; Home itself on both; a module not listed here where its grant says. The
      * menus place a module by this, never by a grant's stored menu_group (owner, 2026-11-09: Expense types showed on
@@ -30,6 +39,8 @@ final class Grants
         'suppliers' => 'home', 'receivings' => 'home', 'expenses' => 'home', 'messages' => 'home',
         'reports' => 'both', 'employees' => 'office', 'config' => 'office', 'taxes' => 'office', 'notices' => 'office',
         'expenses_categories' => 'office', 'attributes' => 'office',
+        // the Kitchen screen (#392): an operational screen, so Home, like the Register; a kitchen-only person lands on it
+        'kitchen' => 'home',
     ];
 
     /**

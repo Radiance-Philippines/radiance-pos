@@ -63,6 +63,7 @@
 #rpos .rpos-module-tile-sales { --mt-a: #34d399; --mt-b: #059669; --mt-glow: #05966959; }                /* emerald */
 #rpos .rpos-module-tile-employees { --mt-a: #818cf8; --mt-b: #4f46e5; --mt-glow: #4f46e559; }            /* indigo */
 #rpos .rpos-module-tile-giftcards { --mt-a: #f472b6; --mt-b: #db2777; --mt-glow: #db277759; }            /* pink */
+#rpos .rpos-module-tile-kitchen { --mt-a: #fb7a2c; --mt-b: #c2410c; --mt-glow: #c2410c59; }               /* deep orange: the kitchen (#392) */
 #rpos .rpos-module-tile-notices { --mt-a: #fb7185; --mt-b: #e11d48; --mt-glow: #e11d4859; }              /* rose */
 #rpos .rpos-module-tile-taxes { --mt-a: #facc15; --mt-b: #ca8a04; --mt-glow: #ca8a0459; }                /* yellow */
 #rpos .rpos-module-tile-attributes { --mt-a: #e879f9; --mt-b: #c026d3; --mt-glow: #c026d359; }           /* fuchsia */
@@ -93,6 +94,7 @@
 #rpos[data-mode=dark] .rpos-module-tile-sales { --mt-a: #34d399; --mt-b: #6ee7b7; }
 #rpos[data-mode=dark] .rpos-module-tile-employees { --mt-a: #818cf8; --mt-b: #a5b4fc; }
 #rpos[data-mode=dark] .rpos-module-tile-giftcards { --mt-a: #f472b6; --mt-b: #f9a8d4; }
+#rpos[data-mode=dark] .rpos-module-tile-kitchen { --mt-a: #fb7a2c; --mt-b: #fed7aa; }
 #rpos[data-mode=dark] .rpos-module-tile-notices { --mt-a: #fb7185; --mt-b: #fda4af; }
 #rpos[data-mode=dark] .rpos-module-tile-taxes { --mt-a: #facc15; --mt-b: #fde047; }
 #rpos[data-mode=dark] .rpos-module-tile-attributes { --mt-a: #e879f9; --mt-b: #f0abfc; }

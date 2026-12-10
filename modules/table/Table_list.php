@@ -23,6 +23,8 @@ final class Table_list
     /** @var callable|null */
     private $prepare;
     private bool $selectable;
+    /** a phone card is the name and one scan line (card_line), its actions in a bottom sheet (ts/rpos-table.ts) */
+    private bool $compact_cards;
     private string $no_rows;
     /** the request narrows the list (a filter, a tab, dates, a branch): empty means "nothing matches", never "none yet" */
     private bool $filtered;
@@ -49,6 +51,7 @@ final class Table_list
         $this->card_line = $definition['card_line'] ?? null;
         $this->prepare = $definition['prepare'] ?? null;
         $this->selectable = (bool) ($definition['selectable'] ?? true);
+        $this->compact_cards = (bool) ($definition['compact_cards'] ?? false);
         $this->no_rows = (string) ($definition['no_rows'] ?? '');
         $this->filtered = (bool) ($definition['filtered'] ?? false);
         $this->next = (string) ($definition['next'] ?? '');
@@ -396,7 +399,7 @@ final class Table_list
     <div class="fixed-table-container" style="padding-bottom: 0px;">
         <div class="fixed-table-body">
             <?= self::loading_overlay() ?>
-            <table id="<?= $id ?>-grid" class="table-striped table-bordered table table-hover" data-rpos-grid>
+            <table id="<?= $id ?>-grid" class="table-striped table-bordered table table-hover" data-rpos-grid<?= $this->compact_cards ? ' data-rpos-compact' : '' ?>>
                 <thead>
                     <tr>
                         <?php if ($this->selectable) : ?>
