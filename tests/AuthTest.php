@@ -173,4 +173,15 @@ final class AuthTest extends TestCase
         $this->assertSame(0, $db->reads, 'the employee is not even looked up when reCAPTCHA fails');
         $this->assertSame([Auth::OK, 3], Auth::attempt($db, 'cashier', 'secret', fn (string $r) => $r === 'ok', 'ok'));
     }
+
+    public function test_the_timing_hash_is_made_like_a_real_password_and_matches_nothing(): void
+    {
+        $hash = Auth::timing_hash();
+        $this->assertSame(password_get_info(password_hash('x', PASSWORD_DEFAULT))['algo'], password_get_info($hash)['algo'], 'made as real passwords are');
+        $this->assertFalse(password_needs_rehash($hash, PASSWORD_DEFAULT), 'at the cost real passwords have, so it takes as long');
+        $this->assertSame($hash, Auth::timing_hash(), 'made once');
+        foreach (['', 'password', 'admin', bin2hex(random_bytes(8))] as $guess) {
+            $this->assertFalse(password_verify($guess, $hash));
+        }
+    }
 }
