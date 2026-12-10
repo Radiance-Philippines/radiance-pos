@@ -1,0 +1,57 @@
+# radiance-pos as a TESTING deployment on Vercel (a container function; Vercel builds this file on every push).
+# One shop, "test", at https://<deployment>/test/: built here once with the demo pharmacy's data (tools/seed-demo.php),
+# then copied fresh into /tmp at every start. Vercel scales a container to zero (30 s idle on a preview, 5 min on
+# production), so whatever testers change is gone after that: this is a test bench, never a shop.
+# RPOS_STAGING=1: no mail, Mailchimp or other outside call leaves it (core/Staging).
+#
+# Settings (Vercel > Project > Settings > Environment Variables):
+#   RPOS_TEST_PASSWORD   required: every sign-in of the test shop gets this password at start
+#   RPOS_TEST_BASE_URL   optional: the shop's address, e.g. https://pos-test.example.com/test/ (default: the
+#                        deployment's own branch URL, https://$VERCEL_BRANCH_URL/test/)
+#
+# Locally (Docker):  docker build -f Dockerfile.vercel -t radiance-pos-test .
+#                    docker run -p 8080:80 -e RPOS_TEST_PASSWORD=... -e RPOS_TEST_BASE_URL=http://localhost:8080/test/ radiance-pos-test
+
+# ---- the browser code: ts/ -> public/js (tsc strict, then esbuild minified, as the release ships it)
+FROM node:24-bookworm-slim AS js
+WORKDIR /src
+COPY package.json package-lock.json tsconfig.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
+COPY ts ts
+COPY tools/build-js.sh tools/build-js.sh
+RUN mkdir -p public/js && bash tools/build-js.sh --check && OUT=/out/js MINIFY=1 bash tools/build-js.sh
+
+# ---- the report engine (reports/, Rust): bin/rpos-report
+FROM rust:1-slim-bookworm AS report
+WORKDIR /src
+COPY reports reports
+RUN cargo build --locked --release --manifest-path reports/Cargo.toml \
+    && install -m 0755 reports/target/release/rpos-report /out-rpos-report
+
+# ---- the app: PHP 8.5 with the extensions the code uses
+FROM php:8.5-cli-trixie
+COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
+RUN install-php-extensions intl gd zip exif bcmath pcntl \
+    && printf 'memory_limit=512M\nupload_max_filesize=20M\npost_max_size=24M\nexpose_php=Off\n' > /usr/local/etc/php/conf.d/rpos.ini
+WORKDIR /app
+COPY . .
+COPY --from=js /out/js/ public/js/
+COPY --from=report /out-rpos-report bin/rpos-report
+
+# the release's one-time steps (as .github/workflows/deploy.yml), then the test shop, seeded with two weeks of the demo
+# pharmacy's days (tools/seed-demo.php lives them through the app's own code); its folder and the live streams' locks
+# live under /tmp at run time, the only place a container may write
+ARG RPOS_TEST_SEED_DAYS=14
+RUN php tools/vat-exempt-index.php \
+    && rm -rf dev/tenants/test dev/run \
+    && php tools/seed-demo.php --build dev/tenants/test --start "$(date -u -d "-${RPOS_TEST_SEED_DAYS} days" +%F)" --yes \
+    && php tools/seed-demo.php --check --file dev/tenants/test/pos.sqlite \
+    && mkdir -p /srv/rpos-test && cp -a dev/tenants/test/. /srv/rpos-test/ \
+    && rm -rf dev/tenants/test \
+    && ln -s /tmp/rpos/test dev/tenants/test \
+    && ln -s /tmp/rpos/run dev/run \
+    && chmod +x deploy/vercel/start.sh
+
+ENV PHP_CLI_SERVER_WORKERS=8
+EXPOSE 80
+CMD ["deploy/vercel/start.sh"]

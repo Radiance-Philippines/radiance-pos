@@ -41,3 +41,4 @@ dev/site/
 /public/js/.htaccess
 /public/images/.htaccess
 /public/fonts/.htaccess
+.vercel
