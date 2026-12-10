@@ -150,7 +150,7 @@ INSERT INTO "dinner_tables" ("dinner_table_id", "name", "status", "deleted") VAL
 
 -- employees: 2 row(s)
 INSERT INTO "employees" ("username", "password", "person_id", "deleted", "hash_version", "language", "language_code") VALUES ('super', '!sso-only', 1, 0, 2, '', '');
-INSERT INTO "employees" ("username", "password", "person_id", "deleted", "hash_version", "language", "language_code") VALUES ('admin', '$2y$10$CwLO8M/nrZDq6y6brmc57un06MjVLQMrohJvMT.dCWprjx0binY5a', 2, 0, 2, '', '');
+INSERT INTO "employees" ("username", "password", "person_id", "deleted", "hash_version", "language", "language_code") VALUES ('admin', '!set-at-creation', 2, 0, 2, '', '');
 
 -- grants: 78 row(s)
 INSERT INTO "grants" ("permission_id", "person_id", "menu_group") VALUES ('attributes', 1, 'office');

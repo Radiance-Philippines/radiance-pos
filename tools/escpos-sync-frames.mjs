@@ -9,8 +9,11 @@
 // the feed ended (a direct print) and after the page's own animation (no printer) must be the same pixels.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import { cliPath } from './cli-path.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PWCORE);
-const [, , port, root, out] = process.argv;
+const [, , port, rootArg, outArg] = process.argv;
+const root = cliPath(rootArg, 'root');
+const out = cliPath(outArg, 'outdir');
 fs.mkdirSync(out, { recursive: true });
 const ids = JSON.parse(fs.readFileSync(`${root}/dev/tenants/proof-en/ids.json`, 'utf8'));
 const base = `http://127.0.0.1:${port}/proof-en/`;

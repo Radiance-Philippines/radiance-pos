@@ -568,7 +568,9 @@ class Validation_model extends Model {
      * @return void
      */
     public function load_validation_language(string $lang): void {
-        $path = APPPATH . 'modules/validation/language/' . $lang . '/validation_errors.php';
+        $known = array_map('basename', glob(APPPATH . 'modules/validation/language/*', GLOB_ONLYDIR) ?: []);
+        $lang = in_array($lang, $known, true) ? $lang : 'en';
+        $path = APPPATH . 'modules/validation/language/' . basename($lang) . '/validation_errors.php';
         
         if (!file_exists($path)) {
             $path = APPPATH . 'modules/validation/language/en/validation_errors.php';

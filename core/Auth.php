@@ -36,6 +36,33 @@ final class Auth
     private static ?string $how = null;
     /** @var int the minutes Radiance ID said to wait (LIMITED) */
     private static int $wait = 0;
+    /** @var string|null timing_hash() once made or read in this request */
+    private static ?string $timing_hash = null;
+
+    /**
+     * A hash of a random value nobody kept, made the way real passwords are (PASSWORD_DEFAULT, the same cost), never a
+     * credential: password_verify() against it only spends the time of a real check, so an unknown name, a refused name
+     * or a missing hash answers as slowly as a wrong password. Made once per shop and kept in its cache folder (one
+     * hash's time on the first use), made again when PHP's default cost changes; no hash is written in the code.
+     */
+    public static function timing_hash(): string
+    {
+        if (self::$timing_hash !== null && !password_needs_rehash(self::$timing_hash, PASSWORD_DEFAULT)) {
+            return self::$timing_hash;
+        }
+        $file = defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR . '/cache/timing-hash' : null;
+        $kept = $file !== null && is_file($file) ? trim((string) @file_get_contents($file)) : '';
+        if ($kept !== '' && password_get_info($kept)['algo'] !== null && !password_needs_rehash($kept, PASSWORD_DEFAULT)) {
+            return self::$timing_hash = $kept;
+        }
+        $made = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+        if ($file !== null && is_dir(dirname($file)) && @file_put_contents($file . '.tmp', $made, LOCK_EX) !== false) {
+            @chmod($file . '.tmp', 0600);
+            @rename($file . '.tmp', $file);
+        }
+
+        return self::$timing_hash = $made;
+    }
 
     /** The minutes to wait after a LIMITED refusal (Radiance ID's `retry_after`, at most 15) */
     public static function wait(): int
@@ -79,7 +106,7 @@ final class Auth
         if (RadianceIdDecide::plan($db) === RadianceIdDecide::PLAN_RETIRED) {
             Lang::load('rpos_iam');
             if (Support::is_name($username) || AccessKey::is_name($username)) {
-                password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy');
+                password_verify($password, self::timing_hash());
 
                 return [self::BAD_LOGIN, 0];
             }
@@ -98,7 +125,7 @@ final class Auth
         $person_id = $row === null ? 0 : (int) $row['person_id'];
         $version = $row !== null && in_array((int) $row['hash_version'], [1, 2, 3], true) ? (int) $row['hash_version'] : null; // as it is before any upgrade below
         if ($row === null) {
-            password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy'); // a real bcrypt hash of a random value: an unknown name takes as long as a wrong password
+            password_verify($password, self::timing_hash()); // a real bcrypt hash of a random value: an unknown name takes as long as a wrong password
         }
         $local = $row !== null && self::matches($row, $password); // the shop's own check ALWAYS runs
         // P2 (#360): at a shop whose RADIANCE_ID is decide, Radiance ID is asked too and the table of core/RadianceIdDecide

@@ -273,14 +273,14 @@ final class DeployedConfig
     /** One log line per file and version, and not again on the next request (a marker under run/cache) */
     private static function say(string $file, string $signature, string $line): void
     {
-        $id = sha1($file . '|' . $signature);
+        $id = hash('sha256', $file . '|' . $signature);
         if (isset(self::$said[$id])) {
             return;
         }
         self::$said[$id] = true;
         $dir = self::marker_dir($file);
         if ($dir !== null) {
-            $path = $dir . '/dcfg-' . sha1($file);
+            $path = $dir . '/dcfg-' . hash('sha256', $file);
             if (@file_get_contents($path) === $signature) {
                 return;
             }

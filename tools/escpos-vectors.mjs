@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { cliPath } from './cli-path.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -81,8 +82,8 @@ export function documentVectors(pages, escpos) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '--documents') {
-    const pages = JSON.parse(fs.readFileSync(process.argv[3], 'utf8')).pages;
-    const out = process.argv[4] || path.join(root, 'tests/escpos/escpos_document_vectors.json');
+    const pages = JSON.parse(fs.readFileSync(cliPath(process.argv[3], 'pages json'), 'utf8')).pages;
+    const out = cliPath(process.argv[4] || path.join(root, 'tests/escpos/escpos_document_vectors.json'), 'out');
     const v = documentVectors(pages, load());
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, JSON.stringify(v));
@@ -90,8 +91,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '-
     process.exit(0);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '--documents-bin') {
-    const pages = JSON.parse(fs.readFileSync(process.argv[3], 'utf8')).pages.filter((p) => p.lang === 'en-US');
-    const dir = process.argv[4];
+    const pages = JSON.parse(fs.readFileSync(cliPath(process.argv[3], 'pages json'), 'utf8')).pages.filter((p) => p.lang === 'en-US');
+    const dir = cliPath(process.argv[4], 'bin dir');
     fs.mkdirSync(dir, { recursive: true });
     const pick = { 'x-reading': 'x_reading-2026-11-17', 'z-reading': 'z_reading-2', 'cashup-slip': 'cashup-91', 'ewallet-slip': 'ewallet-106' };
     const escpos = load();
@@ -110,11 +111,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         console.error('usage: node tools/escpos-vectors.mjs <p310.json> [out.json | --bin <dir>]');
         process.exit(2);
     }
-    const p310 = JSON.parse(fs.readFileSync(input, 'utf8'));
+    const p310 = JSON.parse(fs.readFileSync(cliPath(input, 'p310.json'), 'utf8'));
     const escpos = load();
     if (second === '--bin') {
         // one default, one BIR and one voided receipt, en-US, 58 mm, with the cut
-        fs.mkdirSync(third, { recursive: true });
+        const binDir = cliPath(third, 'bin dir');
+        fs.mkdirSync(binDir, { recursive: true });
         const all = receipts(p310).filter((r) => r.language === 'en-US');
         const pick = {
             default: all.find((r) => r.template === 'receipt_default' && !r.voided && r.blocks.length > 20),
@@ -122,12 +124,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
             void: all.find((r) => r.voided && r.template === 'receipt_default')
         };
         for (const [name, r] of Object.entries(pick)) {
-            const file = path.join(third, `receipt-${name}-58mm.bin`);
+            const file = path.join(binDir, `receipt-${name}-58mm.bin`);
             fs.writeFileSync(file, escpos.encode(r.blocks, { paper: 58, cut: true }));
             console.log(file, `(case ${r.case}, ${r.template}${r.voided ? ', voided' : ''})`);
         }
     } else {
-        const out = second || path.join(root, 'tests/escpos/escpos_vectors.json');
+        const out = cliPath(second || path.join(root, 'tests/escpos/escpos_vectors.json'), 'out');
         const v = vectors(p310, escpos);
         fs.mkdirSync(path.dirname(out), { recursive: true });
         fs.writeFileSync(out, JSON.stringify(v));

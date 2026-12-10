@@ -18,7 +18,7 @@ nice -n 10 npx esbuild kit/entry.mjs --bundle --minify --format=iife --platform=
 	--alias:onnxruntime-web=onnxruntime-web/wasm --legal-comments=eof --outfile=out/rpos-ocr.min.js --log-level=warning
 B=https://huggingface.co/snowfluke/ppu-paddle-ocr-models/resolve/main
 for p in detection/ort/PP-OCRv6_tiny_det.ort recognition/ort/PP-OCRv6_tiny_rec.ort recognition/ppocrv6_tiny_dict.txt; do
-	[ -s "models/$(basename "$p")" ] || curl -sSfL -o "models/$(basename "$p")" "$B/$p"
+	[ -s "models/$(basename "$p")" ] || curl --proto '=https' --proto-redir '=https' -sSfL -o "models/$(basename "$p")" "$B/$p"
 	cp "models/$(basename "$p")" out/site/
 done
 cp node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm out/site/

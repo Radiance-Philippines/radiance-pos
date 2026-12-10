@@ -11,8 +11,11 @@
 // in the page itself, checks that no word of the printed page is lost, and writes {name, lang, kind, blocks}
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import { cliPath } from './cli-path.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PWCORE);
-const [, , port, root, out] = process.argv;
+const [, , port, rootArg, outArg] = process.argv;
+const root = cliPath(rootArg, 'root');
+const out = cliPath(outArg, 'outdir');
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] });
 const results = [];
 let bad = 0;

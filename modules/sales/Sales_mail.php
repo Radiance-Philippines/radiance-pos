@@ -162,7 +162,9 @@ final class Sales_mail
         $port = (int) $this->settings['smtp_port'];
         $timeout = max(1, (int) ($this->settings['smtp_timeout'] ?? 5));
         $crypto = (string) ($this->settings['smtp_crypto'] ?? '');
-        $socket = @stream_socket_client(($crypto === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $port, $errno, $error, $timeout);
+        // TLS 1.2 or 1.3 only, the server's certificate checked (SSL on connect and STARTTLS alike)
+        $tls = stream_context_create(['ssl' => ['crypto_method' => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT, 'verify_peer' => true, 'verify_peer_name' => true]]);
+        $socket = @stream_socket_client(($crypto === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $port, $errno, $error, $timeout, STREAM_CLIENT_CONNECT, $tls);
         if ($socket === false) {
             error_log('radiance-pos mail: ' . $error);
 
@@ -186,7 +188,7 @@ final class Sales_mail
         $me = gethostname() ?: 'localhost';
         $ok = $say(null, 220) && $say('EHLO ' . $me, 250);
         if ($ok && $crypto === 'tls') {
-            $ok = $say('STARTTLS', 220) && stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT) && $say('EHLO ' . $me, 250);
+            $ok = $say('STARTTLS', 220) && stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT) && $say('EHLO ' . $me, 250);
         }
         if ($ok && ($this->settings['smtp_user'] ?? '') !== '') {
             $ok = $say('AUTH LOGIN', 334) && $say(base64_encode((string) $this->settings['smtp_user']), 334) && $say(base64_encode((string) $this->settings['smtp_pass']), 235);

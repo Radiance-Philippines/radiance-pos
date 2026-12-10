@@ -55,7 +55,7 @@ final class RadianceIdRetired
             error_log('radiance-pos: Radiance ID check at a retired shop failed (' . get_class($e) . ')'); // never a message: it could carry a value
         }
         if ($call['refuse']) {
-            password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy'); // a password too long to seal: a wrong one's time
+            password_verify($password, Auth::timing_hash()); // a password too long to seal: a wrong one's time
             return [self::REFUSED, 0, null, 0];
         }
         $got = $call['decision'];
@@ -225,7 +225,7 @@ final class RadianceIdRetired
             }
             $rows = RadianceIdCache::by_username($db, trim($username));
             if ($rows === []) {
-                password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy'); // an unknown name takes as long as a wrong password
+                password_verify($password, Auth::timing_hash()); // an unknown name takes as long as a wrong password
                 RadianceIdCache::wrong_try($db, $username, $address, $now);
 
                 return [self::REFUSED, 0, null, 0];
@@ -251,7 +251,7 @@ final class RadianceIdRetired
             }
             $right = RadianceIdCache::verify($kind, $secrets['hash'], $password);
             if ($kind === null) {
-                password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy'); // no password: the time of a check is spent
+                password_verify($password, Auth::timing_hash()); // no password: the time of a check is spent
             }
             $secrets = ['hash' => null, 'totp' => null];
             if (!$right) {

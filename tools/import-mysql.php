@@ -597,13 +597,13 @@ function rpos_compare_multiset(PDO $my, PDO $lite, string $t, array $tmap, array
         foreach ($cols as $i => $c) {
             $want[] = rpos_expected_value($tmap['columns'][$c], $row[$i]);
         }
-        $key = md5(serialize($want));
+        $key = hash('sha256', serialize($want));
         $seen[$key] = ($seen[$key] ?? 0) + 1;
         $sample[$key] ??= $row;
         $n++;
     }
     foreach (rpos_sqlite_stream($lite->query('SELECT ' . rpos_cols_sql($cols) . ' FROM ' . rpos_qi($t))) as $row) {
-        $key = md5(serialize($row));
+        $key = hash('sha256', serialize($row));
         $seen[$key] = ($seen[$key] ?? 0) - 1;
         $sample[$key] ??= $row;
     }

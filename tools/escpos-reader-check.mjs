@@ -15,6 +15,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { cliPath } from './cli-path.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [, , input] = process.argv;
@@ -23,7 +24,7 @@ if (!input || !process.env.CHROME || !process.env.PWCORE) {
     process.exit(2);
 }
 const { chromium } = createRequire(import.meta.url)(process.env.PWCORE);
-const dump = JSON.parse(fs.readFileSync(input, 'utf8'));
+const dump = JSON.parse(fs.readFileSync(cliPath(input, 'p310_html.json'), 'utf8'));
 const script = fs.readFileSync(path.join(root, 'public/js/rpos-escpos.js'), 'utf8');
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] });
