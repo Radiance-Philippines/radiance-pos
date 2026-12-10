@@ -148,6 +148,12 @@ final class Receiving
                 $valid = false;
             }
         }
+        // a cost or SRP below zero would be written onto the item (save()), and a pack of no units or fewer is no pack;
+        // a discount below zero would raise the line instead (Aikido: Improper Input Validation)
+        if (($cost !== null && $cost->sign() < 0) || ($srp !== null && $srp->sign() < 0) || $receiving_quantity->sign() <= 0
+            || ($discount !== null && $discount->sign() < 0)) {
+            $valid = false;
+        }
         if ($valid && isset($this->cart[$line])) {
             $item = &$this->cart[$line];
             $item['description'] = (string) ($post['description'] ?? '');

@@ -106,6 +106,22 @@ final class ReceivingsStoreTest extends TestCase
         return array_map('intval', array_column($this->db->select('SELECT location_id, quantity FROM {item_quantities} WHERE item_id = :id ORDER BY location_id', ['id' => $item_id]), 'quantity', 'location_id'));
     }
 
+    /** Aikido (Improper Input Validation): a cost or SRP below zero was written onto the item when the receiving saved */
+    public function test_a_line_takes_no_negative_cost_srp_or_discount_nor_an_empty_pack(): void
+    {
+        $r = $this->engine();
+        $r->select_supplier('3');
+        $r->add('1');
+        $line = ['cost' => '5.00', 'srp' => '8.00', 'quantity' => '2', 'receiving_quantity' => '10', 'description' => '', 'serialnumber' => '', 'exp_date' => ''];
+        foreach ([['cost' => '-5.00'], ['srp' => '-0.01'], ['receiving_quantity' => '0'], ['discount' => '-1']] as $bad) {
+            $page = $r->edit_item(1, $bad + $line);
+            $this->assertSame('receivings_error_editing_item', $page['error']['key'] ?? null, json_encode($bad));
+        }
+        $page = $r->edit_item(1, $line);
+        $this->assertArrayNotHasKey('error', $page);
+        $this->assertSame('₱160.00', $page['display']['total'], 'the line as last typed right: 2 x 10 x 8');
+    }
+
     public function test_finish_saves_the_lines_the_stock_the_new_srp_the_links_and_the_notices(): void
     {
         $r = $this->engine();

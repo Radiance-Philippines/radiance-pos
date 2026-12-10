@@ -348,7 +348,7 @@ class Core {
                         
                         // Post-Sanitization Path Validation
                         $real_modules_path = realpath('../modules/');
-                        if (strpos($asset_path, $real_modules_path) !== 0) {
+                        if (!self::is_inside($asset_path, $real_modules_path)) {
                             http_response_code(403);
                             die('Access denied: path outside modules directory');
                         }
@@ -548,7 +548,7 @@ class Core {
         $real_path = realpath($path);
 
         // Security Guard: Check if path exists and is within the allowed base directory
-        if ((!$real_path || !str_starts_with($real_path, $real_base_dir)) && !$is_child_module) {
+        if ((!$real_path || !self::is_inside($real_path, $real_base_dir)) && !$is_child_module) {
             
             // Priority 2: Standard resolution failed, attempt parent-child translation
             $real_path = $this->sanitize_file_path($path, $base_dir, true);
@@ -563,13 +563,26 @@ class Core {
             }
 
             // Final Security Verification: Ensure the child path is valid and within bounds
-            if (!$real_path || !str_starts_with($real_path, $real_base_dir)) {
+            if (!$real_path || !self::is_inside($real_path, $real_base_dir)) {
                 http_response_code(404);
                 throw new Exception('Invalid file path or directory traversal detected.');
             }
         }
 
         return $real_path;
+    }
+
+    /**
+     * Whether a resolved path is inside a resolved directory: a whole directory name must match, so "../vendor-old"
+     * is not inside "../vendor" (a plain prefix test let a sibling directory with the same start through)
+     */
+    private static function is_inside(string $real_path, string|false $real_base_dir): bool {
+        if ($real_base_dir === false || $real_base_dir === '') {
+            return false;
+        }
+        $base = rtrim($real_base_dir, '/\\') . DIRECTORY_SEPARATOR;
+
+        return str_starts_with($real_path . DIRECTORY_SEPARATOR, $base);
     }
 
 }

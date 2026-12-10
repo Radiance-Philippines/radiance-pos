@@ -494,6 +494,14 @@ final class BirMachinesTest extends TestCase
 
         // printed: the first print is the Z's own, every later one says REPRINT; the Z-counter never moves for it
         $print = fn (): string => $this->page('z_reading', ['now' => '2026-07-03 08:00:00'])->print_html($this->page('z_reading')->inputs(['machine' => (string) $m, 'z' => (string) $z1]));
+        // a link from another site (CSRF, Aikido) neither is nor uses up the first print: it shows REPRINT, records nothing
+        $_SERVER['HTTP_SEC_FETCH_SITE'] = 'cross-site';
+        try {
+            $this->assertStringContainsString('REPRINT', $print());
+        } finally {
+            unset($_SERVER['HTTP_SEC_FETCH_SITE']);
+        }
+        $this->assertNull($this->machines()->z($z1)['printed_at']);
         $this->assertStringNotContainsString('REPRINT', $print());
         $this->assertStringContainsString('REPRINT 07/03/2026 08:00 AM', $print());
         $this->assertSame(2, $this->machines()->get($m)['z_count']);

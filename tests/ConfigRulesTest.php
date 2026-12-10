@@ -372,6 +372,8 @@ final class ConfigRulesTest extends TestCase
 
     public function test_mailchimp_values_are_encrypted_even_when_empty(): void
     {
+        $this->assertSame('', Rules::masked_secret(''), 'no key: nothing to show');
+        $this->assertSame('••••••••••••us21', Rules::masked_secret(str_repeat('k', 32) . '-us21'), 'read-only: that a key is set, never the key');
         $r = Rules::mailchimp(['mailchimp_api_key' => '', 'mailchimp_list_id' => 'abc'], self::CI3_KEY);
         $this->assertSame('', Crypt::decrypt($r['values']['mailchimp_api_key'], self::CI3_KEY));
         $this->assertSame('abc', Crypt::decrypt($r['values']['mailchimp_list_id'], self::CI3_KEY));
