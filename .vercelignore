@@ -1,0 +1,27 @@
+# vercel deploy: the same as .dockerignore (Dockerfile.vercel is built from what is uploaded)
+.git
+.claude
+.flow
+node_modules
+tools/ocr/node_modules
+reports/target
+bin
+tests
+docs
+dev/tenants/*/.env
+dev/tenants/*/pos.sqlite*
+dev/tenants/*/sessions
+dev/tenants/*/cache
+dev/tenants/*/logs
+dev/tenants/*/uploads
+dev/tenants/*/backups
+dev/tenants/*/chat_files
+dev/tenants/*/supplier_papers
+dev/tenants/*/mail-capture
+dev/tenants/*/support-sso-dev.*
+dev/tenants/*/support-nonces
+dev/run
+dev/site
+.env
+.env.*
+public/js/rpos*.js
