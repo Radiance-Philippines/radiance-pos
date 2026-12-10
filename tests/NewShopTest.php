@@ -90,6 +90,7 @@ final class NewShopTest extends TestCase
         $env = (string) file_get_contents($tenant . '/.env');
         $this->assertStringContainsString("BASE_URL=https://posv3.radianceph.com/bagong-botika/\nENV=live\nDB_DRIVER=sqlite\n", $env);
         $this->assertStringContainsString("\nLIVE_HUB=on\n", $env);
+        $this->assertStringContainsString("\nRADIANCE_ID=retired\n", $env); // owner 2026-12-01: new shops start retired
         $this->assertMatchesRegularExpression('/\nENCRYPTION_KEY=[0-9a-f]{64}\n/', $env);
 
         $db = new PDO('sqlite:' . $tenant . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
