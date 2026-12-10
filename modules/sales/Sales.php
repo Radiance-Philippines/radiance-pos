@@ -8,6 +8,7 @@ require_once __DIR__ . '/Sales_edit.php';
 require_once __DIR__ . '/Sales_print.php';
 require_once __DIR__ . '/Sales_mail.php';
 require_once __DIR__ . '/Sales_receipt.php';
+require_once __DIR__ . '/Sales_send.php';
 require_once __DIR__ . '/Sales_tiles.php';
 require_once __DIR__ . '/../reports/bir/Bir_device.php';
 require_once __DIR__ . '/../reports/bir/Bir_shop.php';
@@ -109,7 +110,7 @@ class Sales extends Trongate
     private const CASH_FLASH = 'rpos_cash_open_flash';
 
     /** the suspended sales every cashier sees and resumes (#218): quotes and work orders, as the customer comes back to anyone */
-    private const SHARED_HOLDS = [SaveRows::SALE_TYPE_WORK_ORDER, SaveRows::SALE_TYPE_QUOTE];
+    private const SHARED_HOLDS = Sales_send::SHARED_HOLDS;
 
     private Db $db;
     private SqliteStore $store;
@@ -1112,15 +1113,13 @@ class Sales extends Trongate
      */
     private function own_sales_only(): ?int
     {
-        return Grants::shop_sales($this->db, $this->person_id) ? null : $this->person_id;
+        return Sales_send::own_sales_only($this->db, $this->person_id);
     }
 
     /** A sale this person may open in Daily Sales' Update dialog: any, or with own_sales_only() one they rang up */
     private function may_open_sale(int $sale_id): bool
     {
-        $own = $this->own_sales_only();
-
-        return $own === null || (int) ($this->db->value('SELECT employee_id FROM {sales} WHERE sale_id = :id', ['id' => $sale_id]) ?? 0) === $own;
+        return Sales_send::may_open_sale($this->db, $this->person_id, $sale_id);
     }
 
     /**
@@ -1139,15 +1138,13 @@ class Sales extends Trongate
      */
     private function own_holds_only(): ?int
     {
-        return Grants::has_module($this->db, $this->person_id, 'employees') ? null : $this->person_id;
+        return Sales_send::own_holds_only($this->db, $this->person_id);
     }
 
     /** Whether this person may resume a suspended sale (its sales row): a quote or work order anyone, a plain hold own_holds_only() */
     private function may_resume(array $sale): bool
     {
-        $own = $this->own_holds_only();
-
-        return $own === null || in_array((int) $sale['sale_type'], self::SHARED_HOLDS, true) || (int) $sale['employee_id'] === $own;
+        return Sales_send::may_resume($this->db, $this->person_id, $sale);
     }
 
     /**
@@ -1157,7 +1154,7 @@ class Sales extends Trongate
      */
     private function held_by_another(?array $sale): bool
     {
-        return $sale !== null && (int) $sale['sale_status'] === SaveRows::SUSPENDED && !$this->may_resume($sale);
+        return Sales_send::held_by_another($this->db, $this->person_id, $sale);
     }
 
     /** The words refusing another cashier's held sale on $path (#219: return, receipt, invoice, email, update), logged */
@@ -1880,24 +1877,13 @@ class Sales extends Trongate
 
             return;
         }
-        $mail = $this->compose_mail($type);
-        if ($mail === null) {
-            $this->toast('danger', Lang::line('rpos_sales_receipt_not_found'));
-            header('HX-Reswap: none');
-
-            return;
-        }
-        [$to, $subject, $html] = $mail;
-        $sender = Sales_mail::from_settings();
-        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
-            $this->toast('danger', Lang::line($type === 'receipt' ? 'sales_receipt_no_email' : 'sales_invoice_no_email'));
-        } elseif (!$sender->configured()) {
-            $this->toast('danger', Lang::line('rpos_sales_mail_not_set_up'));
-        } else {
-            $sent = $sender->send($to, $subject, $html);
-            $key = $type === 'receipt' ? ($sent ? 'sales_receipt_sent' : 'sales_receipt_unsent') : ($sent ? 'sales_' . $type . '_sent' : 'sales_' . $type . '_unsent');
-            $this->toast($sent ? 'success' : 'danger', Lang::line($key) . ' ' . $to);
-        }
+        [$outcome, $to] = Sales_send::deliver($this->receipts(), $this->db, $this->person_id, $sale_id, $type, $sale_id > 0 ? $this->fresh_receipt($sale_id) : null) + [1 => ''];
+        match ($outcome) {
+            'not_found' => $this->toast('danger', Lang::line('rpos_sales_receipt_not_found')),
+            'no_email' => $this->toast('danger', Lang::line($type === 'receipt' ? 'sales_receipt_no_email' : 'sales_invoice_no_email')),
+            'not_set_up' => $this->toast('danger', Lang::line('rpos_sales_mail_not_set_up')),
+            default => $this->toast($outcome === 'sent' ? 'success' : 'danger', Lang::line($type === 'receipt' ? 'sales_receipt_' . $outcome : 'sales_' . $type . '_' . $outcome) . ' ' . $to),
+        };
         header('HX-Reswap: none');
     }
 

@@ -663,6 +663,6 @@ final class SalesManageTest extends TestCase
         $this->assertStringNotContainsString('->send(', $m[1]);
         $this->assertStringContainsString("header('Cache-Control: no-store')", $m[1]);
         preg_match('#private function send_mail\(string \$type\): void\s*\{(.*?)\n    \}#s', $sales, $m);
-        $this->assertStringContainsString('$this->compose_mail($type)', $m[1]);
+        $this->assertStringContainsString('Sales_send::deliver(', $m[1], 'Send and the device route share Sales_send::deliver (apps#54)');
     }
 }

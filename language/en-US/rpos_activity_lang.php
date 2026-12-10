@@ -91,6 +91,7 @@ $lang["rpos_activity_action_report_exported"] = "BIR form exported (CSV)";
 $lang["rpos_activity_action_sale_canceled"] = "Held sale, quote or work order canceled";
 $lang["rpos_activity_action_sale_completed"] = "Sale completed";
 $lang["rpos_activity_action_sale_edited"] = "Held sale changed";
+$lang["rpos_activity_action_sale_emailed"] = "Sale emailed";
 $lang["rpos_activity_action_sale_note"] = "Note added to a sale";
 $lang["rpos_activity_action_sale_quote"] = "Quote saved";
 $lang["rpos_activity_action_sale_refused"] = "Change of a completed sale refused";

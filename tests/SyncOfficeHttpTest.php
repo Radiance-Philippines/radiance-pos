@@ -377,6 +377,118 @@ final class SyncOfficeHttpTest extends TestCase
         return [$key, $device, $people['manager'], $people['carla']];
     }
 
+    /** A sale as the web saves one (the sale and one line of item 1), for the email test */
+    private static function sale_row(int $id, int $by, int $status, int $type, ?int $customer, array $extra = []): void
+    {
+        $pdo = self::pdo();
+        $row = $extra + ['sale_id' => $id, 'sale_time' => date('Y-m-d') . ' 09:00:00', 'customer_id' => $customer, 'employee_id' => $by, 'comment' => '',
+            'invoice_number' => null, 'quote_number' => null, 'work_order_number' => null, 'sale_status' => $status, 'sale_type' => $type];
+        $pdo->prepare('INSERT INTO sales (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
+        $pdo->prepare('INSERT INTO sales_items (sale_id, item_id, line, description, serialnumber, quantity_purchased, item_cost_price, item_unit_price, discount, discount_type, item_location, print_option) VALUES (?, 1, 1, \'\', \'\', 1000, 400, 650, 0, 0, 1, 0)')->execute([$id]);
+    }
+
+    public function test_a_sale_is_emailed_to_its_customer_from_a_paired_device(): void
+    {
+        [$key, $device, $owner, $carla] = $this->paired('MAIL-TAB');
+        $post = fn (string $path, array $json, string $person) => self::signed($key, $device, 'POST', 'sync/office/' . $path, $json, $person);
+        $pdo = self::pdo();
+        $capture = self::$dir . '/mail-capture';
+        $env = (string) file_get_contents(self::$dir . '/.env');
+        $set_env = static fn (string $extra) => file_put_contents(self::$dir . '/.env', $env . "\n" . $extra . "\n");
+        $person = static fn (int $id, string $first, string $email) => $pdo->prepare("INSERT INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (?, ?, 'Dela Cruz', '', ?, '', '', '', '', '', '', '')")->execute([$id, $first, $email]);
+        $person(20, 'Juan', 'juan@customer.test');
+        $person(21, 'Nora', 'nora at nowhere');
+        $person(22, 'Ben', '');
+        foreach ([20, 21, 22] as $id) {
+            $pdo->exec('INSERT INTO customers (person_id, employee_id) VALUES (' . $id . ', 2)');
+        }
+        // 101 the owner's sale to Juan, 102 Carla's own, 103 the owner's to Nora (a bad address), 104 to Ben (none), 105 to nobody,
+        // 106 the owner's hold, 107 a voided one, 108 Carla's quote, 109 the owner's work order (held), 110 the owner's invoice
+        self::sale_row(101, 2, 0, 0, 20);
+        self::sale_row(102, 3, 0, 0, 20);
+        self::sale_row(103, 2, 0, 0, 21);
+        self::sale_row(104, 2, 0, 0, 22);
+        self::sale_row(105, 2, 0, 0, null);
+        self::sale_row(106, 2, 1, 0, 20);
+        self::sale_row(107, 2, 2, 0, 20);
+        self::sale_row(108, 3, 1, 3, 20, ['quote_number' => 'Q-108']);
+        self::sale_row(109, 2, 1, 2, 20, ['work_order_number' => 'W-109']);
+        self::sale_row(110, 2, 0, 0, 20, ['invoice_number' => 'INV-110']);
+
+        // the Sales grant: Carla without it is refused
+        $pdo->exec("DELETE FROM grants WHERE person_id = 3 AND permission_id IN ('sales', 'sales_stock')");
+        [$status, $r] = $post('sales/102/email', ['type' => 'receipt'], $carla);
+        $this->assertSame([403, 'grant'], [$status, $r['error']]);
+        $pdo->exec("INSERT INTO grants (permission_id, person_id, menu_group) VALUES ('sales', 3, 'home'), ('sales_stock', 3, 'home')");
+
+        // refusals, in the web's own order and words
+        [$status, $r] = $post('sales/101/email', ['type' => 'pdf'], $owner);
+        $this->assertSame([422, 'type'], [$status, $r['error']]);
+        [$status, $r] = $post('sales/101/email', [], $owner);
+        $this->assertSame([422, 'type'], [$status, $r['error']]);
+        [$status, $r] = $post('sales/999/email', ['type' => 'receipt'], $owner);
+        $this->assertSame([404, 'not_found'], [$status, $r['error']], 'no such sale on the server');
+        [$status, $r] = $post('sales/101/email', ['type' => 'receipt'], $carla);
+        $this->assertSame([404, 'not_found'], [$status, $r['error']], "another's sale: not found for a cashier with own sales only (#425)");
+        [$status, $r] = $post('sales/109/email', ['type' => 'work_order'], $carla);
+        $this->assertSame([404, 'not_found'], [$status, $r['error']], "the owner's work order: the own-sales rule first, as the web");
+        $this->assertSame([], self::logged('sale.refused'), 'a not-found is not a held-sale refusal');
+        // her own hold is hers, and another cashier's hold is refused where the own-sales rule lets her see the sale
+        $pdo->exec("INSERT INTO grants (permission_id, person_id, menu_group) VALUES ('reports_sales', 3, '--'), ('reports_sales_all', 3, '--')");
+        [$status, $r] = $post('sales/106/email', ['type' => 'receipt'], $carla);
+        $this->assertSame([409, 'held'], [$status, $r['error']], "another cashier's hold (#219)");
+        $this->assertNotSame('', $r['message']);
+        $this->assertSame('POS 106 · held by another cashier · email', self::logged('sale.refused')[0]['summary']);
+        $pdo->exec("DELETE FROM grants WHERE person_id = 3 AND permission_id IN ('reports_sales', 'reports_sales_all')");
+        [$status, $r] = $post('sales/107/email', ['type' => 'receipt'], $owner);
+        $this->assertSame([409, 'voided'], [$status, $r['error']], 'a voided sale (#97)');
+        $this->assertSame([], glob($capture . '/*.eml') ?: [], 'nothing refused sent anything');
+        // the customer has no address that works: none, a bad one, no customer at all
+        foreach ([103, 104, 105] as $sale) {
+            [$status, $r] = $post('sales/' . $sale . '/email', ['type' => 'receipt'], $owner);
+            $this->assertSame([422, 'no_email'], [$status, $r['error']], 'POS ' . $sale);
+        }
+        [$status, $r] = $post('sales/104/email', ['type' => 'invoice'], $owner);
+        $this->assertSame([422, 'no_email'], [$status, $r['error']]);
+
+        // the shop has no email set up (no sender): refused, before anything is sent
+        [$status, $r] = $post('sales/101/email', ['type' => 'receipt'], $owner);
+        $this->assertSame([409, 'mail_not_set_up'], [$status, $r['error']]);
+        $this->assertSame([], self::logged('sale.emailed'));
+
+        // set up, but the mail cannot be written: the send itself failed
+        $pdo->exec("INSERT INTO app_config (key, value) VALUES ('email', 'shop@test.example') ON CONFLICT (key) DO UPDATE SET value = excluded.value");
+        file_put_contents(self::$dir . '/not-a-folder', 'x');
+        $set_env('RPOS_MAIL_CAPTURE=' . self::$dir . '/not-a-folder/mail');
+        [$status, $r] = $post('sales/101/email', ['type' => 'receipt'], $owner);
+        $this->assertSame([502, 'unsent'], [$status, $r['error']]);
+        $this->assertSame([], self::logged('sale.emailed'), 'an unsent one is not logged as sent');
+
+        // sent: the owner's receipt, Carla's own, her quote, the owner's work order and invoice
+        $set_env('RPOS_MAIL_CAPTURE=' . $capture);
+        foreach ([[$owner, 101, 'receipt', 2], [$carla, 102, 'receipt', 3], [$carla, 108, 'quote', 3], [$owner, 109, 'work_order', 2], [$owner, 110, 'invoice', 2]] as [$who, $sale, $type, $by]) {
+            [$status, $r] = $post('sales/' . $sale . '/email', ['type' => $type], $who);
+            $this->assertSame(200, $status, 'POS ' . $sale . ' ' . json_encode($r));
+            $this->assertSame(['ok' => true, 'sent_to' => 'juan@customer.test', 'type' => $type], $r);
+            $log = self::logged('sale.emailed')[0];
+            $this->assertSame([$by, 'sales', (string) $sale, 'POS ' . $sale . ' · ' . $type . ' · juan@customer.test'], [(int) $log['person_id'], $log['what_table'], $log['what_id'], $log['summary']]);
+        }
+        $files = glob($capture . '/*.eml') ?: [];
+        $this->assertCount(5, $files, 'one mail each');
+        $mail = '';
+        foreach ($files as $file) {
+            $mail .= (string) file_get_contents($file);
+        }
+        $this->assertSame(5, substr_count($mail, 'To: <juan@customer.test>'));
+        // her own hold, and the owner's (who may open anyone's)
+        self::sale_row(111, 3, 1, 0, 20);
+        [$status] = $post('sales/111/email', ['type' => 'receipt'], $carla);
+        $this->assertSame(200, $status, 'her own hold');
+        [$status] = $post('sales/106/email', ['type' => 'receipt'], $owner);
+        $this->assertSame(200, $status, "the owner may email anyone's hold");
+        file_put_contents(self::$dir . '/.env', $env);
+    }
+
     public function test_the_owner_adds_changes_and_deletes_an_employee_from_a_paired_device(): void
     {
         [$key, $device, $owner, $carla] = $this->paired('OWNER-PHONE');

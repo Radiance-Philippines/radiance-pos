@@ -78,6 +78,7 @@ final class Activity_list
         'sale.note' => 'rpos_activity_action_sale_note',
         'sale.void_printed' => 'rpos_activity_action_sale_void_printed',
         'sale.refused' => 'rpos_activity_action_sale_refused',
+        'sale.emailed' => 'rpos_activity_action_sale_emailed',
         'receiving.completed' => 'rpos_activity_action_receiving_completed',
         'receiving.changed' => 'rpos_activity_action_receiving_changed',
         'receiving.deleted' => 'rpos_activity_action_receiving_deleted',
