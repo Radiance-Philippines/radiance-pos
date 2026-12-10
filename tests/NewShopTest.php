@@ -127,6 +127,10 @@ final class NewShopTest extends TestCase
         $this->assertStringContainsString("VALUES ('super', '" . \Radiance\Support::NO_PASSWORD . "', 1,", $seed);
         $this->assertStringNotContainsString('$2y$10$PsqNFfb9EpC2GfkdzHEk', $seed, 'the install\'s super hash is gone');
         $this->assertStringNotContainsString('$2y$', $seed, 'no password hash at all: the admin\'s is set from the one given');
+        // nor the install's credentials: its reCAPTCHA pair was every new shop's (Aikido, 2026-12-11)
+        $this->assertStringContainsString("VALUES ('gcaptcha_secret_key', '');", $seed);
+        $this->assertStringContainsString("VALUES ('gcaptcha_site_key', '');", $seed);
+        $this->assertDoesNotMatchRegularExpression("/VALUES \\('(smtp_pass|mailchimp_api_key|order_server_api_key|encryption_key)', '[^']/", $seed);
         // every migration, and the live tables
         $versions = $db->query('SELECT version FROM rpos_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);
         $this->assertSame(array_keys(rpos_migration_files($this->repo . '/migrations')), array_map('intval', $versions));

@@ -286,7 +286,11 @@
         params.set('columns', visibleColumns(table!).join(','));
         var open = link.closest('.open');
         if (open) { open.classList.remove('open'); }
-        window.open(link.getAttribute('data-rpos-report-print')!.replace(/\/export\/pdf$/, '/printable') + '?' + params.toString(), '_blank');
+        var printable = new URL(link.getAttribute('data-rpos-report-print')!.replace(/\/export\/pdf$/, '/printable'), window.location.href);
+        // the page's own links only
+        if (printable.origin !== window.location.origin) { return; }
+        printable.search = params.toString();
+        window.open(printable.href, '_blank');
     });
 
     var refresh = function () {

@@ -35,6 +35,13 @@ const RPOS_SEED_SKIP = ['sessions', 'rpos_migrations', 'sqlite_sequence', 'notic
 const RPOS_SEED_DROP_CONFIG = ['login_form', 'fax', 'currency_code', 'recv_invoice_format', 'bir_ptu_date',
     'print_silently', 'print_header', 'print_footer', 'print_top_margin', 'print_left_margin', 'print_bottom_margin', 'print_right_margin'];
 
+/**
+ * app_config keys a new shop starts empty: the install's own credentials (its reCAPTCHA pair among them) are the
+ * install's, never every new shop's. The secret ones are core/Sync/Tables::SECRET_CONFIG_KEYS.
+ */
+const RPOS_SEED_BLANK_CONFIG = ['smtp_pass', 'smtp_user', 'mailchimp_api_key', 'mailchimp_list_id', 'msg_pwd', 'msg_uid',
+    'gcaptcha_secret_key', 'gcaptcha_site_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key'];
+
 function rpos_seed_value(mixed $v): string
 {
     if ($v === null) {
@@ -69,6 +76,9 @@ function rpos_seed_sql(PDO $db, string $source): string
         $cols = '"' . implode('", "', array_keys($rows[0])) . '"';
         $out[] = "-- $table: " . count($rows) . ' row(s)';
         foreach ($rows as $row) {
+            if ($table === 'app_config' && in_array($row['key'], RPOS_SEED_BLANK_CONFIG, true)) {
+                $row['value'] = '';
+            }
             if ($table === 'employees' && \Radiance\Support::is_name((string) $row['username'])) {
                 $row['password'] = \Radiance\Support::NO_PASSWORD;
             } elseif ($table === 'employees' && (int) $row['person_id'] === 2) {

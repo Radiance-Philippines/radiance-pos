@@ -53,8 +53,8 @@ INSERT INTO "app_config" ("key", "value") VALUES ('email_receipt_check_behaviour
 INSERT INTO "app_config" ("key", "value") VALUES ('enforce_privacy', '');
 INSERT INTO "app_config" ("key", "value") VALUES ('financial_year', '1');
 INSERT INTO "app_config" ("key", "value") VALUES ('gcaptcha_enable', '0');
-INSERT INTO "app_config" ("key", "value") VALUES ('gcaptcha_secret_key', '6LfOX2MqAAAAAIFaVy76lj7-iOcTYc3fHkB_JCBu');
-INSERT INTO "app_config" ("key", "value") VALUES ('gcaptcha_site_key', '6LfOX2MqAAAAAE-hkicLHB-jVhA6cMkXAbTIqKGM');
+INSERT INTO "app_config" ("key", "value") VALUES ('gcaptcha_secret_key', '');
+INSERT INTO "app_config" ("key", "value") VALUES ('gcaptcha_site_key', '');
 INSERT INTO "app_config" ("key", "value") VALUES ('giftcard_number', 'series');
 INSERT INTO "app_config" ("key", "value") VALUES ('image_allowed_types', 'jpg|gif|png');
 INSERT INTO "app_config" ("key", "value") VALUES ('image_max_height', '480');

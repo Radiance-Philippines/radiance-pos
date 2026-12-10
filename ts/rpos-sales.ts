@@ -371,9 +371,9 @@
         var alert = document.createElement('div');
         alert.className = 'tw-alert tw-alert-danger tw-pr-[35px] phone:tw-mx-2 phone:tw-mb-2';
         alert.setAttribute('role', 'alert');
-        var tmp = document.createElement('div');
-        tmp.innerHTML = text;
-        alert.textContent = (tmp.textContent || text).trim();
+        // the refusal's words only: parsed apart from the page, nothing in it runs or loads
+        var parsed = new DOMParser().parseFromString(text, 'text/html');
+        alert.textContent = (parsed.body.textContent || text).trim();
         box.replaceChildren(alert);
         closeDialog();
         window.scrollTo({ top: 0, behavior: 'smooth' });

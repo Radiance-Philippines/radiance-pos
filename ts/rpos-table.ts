@@ -326,15 +326,29 @@
         var day = new Date(year, m - 1, startDay, 12);
         var lastDay = new Date(year, m + 1, 0);
         var today = ymd(new Date());
-        var html = '<table class="table-condensed"><thead><tr>'
-            + (side === 'left' && p.min < month ? '<th class="prev available"><i class="glyphicon glyphicon-chevron-left"></i></th>' : '<th></th>')
-            + '<th colspan="5" class="month">' + p.months[m] + ' ' + year + '</th>'
-            + (side === 'right' && startOfDay(p.max) > lastDay ? '<th class="next available"><i class="glyphicon glyphicon-chevron-right"></i></th>' : '<th></th>')
-            + '</tr><tr>';
-        for (var d = 0; d < 7; d++) { html += '<th>' + p.days[(d + p.firstDay) % 7] + '</th>'; }
-        html += '</tr></thead><tbody>';
+        // built as elements: the month and day names are the shop's language strings, text, never markup
+        var cell = function (tag: string, className: string, text: string) {
+            var c = document.createElement(tag);
+            if (className) { c.className = className; }
+            if (text) { c.textContent = text; }
+            return c;
+        };
+        var arrow = function (className: string, icon: string) {
+            var th = cell('th', className, '');
+            th.appendChild(cell('i', 'glyphicon ' + icon, ''));
+            return th;
+        };
+        var table = cell('table', 'table-condensed', '');
+        var head = table.appendChild(document.createElement('thead'));
+        var top = head.appendChild(document.createElement('tr'));
+        top.appendChild(side === 'left' && p.min < month ? arrow('prev available', 'glyphicon-chevron-left') : cell('th', '', ''));
+        top.appendChild(cell('th', 'month', p.months[m] + ' ' + year)).setAttribute('colspan', '5');
+        top.appendChild(side === 'right' && startOfDay(p.max) > lastDay ? arrow('next available', 'glyphicon-chevron-right') : cell('th', '', ''));
+        var names = head.appendChild(document.createElement('tr'));
+        for (var d = 0; d < 7; d++) { names.appendChild(cell('th', '', p.days[(d + p.firstDay) % 7])); }
+        var body = table.appendChild(document.createElement('tbody'));
         for (var row = 0; row < 6; row++) {
-            html += '<tr>';
+            var tr = body.appendChild(document.createElement('tr'));
             for (var col = 0; col < 7; col++) {
                 var key = ymd(day), classes: string[] = [];
                 if (key === today) { classes.push('today'); }
@@ -346,12 +360,11 @@
                 if (p.end && key === ymd(p.end)) { classes.push('active', 'end-date'); }
                 if (p.end && day > p.start && day < p.end) { classes.push('in-range'); }
                 if (!disabled) { classes.push('available'); }
-                html += '<td class="' + classes.join(' ') + '" data-date="' + key + '">' + day.getDate() + '</td>';
+                tr.appendChild(cell('td', classes.join(' '), String(day.getDate()))).setAttribute('data-date', key);
                 day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 12);
             }
-            html += '</tr>';
         }
-        widget.querySelector('.calendar.' + side + ' .calendar-table')!.innerHTML = html + '</tbody></table>';
+        widget.querySelector('.calendar.' + side + ' .calendar-table')!.replaceChildren(table);
     };
 
     // a shop reporting by date and time: hour (1-12), minute, second and AM / PM under each box (timePicker,
@@ -604,7 +617,11 @@
         params.delete('daterangepicker');
         params.set('columns', visibleColumns(table!).join(','));
         closeMenus(null);
-        window.location.href = link.getAttribute('data-rpos-export') + '?' + params.toString();
+        var target = new URL(link.getAttribute('data-rpos-export') || '', window.location.href);
+        // the page's own links only
+        if (target.origin !== window.location.origin) { return; }
+        target.search = params.toString();
+        window.location.assign(target.href);
     });
 
     // ---------------------------------------------------------------- sticky header

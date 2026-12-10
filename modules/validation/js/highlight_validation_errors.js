@@ -52,7 +52,15 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function fetchAndDisplayErrorMessage(form, endpoint) {
-        fetch('{{BASE_URL}}' + endpoint)
+        // a path of this app only (module/method segments): never another host, scheme or query
+        if (!/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/.test(endpoint)) {
+            return;
+        }
+        const url = new URL(endpoint, '{{BASE_URL}}');
+        if (url.origin !== window.location.origin) {
+            return;
+        }
+        fetch(url.href, { credentials: 'same-origin' })
             .then(function(response) {
                 if (!response.ok) {
                     throw new Error('Failed to fetch validation message');
