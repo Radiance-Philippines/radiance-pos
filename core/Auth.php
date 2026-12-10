@@ -42,6 +42,25 @@ final class Auth
     /** The longest password bcrypt reads whole (bytes): password_hash ignores the rest */
     public const BCRYPT_MAX = 72;
 
+    /** The sign-in page's words for a session ended because its employee was deleted (modules/guard) */
+    public const GONE = 'login_account_gone';
+
+    /**
+     * Whether a signed-in session's employee is gone (deleted, or no longer there): the guard ends that session at its
+     * next request (Aikido, Improper Authentication). Radiance support, support viewing as someone and an access key's
+     * holder are checked by their own rules (core/Support, core/AccessKey), never here. One primary-key read.
+     * @param array<string, mixed> $session
+     */
+    public static function session_gone(object $db, array $session): bool
+    {
+        $person = (int) ($session['rpos_person_id'] ?? 0);
+        if ($person <= 0 || isset($session[Support::SESSION]) || isset($session[AccessKey::SESSION]) || Support::viewing($session) > 0) {
+            return false;
+        }
+
+        return $db->value('SELECT 1 FROM {employees} WHERE person_id = :p AND deleted = 0', ['p' => $person]) === null;
+    }
+
     /**
      * A hash of a random value nobody kept, made the way real passwords are (PASSWORD_DEFAULT, the same cost), never a
      * credential: password_verify() against it only spends the time of a real check, so an unknown name, a refused name

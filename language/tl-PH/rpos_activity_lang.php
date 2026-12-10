@@ -51,6 +51,7 @@ $lang["rpos_activity_action_expense_restored"] = "Ibinalik ang mga gastos mula s
 $lang["rpos_activity_action_google_linked"] = "Na-link ang Google account";
 $lang["rpos_activity_action_google_password_reset"] = "Binago ang password pagkatapos mag-sign in gamit ang Google";
 $lang["rpos_activity_action_google_refused"] = "Tinanggihan ang sign-in gamit ang Google";
+$lang["rpos_activity_action_auth_session_ended"] = "Na-sign out: tinanggal ang empleyado";
 $lang["rpos_activity_action_google_session_ended"] = "Natapos ang sign-in gamit ang Google (na-unlink, na-off, o binago ang password)";
 $lang["rpos_activity_action_google_unlinked"] = "Na-unlink ang Google account";
 $lang["rpos_activity_action_iam_banned"] = "Na-ban ng Radiance";

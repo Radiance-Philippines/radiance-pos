@@ -1,5 +1,6 @@
 <?php
 
+$lang["login_account_gone"] = "Your account was removed from this shop. Ask the owner.";
 $lang["login_gcaptcha"] = "I'm a person, not a robot.";
 $lang["login_go"] = "Sign in";
 $lang["login_invalid_gcaptcha"] = "Tick the box to show you're not a robot.";

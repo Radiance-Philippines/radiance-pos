@@ -51,6 +51,7 @@ $lang["rpos_activity_action_expense_restored"] = "Expenses restored from Archive
 $lang["rpos_activity_action_google_linked"] = "Google account linked";
 $lang["rpos_activity_action_google_password_reset"] = "Password set again after a Google sign-in";
 $lang["rpos_activity_action_google_refused"] = "Google sign-in refused";
+$lang["rpos_activity_action_auth_session_ended"] = "Signed out: the employee was deleted";
 $lang["rpos_activity_action_google_session_ended"] = "Google sign-in ended (unlinked, turned off, or password set again)";
 $lang["rpos_activity_action_google_unlinked"] = "Google account unlinked";
 $lang["rpos_activity_action_iam_banned"] = "Banned by Radiance";

@@ -48,6 +48,26 @@ final class AuthTest extends TestCase
         AppConfig::set_all(['application_status' => '1', 'gcaptcha_enable' => '0']);
     }
 
+    /** Aikido (Improper Authentication): a deleted employee's open session ends; support and access keys have their own rules */
+    public function test_a_session_of_an_employee_deleted_since_is_gone(): void
+    {
+        $db = new class () {
+            /** @var array<int, int> person => deleted */
+            public array $employees = [3 => 0, 9 => 1];
+
+            public function value(string $sql, array $params): mixed
+            {
+                return ($this->employees[$params['p']] ?? 1) === 0 ? 1 : null;
+            }
+        };
+        $this->assertFalse(Auth::session_gone($db, ['rpos_person_id' => 3]));
+        $this->assertTrue(Auth::session_gone($db, ['rpos_person_id' => 9]), 'deleted');
+        $this->assertTrue(Auth::session_gone($db, ['rpos_person_id' => 44]), 'not there at all');
+        $this->assertFalse(Auth::session_gone($db, []), 'nobody signed in');
+        $this->assertFalse(Auth::session_gone($db, ['rpos_person_id' => 9, \Radiance\AccessKey::SESSION => 'k']), 'an access key: its own rules');
+        $this->assertFalse(Auth::session_gone($db, ['rpos_person_id' => 9, \Radiance\Support::SESSION => true]), 'support: its own rules');
+    }
+
     public function test_bcrypt_password(): void
     {
         $this->assertSame([Auth::OK, 3], Auth::attempt($this->db(), 'cashier', 'secret'));

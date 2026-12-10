@@ -1,5 +1,6 @@
 <?php
 
+$lang["login_account_gone"] = "Tinanggal na ang account mo sa shop na ito. Pakiusapan ang may-ari.";
 $lang["login_gcaptcha"] = "Hindi ako robot.";
 $lang["login_go"] = "Tara na";
 $lang["login_invalid_gcaptcha"] = "Patunayan munang hindi ka robot.";

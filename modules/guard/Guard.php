@@ -188,6 +188,14 @@ class Guard extends Trongate
             session_regenerate_id(true);
         }
 
+        // an employee deleted while signed in is signed out at their next request (core/Auth::session_gone)
+        if (\Radiance\Auth::session_gone($db, $_SESSION)) {
+            $was = (int) $_SESSION['rpos_person_id'];
+            \Radiance\Activity::log($db, 'auth.session_ended', 'employees', (string) $was, 'employee deleted', null, null, $was);
+            $_SESSION = ['rpos_csrf' => bin2hex(random_bytes(32)), 'rpos_login_error' => \Radiance\Lang::line(\Radiance\Auth::GONE)];
+            session_regenerate_id(true);
+        }
+
         // Radiance support viewing the shop as an employee (#130; owner, 2026-10-27, dialog: "See only, no changes"): Itigil
         // (sso/stop_view) goes through to modules/sso, which ends it; Bumalik sa admin (sso/leave) and signing out end it
         // here first, so whatever they log is Radiance support's; any other change is refused; and the shop file is
