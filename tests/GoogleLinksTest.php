@@ -130,6 +130,11 @@ final class GoogleLinksTest extends TestCase
         // Radiance support's sessions and an access key's are never these
         $this->assertSame('ok', GoogleLinks::check_session($this->db, $session + [\Radiance\Support::VIEW_SELF => 1]));
         $this->assertSame('ok', GoogleLinks::check_session($this->db, $session + [\Radiance\AccessKey::SESSION => 'key-1']));
+        // Aikido (fail open): a link that can't be read ends a Google session; a password session goes on
+        $relinked = GoogleLinks::link($this->db, 3, 'sub-carla', 'carla.cruz@gmail.com', 'web', '2026-11-10 11:00:00')['link_id'];
+        $this->db->pdo()->exec('ALTER TABLE ' . \Db::table('rpos_person_google') . ' RENAME TO unreadable');
+        $this->assertSame('off', GoogleLinks::check_session($this->db, [GoogleLinks::SESSION => $relinked] + $session));
+        $this->assertSame('ok', GoogleLinks::check_session($this->db, ['rpos_person_id' => 3, GoogleLinks::SIGNED_IN_AT => time()]));
     }
 
     public function test_a_password_set_again_through_google_ends_the_other_sign_ins_and_is_told(): void
