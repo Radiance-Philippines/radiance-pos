@@ -20,6 +20,7 @@ $lang["rpos_sync_error_wait"] = "Too many wrong passwords on this device. Wait 1
 $lang["rpos_sync_error_unpaid"] = "The shop's subscription is off, so no one can sign in now. Ask the owner.";
 $lang["rpos_sync_error_stopped"] = "The shop is under maintenance or closed. Try again later.";
 $lang["rpos_sync_error_shop_maintenance"] = "The shop is under maintenance. Try again in a few minutes.";
+$lang["rpos_sync_error_https_required"] = "The shop's address must start with https://. Check it on the device.";
 $lang["rpos_sync_error_shop_ban"] = "The shop is closed. Ask the owner.";
 $lang["rpos_sync_error_chain"] = "This device's records don't follow on from what the shop has. Nothing was sent. Radiance and the owner were told.";
 $lang["rpos_sync_error_refused"] = "The shop didn't take a change from this device. Nothing was sent. The owner can see why in Office > Devices.";

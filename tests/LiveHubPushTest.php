@@ -21,6 +21,8 @@ final class LiveHubPushTest extends TestCase
         $this->assertNull(Radiance\LiveHubPush::fromArray(['url' => 'https://hub.radianceph.com', 'secret' => 'short']), 'a short secret is refused');
         $this->assertNull(Radiance\LiveHubPush::fromArray(['url' => 'javascript:alert(1)', 'secret' => $s]), 'not a web address');
         $this->assertNull(Radiance\LiveHubPush::fromArray(['secret' => $s]), 'no address');
+        $this->assertNull(Radiance\LiveHubPush::fromArray(['url' => 'http://hub.radianceph.com', 'secret' => $s]), 'plain HTTP across a network');
+        $this->assertSame('http://127.0.0.1:7070/pos/push', Radiance\LiveHubPush::fromArray(['url' => 'http://127.0.0.1:7070', 'secret' => $s])['push'], 'plain HTTP on this machine');
         $this->assertNull(Radiance\LiveHubPush::config('/nonexistent/home'), 'no file: no hub');
     }
 

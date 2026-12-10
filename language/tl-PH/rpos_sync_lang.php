@@ -20,6 +20,7 @@ $lang["rpos_sync_error_wait"] = "Sobrang daming maling password sa device na ito
 $lang["rpos_sync_error_unpaid"] = "Naka-off ang subscription ng shop, kaya walang makakapag-sign in ngayon. Pakiusapan ang may-ari.";
 $lang["rpos_sync_error_stopped"] = "Naka-maintenance o sarado ang shop. Subukan ulit mamaya.";
 $lang["rpos_sync_error_shop_maintenance"] = "Naka-maintenance ang shop. Subukan ulit pagkalipas ng ilang minuto.";
+$lang["rpos_sync_error_https_required"] = "Dapat nagsisimula sa https:// ang address ng shop. Tingnan ito sa device.";
 $lang["rpos_sync_error_shop_ban"] = "Sarado ang shop. Pakiusapan ang may-ari.";
 $lang["rpos_sync_error_chain"] = "Hindi tugma ang records ng device na ito sa nasa shop. Walang naipadala. Nasabihan na ang Radiance at ang may-ari.";
 $lang["rpos_sync_error_refused"] = "May pagbabago mula sa device na ito na hindi tinanggap ng shop. Walang naipadala. Makikita ng may-ari ang dahilan sa Office > Mga device.";

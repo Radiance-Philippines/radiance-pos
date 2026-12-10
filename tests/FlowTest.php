@@ -363,6 +363,8 @@ final class FlowTest extends TestCase
         $this->assertNull(Config::load($this->home), 'a short secret');
         file_put_contents($this->home . '/run/flow.json', json_encode(['url' => 'javascript:x', 'token' => 't', 'runner_secret' => self::SECRET]));
         $this->assertNull(Config::load($this->home), 'not a web address');
+        file_put_contents($this->home . '/run/flow.json', json_encode(['url' => 'http://live.example.com:8443', 'token' => 't', 'runner_secret' => self::SECRET]));
+        $this->assertNull(Config::load($this->home), 'the token over plain HTTP across a network');
         file_put_contents($this->home . '/run/flow.json', json_encode(['url' => 'https://live.example.com:8443/', 'token' => 't', 'runner_secret' => self::SECRET, 'allow_ips' => ['1.2.3.4'], 'handlers' => ['posv3.shops' => ['enabled' => false]]]));
         $c = Config::load($this->home);
         $this->assertSame('https://live.example.com:8443', $c->url);
