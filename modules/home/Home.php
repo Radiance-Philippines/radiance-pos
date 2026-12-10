@@ -471,10 +471,11 @@ class Home extends Trongate
             $this->refuse(\Radiance\Lang::line('rpos_google_off'));
         }
         $on = ($_POST['on'] ?? '') === '1';
+        $value = $on ? \Radiance\Google::own_value() : '';
         $p = session_get_cookie_params();
-        setcookie(\Radiance\Google::own_cookie(), $on ? '1' : '', ['expires' => $on ? time() + \Radiance\Google::OWN_DAYS * 86400 : time() - 42000, 'path' => $p['path'] ?: '/',
+        setcookie(\Radiance\Google::own_cookie(), $value, ['expires' => $on ? time() + \Radiance\Google::OWN_DAYS * 86400 : time() - 42000, 'path' => $p['path'] ?: '/',
             'secure' => (bool) $p['secure'], 'httponly' => true, 'samesite' => 'Lax']);
-        $_COOKIE[\Radiance\Google::own_cookie()] = $on ? '1' : '';
+        $_COOKIE[\Radiance\Google::own_cookie()] = $value;
         $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line($on ? 'rpos_google_own_on' : 'rpos_google_own_off')]]);
         echo $this->render('profile_google', $this->google_data());
     }

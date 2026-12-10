@@ -472,6 +472,18 @@ final class RadianceIdRetiredTest extends IamP3Case
         $this->assertSame(0, $this->counts($db)['cache']);
     }
 
+    /** Aikido (MFA bypass): the cache can't check a second step, so an account with MFA on is never let in by it */
+    public function test_a_row_with_mfa_on_is_refused_at_the_cache_after_the_right_password(): void
+    {
+        $db = $this->retired_db();
+        $this->rid_set(3, ['mfa' => 1]);
+        RadianceIdPullSlow::pull($db, self::$root);
+        $this->dead();
+        $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'carla', 'carla-pw'));
+        $this->assertSame('mfa on (cache)', Auth::how());
+        $this->assertSame(0, $this->counts($db)['cache']);
+    }
+
     public function test_the_cache_still_answers_when_the_last_passed_check_is_over_seven_days_old_and_counts_it(): void
     {
         $db = $this->retired_db();
