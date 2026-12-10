@@ -611,9 +611,8 @@ class Home extends Trongate
         // P3a (#366): at a Retired shop the employees row holds the marker: the current password is asked of Radiance ID (purpose
         // confirm), its cache when it gives no decision (core/Passkeys::password_ok); elsewhere the shop's own hash, as before
         $retired = \Radiance\RadianceIdAccount::active($this->db());
-        $problem = Home_profile::password_problem($_POST, $retired
-            ? fn (string $current): bool => \Radiance\Passkeys::password_ok($this->db(), $this->person_id, $current)
-            : static fn (string $current): bool => $account !== null && password_verify($current, (string) $account['password']));
+        // both ways through Passkeys::password_ok, which also stops endless guessing (Aikido: Missing Rate Limiting)
+        $problem = Home_profile::password_problem($_POST, fn (string $current): bool => $account !== null && \Radiance\Passkeys::password_ok($this->db(), $this->person_id, $current));
         if ($problem !== null) {
             [$field, $key, $args] = $problem;
             if ($key === 'employees_current_password_invalid') {

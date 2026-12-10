@@ -252,6 +252,25 @@ final class NewPasswordTest extends TestCase
         $this->assertFalse(NewPassword::due($db, 3));
     }
 
+    /** Aikido (Missing Rate Limiting): an open session can't guess its person's password without end */
+    public function test_the_password_asked_again_stops_after_five_wrong_ones_in_a_quarter_hour(): void
+    {
+        $db = $this->db();
+        $now = 1794787200;
+        unset($_SESSION['rpos_password_wrong_2']);
+        try {
+            $this->assertFalse(\Radiance\Passkeys::password_ok($db, 2, 'wrong', $now));
+            $this->assertTrue(\Radiance\Passkeys::password_ok($db, 2, 'olivia-pw', $now), 'a right one counts again from nothing');
+            for ($i = 0; $i < \Radiance\Passkeys::WRONG_MAX; $i++) {
+                $this->assertFalse(\Radiance\Passkeys::password_ok($db, 2, 'wrong ' . $i, $now + $i));
+            }
+            $this->assertFalse(\Radiance\Passkeys::password_ok($db, 2, 'olivia-pw', $now + 10), 'five wrong: not even the right one is checked');
+            $this->assertTrue(\Radiance\Passkeys::password_ok($db, 2, 'olivia-pw', $now + \Radiance\Passkeys::WRONG_WINDOW + 10), 'a quarter hour on');
+        } finally {
+            unset($_SESSION['rpos_password_wrong_2']);
+        }
+    }
+
     public function test_declining_clears_the_ask_for_good_and_is_logged(): void
     {
         $db = $this->db();

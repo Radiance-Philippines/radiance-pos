@@ -75,14 +75,40 @@ final class Passkeys
     }
 
     /** Whether $password is the person's own (the password asked again before a passkey is added) */
-    public static function password_ok(object $db, int $person_id, string $password): bool
+    public static function password_ok(object $db, int $person_id, string $password, ?int $now = null): bool
+    {
+        // a signed-in session can't guess its person's password without end (Aikido: Missing Rate Limiting): after WRONG_MAX
+        // wrong ones in WRONG_WINDOW, none is checked until the window moves on. Counted in the session: whoever sits at an
+        // open session can't make another without the password they are guessing
+        $now ??= time();
+        $key = 'rpos_password_wrong_' . $person_id;
+        $wrong = array_values(array_filter((array) ($_SESSION[$key] ?? []), static fn ($at): bool => is_int($at) && $at > $now - self::WRONG_WINDOW));
+        if ($password === '' || count($wrong) >= self::WRONG_MAX) {
+            return false;
+        }
+        $ok = self::password_matches($db, $person_id, $password);
+        if ($ok) {
+            unset($_SESSION[$key]); // the right one: the person is who they say, the count starts again
+        } else {
+            $wrong[] = $now;
+            $_SESSION[$key] = $wrong;
+        }
+
+        return $ok;
+    }
+
+    /** Wrong passwords asked again that a person may type in WRONG_WINDOW seconds */
+    public const WRONG_MAX = 5;
+    public const WRONG_WINDOW = 900;
+
+    private static function password_matches(object $db, int $person_id, string $password): bool
     {
         // P3a (#366): at a Retired shop the employees hold a marker: Radiance ID answers (purpose confirm), its cache when it can't
         if (RadianceIdCache::is_retired($db)) {
             return RadianceIdRetired::confirm($db, $person_id, $password);
         }
         $row = $db->row('SELECT password, hash_version FROM {employees} WHERE person_id = :p AND deleted = 0', ['p' => $person_id]);
-        if ($row === null || $password === '') {
+        if ($row === null) {
             return false;
         }
 

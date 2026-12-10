@@ -39,6 +39,9 @@ final class Auth
     /** @var string|null timing_hash() once made or read in this request */
     private static ?string $timing_hash = null;
 
+    /** The longest password bcrypt reads whole (bytes): password_hash ignores the rest */
+    public const BCRYPT_MAX = 72;
+
     /**
      * A hash of a random value nobody kept, made the way real passwords are (PASSWORD_DEFAULT, the same cost), never a
      * credential: password_verify() against it only spends the time of a real check, so an unknown name, a refused name
@@ -160,9 +163,12 @@ final class Auth
 
             return [self::BAD_LOGIN, 0];
         }
-        if ((string) $row['hash_version'] !== '2') {
-            // the old md5 (1) or the md5 wrapped (3): stored as password_hash now, on the spot
-            $upgrade = static fn (object $db): int => $db->update('employees', ['password' => password_hash($password, PASSWORD_DEFAULT), 'hash_version' => 2], 'person_id = :id', ['id' => $person_id]);
+        // the old md5 (1) or the md5 wrapped (3): stored as password_hash now, on the spot. Not a password over bcrypt's 72
+        // bytes (bcrypt reads only those: a longer one would then let in anyone with its start; it stays as it is, Aikido),
+        // and only over the very hash just checked: a password changed meanwhile (another request) is never put back
+        if ((string) $row['hash_version'] !== '2' && strlen($password) <= self::BCRYPT_MAX) {
+            $upgrade = static fn (object $db): int => $db->update('employees', ['password' => password_hash($password, PASSWORD_DEFAULT), 'hash_version' => 2],
+                'person_id = :id AND password = :was AND hash_version = :version', ['id' => $person_id, 'was' => (string) $row['password'], 'version' => (int) $row['hash_version']]);
             if (RadianceIdOutbox::on($db)) {
                 // and Radiance ID's copy with it, in one transaction (#321: a password_set, while the shop's switch is on)
                 $db->transaction(static function (object $db) use ($upgrade, $person_id): void {
