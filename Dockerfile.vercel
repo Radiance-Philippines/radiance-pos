@@ -40,17 +40,18 @@ COPY --from=report /out-rpos-report bin/rpos-report
 
 # the release's one-time steps (as .github/workflows/deploy.yml), then the test shop, seeded with two weeks of the demo
 # pharmacy's days (tools/seed-demo.php lives them through the app's own code); its folder and the live streams' locks
-# live under /tmp at run time, the only place a container may write
+# live under /tmp at run time, the only place a container may write. --check lists the tables two weeks leave empty
+# (exit 3: chat, kits, the time clock... come later in the demo's months); only another exit stops the build
 ARG RPOS_TEST_SEED_DAYS=14
 RUN php tools/vat-exempt-index.php \
     && rm -rf dev/tenants/test dev/run \
     && php tools/seed-demo.php --build dev/tenants/test --start "$(date -u -d "-${RPOS_TEST_SEED_DAYS} days" +%F)" --yes \
-    && php tools/seed-demo.php --check --file dev/tenants/test/pos.sqlite \
+    && { php tools/seed-demo.php --check --file dev/tenants/test/pos.sqlite || [ $? -eq 3 ]; } \
     && mkdir -p /srv/rpos-test && cp -a dev/tenants/test/. /srv/rpos-test/ \
     && rm -rf dev/tenants/test \
     && ln -s /tmp/rpos/test dev/tenants/test \
     && ln -s /tmp/rpos/run dev/run \
-    && chmod +x deploy/vercel/start.sh
+    && sed -i "s/\r$//" deploy/vercel/start.sh && chmod +x deploy/vercel/start.sh
 
 ENV PHP_CLI_SERVER_WORKERS=8
 EXPOSE 80
