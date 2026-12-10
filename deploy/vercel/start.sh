@@ -1,6 +1,6 @@
 #!/bin/sh
 # The testing container's start (Dockerfile.vercel): a fresh copy of the built test shop under /tmp, its .env, every
-# sign-in on RPOS_TEST_PASSWORD, then PHP's own server on $PORT (Vercel sends to 80) through deploy/vercel/router.php.
+# sign-in on RPOS_TEST_PASSWORD, then PHP's own server on $PORT (8080, as the Vercel project sets it) through deploy/vercel/router.php.
 set -eu
 cd "$(dirname "$0")/../.."
 
@@ -32,4 +32,4 @@ EOF
 php deploy/vercel/test-passwords.php /tmp/rpos/test/pos.sqlite
 
 echo "radiance-pos test: $base"
-exec php -S "0.0.0.0:${PORT:-80}" deploy/vercel/router.php
+exec php -S "0.0.0.0:${PORT:-8080}" deploy/vercel/router.php

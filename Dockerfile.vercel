@@ -10,7 +10,7 @@
 #                        deployment's own branch URL, https://$VERCEL_BRANCH_URL/test/)
 #
 # Locally (Docker):  docker build -f Dockerfile.vercel -t radiance-pos-test .
-#                    docker run -p 8080:80 -e RPOS_TEST_PASSWORD=... -e RPOS_TEST_BASE_URL=http://localhost:8080/test/ radiance-pos-test
+#                    docker run -p 8080:8080 -e RPOS_TEST_PASSWORD=... -e RPOS_TEST_BASE_URL=http://localhost:8080/test/ radiance-pos-test
 
 # ---- the browser code: ts/ -> public/js (tsc strict, then esbuild minified, as the release ships it)
 FROM node:24-bookworm-slim AS js
@@ -34,25 +34,44 @@ COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /u
 RUN install-php-extensions intl gd zip exif bcmath pcntl \
     && printf 'memory_limit=512M\nupload_max_filesize=20M\npost_max_size=24M\nexpose_php=Off\n' > /usr/local/etc/php/conf.d/rpos.ini
 WORKDIR /app
-COPY . .
+# the release tree, as .github/workflows/deploy.yml ships it (never the whole checkout), plus the local router
+COPY config config
+COPY core core
+COPY deploy deploy
+COPY engine engine
+COPY language language
+COPY migrations migrations
+COPY modules modules
+COPY public public
+COPY tools tools
+COPY dev/router.php dev/router.php
+COPY LICENSE-trongate.txt VENDOR.md DECISIONS.md ./
 COPY --from=js /out/js/ public/js/
 COPY --from=report /out-rpos-report bin/rpos-report
 
-# the release's one-time steps (as .github/workflows/deploy.yml), then the test shop, seeded with two weeks of the demo
-# pharmacy's days (tools/seed-demo.php lives them through the app's own code); its folder and the live streams' locks
-# live under /tmp at run time, the only place a container may write. --check lists the tables two weeks leave empty
-# (exit 3: chat, kits, the time clock... come later in the demo's months); only another exit stops the build
+# the release's one-time steps (as deploy.yml), then the test shop, seeded with two weeks of the demo pharmacy's days
+# (tools/seed-demo.php lives them through the app's own code). --check lists the tables two weeks leave empty (exit 3:
+# chat, kits, the time clock... come later in the demo's months); only another exit stops the build. The shop's folder
+# and the live streams' locks live under /tmp at run time, the only place a container may write.
 ARG RPOS_TEST_SEED_DAYS=14
-RUN php tools/vat-exempt-index.php \
-    && rm -rf dev/tenants/test dev/run \
-    && php tools/seed-demo.php --build dev/tenants/test --start "$(date -u -d "-${RPOS_TEST_SEED_DAYS} days" +%F)" --yes \
-    && { php tools/seed-demo.php --check --file dev/tenants/test/pos.sqlite || [ $? -eq 3 ]; } \
-    && mkdir -p /srv/rpos-test && cp -a dev/tenants/test/. /srv/rpos-test/ \
+RUN mkdir -p dev/tenants \
+    && php tools/vat-exempt-index.php \
+    && seed_start="$(date -u -d "-${RPOS_TEST_SEED_DAYS} days" +%F)" \
+    && php tools/seed-demo.php --build dev/tenants/test --start "$seed_start" --yes \
+    && { php tools/seed-demo.php --check --file dev/tenants/test/pos.sqlite || [ "$?" -eq 3 ]; } \
+    && mkdir -p /srv/rpos-test \
+    && cp -a dev/tenants/test/. /srv/rpos-test/ \
     && rm -rf dev/tenants/test \
     && ln -s /tmp/rpos/test dev/tenants/test \
     && ln -s /tmp/rpos/run dev/run \
-    && sed -i "s/\r$//" deploy/vercel/start.sh && chmod +x deploy/vercel/start.sh
+    && sed -i "s/\r$//" deploy/vercel/start.sh \
+    && chmod 0755 deploy/vercel/start.sh
 
-ENV PHP_CLI_SERVER_WORKERS=8
-EXPOSE 80
+# not root: an unprivileged user who can read the app and the built shop and write only under /tmp; port 8080 (no
+# privileged port; the Vercel project's PORT setting says the same)
+RUN useradd --system --no-create-home --shell /usr/sbin/nologin rpos \
+    && chmod -R a+rX /app /srv/rpos-test
+USER rpos
+ENV PHP_CLI_SERVER_WORKERS=8 PORT=8080
+EXPOSE 8080
 CMD ["deploy/vercel/start.sh"]

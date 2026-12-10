@@ -16,4 +16,4 @@ if ($uri === '/healthz') {
     return true;
 }
 
-return require dirname(__DIR__, 2) . '/dev/router.php';
+return require_once dirname(__DIR__, 2) . '/dev/router.php';
