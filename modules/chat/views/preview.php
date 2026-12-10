@@ -9,6 +9,12 @@ $rpos_conf = [
     'kind' => $kind,
     'rows' => 1000,
     'pages' => 300,
+    // the POS's own origin: the frame posts only to it and takes messages only from it (frame-ancestors 'self')
+    'origin' => (static function (): string {
+        $parts = parse_url(BASE_URL);
+
+        return ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '') . (isset($parts['port']) ? ':' . $parts['port'] : '');
+    })(),
     'labels' => [
         'loading' => \Radiance\Lang::line('rpos_chat_preview_loading'),
         'failed' => \Radiance\Lang::line('rpos_chat_preview_failed'),

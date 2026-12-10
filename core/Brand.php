@@ -20,7 +20,7 @@ final class Brand
         if (!is_file($file)) {
             return self::DEFAULT;
         }
-        $key = $cache_dir !== null ? rtrim($cache_dir, '/') . '/brand-' . md5($file . '|' . filesize($file) . '|' . filemtime($file)) . '.txt' : null;
+        $key = $cache_dir !== null ? rtrim($cache_dir, '/') . '/brand-' . hash('sha256', $file . '|' . filesize($file) . '|' . filemtime($file)) . '.txt' : null;
         if ($key !== null && is_file($key)) {
             $hex = trim((string) @file_get_contents($key));
             if (preg_match('/^#[0-9a-f]{6}$/', $hex) === 1) {

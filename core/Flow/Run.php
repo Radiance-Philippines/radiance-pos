@@ -106,7 +106,9 @@ final class Run
             }
         }
         $shop = !empty($entry['per_shop']) ? ($params['shop'] ?? '') : '';
-        $files = [$this->home . '/run/locks/flow-' . ($entry['canonical'] ?? $name) . ($shop !== '' ? '-' . $shop : '') . '.lock'];
+        // the lock's name only ever names a file in run/locks: whatever a job's pattern lets through, no "/" or ".." leaves it
+        $lock_name = preg_replace('/[^A-Za-z0-9_.-]/', '_', 'flow-' . ($entry['canonical'] ?? $name) . ($shop !== '' ? '-' . $shop : '')) . '.lock';
+        $files = [$this->home . '/run/locks/' . basename($lock_name)];
         foreach ($entry['locks'] ?? [] as $extra) {
             $files[] = $this->home . '/run/' . $extra;
         }

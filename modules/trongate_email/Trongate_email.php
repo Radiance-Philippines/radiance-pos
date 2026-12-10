@@ -115,7 +115,7 @@ class Trongate_email {
         string $body_html,
         string $body_plain
     ): string {
-        $boundary = md5(uniqid(time()));
+        $boundary = bin2hex(random_bytes(16));
 
         $headers = [];
         $headers[] = 'MIME-Version: 1.0';
@@ -223,7 +223,12 @@ class Trongate_email {
             $errno,
             $errstr,
             30,
-            STREAM_CLIENT_CONNECT
+            STREAM_CLIENT_CONNECT,
+            stream_context_create(['ssl' => [
+                'crypto_method' => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT,
+                'verify_peer' => true,
+                'verify_peer_name' => true,
+            ]])
         );
 
         if (!$this->socket) {
@@ -256,7 +261,7 @@ class Trongate_email {
             $crypto = stream_socket_enable_crypto(
                 $this->socket,
                 true,
-                STREAM_CRYPTO_METHOD_TLS_CLIENT
+                STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT
             );
 
             if (!$crypto) {

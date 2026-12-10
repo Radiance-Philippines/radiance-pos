@@ -25,8 +25,9 @@ class Language extends Trongate {
      * @return void
      */
     public function set_language(string $lang): void {
+        $lang = self::safe_code($lang) ?? $this->default_language;
         $_SESSION['app_lang'] = $lang;
-        setcookie($this->cookie_name, $lang, time() + $this->cookie_lifetime, '/');
+        setcookie($this->cookie_name, $lang, $this->cookie_options(time() + $this->cookie_lifetime));
     }
 
     /**
@@ -35,15 +36,17 @@ class Language extends Trongate {
      * * @return string
      */
     public function get_language(): string {
-        if (isset($_SESSION['app_lang']) && is_string($_SESSION['app_lang'])) {
-            return $_SESSION['app_lang'];
+        $from_session = self::safe_code($_SESSION['app_lang'] ?? null);
+        if ($from_session !== null) {
+            return $from_session;
         }
 
-        if (isset($_COOKIE[$this->cookie_name]) && is_string($_COOKIE[$this->cookie_name])) {
-            return $_COOKIE[$this->cookie_name];
+        $from_cookie = self::safe_code($_COOKIE[$this->cookie_name] ?? null);
+        if ($from_cookie !== null) {
+            return $from_cookie;
         }
 
-        if (defined('APP_LANG') && is_string(APP_LANG)) {
+        if (defined('APP_LANG') && self::safe_code(APP_LANG) !== null) {
             return APP_LANG;
         }
 
@@ -60,7 +63,7 @@ class Language extends Trongate {
         }
 
         if (isset($_COOKIE[$this->cookie_name])) {
-            setcookie($this->cookie_name, '', time() - 3600, '/');
+            setcookie($this->cookie_name, '', $this->cookie_options(time() - 3600));
             unset($_COOKIE[$this->cookie_name]);
         }
     }
@@ -73,20 +76,39 @@ class Language extends Trongate {
      * @return array
      */
     public function load(string $path): array {
-        $lang = $this->get_language();
-
-        // Replace placeholder
+        $lang = self::safe_code($this->get_language()) ?? $this->default_language;
         $path = str_replace('{lang}', $lang, $path);
+        $base = realpath(APPPATH);
+        $full_path = realpath(APPPATH . $path);
 
-        // Build full path
-        $full_path = APPPATH . $path;
-
-        if (!file_exists($full_path)) {
+        if ($base === false || $full_path === false || !str_starts_with($full_path, $base . DIRECTORY_SEPARATOR) || !is_file($full_path)) {
             return [];
         }
 
         require $full_path;
 
         return $phrases ?? [];
+    }
+
+    /**
+     * A language code as the language folders name them ("en", "fr", "en_US", "tl-PH"), or null. The code goes into
+     * a path that is required, so a cookie or session value such as "../../x" must never reach it.
+     * * @param mixed $lang
+     * @return string|null
+     */
+    public static function safe_code(mixed $lang): ?string {
+        return is_string($lang) && preg_match('/^[a-z]{2,3}(?:[_-][A-Za-z]{2,4})?$/D', $lang) === 1 ? $lang : null;
+    }
+
+    /**
+     * The language cookie's options: HttpOnly (no script reads it), SameSite Lax, and Secure over HTTPS
+     * * @param int $expires
+     * @return array{expires: int, path: string, secure: bool, httponly: bool, samesite: string}
+     */
+    private function cookie_options(int $expires): array {
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+
+        return ['expires' => $expires, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax'];
     }
 }

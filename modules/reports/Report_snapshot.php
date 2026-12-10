@@ -171,6 +171,6 @@ final class Report_snapshot
 
     private function path(string $token, string $part, int $person): string
     {
-        return $this->dir . '/p' . $person . '-' . $token . '.' . $part;
+        return $this->dir . '/' . basename('p' . $person . '-' . $token . '.' . $part);
     }
 }

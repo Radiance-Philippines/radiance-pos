@@ -295,7 +295,7 @@ function rpos_demo_is_seeded(object $db): bool
 
 function rpos_demo_connect(string $file, bool $fast): object
 {
-    $db = Db::connect('seed_demo_' . md5($file), ['driver' => 'sqlite', 'path' => $file]);
+    $db = Db::connect('seed_demo_' . hash('sha256', $file), ['driver' => 'sqlite', 'path' => $file]);
     if ($fast) {
         // a new file being built: nobody else has it open; it is checked whole at the end
         $db->pdo()->exec('PRAGMA synchronous = OFF');

@@ -15,19 +15,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.5'
           coverage: none
           tools: phpunit:11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
           cache: npm
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: reports
       - name: Report engine (rpos-report, static musl)
@@ -36,8 +36,8 @@ jobs:
           # Hostinger runs glibc 2.34: the release binary is fully static (musl; the bundled SQLite needs musl-gcc)
           sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
           rustup target add x86_64-unknown-linux-musl
-          cargo test --release --manifest-path reports/Cargo.toml -- --test-threads=2
-          CC_x86_64_unknown_linux_musl=musl-gcc cargo build --release --target x86_64-unknown-linux-musl --manifest-path reports/Cargo.toml
+          cargo test --locked --release --manifest-path reports/Cargo.toml -- --test-threads=2
+          CC_x86_64_unknown_linux_musl=musl-gcc cargo build --locked --release --target x86_64-unknown-linux-musl --manifest-path reports/Cargo.toml
           mkdir -p bin
           cp reports/target/x86_64-unknown-linux-musl/release/rpos-report bin/rpos-report
           strip bin/rpos-report

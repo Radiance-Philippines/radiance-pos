@@ -32,6 +32,11 @@ final class Auth
     public const LIMITED = 'rpos_iam_limited';
     /** IAM Ban (#368): the owner banned this person in Radiance ID, and their password was right: the language key (rpos_iam) of the plain refusal */
     public const BANNED = 'rpos_iam_banned';
+    /**
+     * A bcrypt hash of a random value nobody kept, never a credential: password_verify() against it only spends the time
+     * of a real check, so an unknown name, a refused name or a missing hash answers as slowly as a wrong password
+     */
+    public const TIMING_HASH = '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy';
     /** @var string|null how the last attempt was decided, when Radiance ID had a part in it: see how() */
     private static ?string $how = null;
     /** @var int the minutes Radiance ID said to wait (LIMITED) */
@@ -79,7 +84,7 @@ final class Auth
         if (RadianceIdDecide::plan($db) === RadianceIdDecide::PLAN_RETIRED) {
             Lang::load('rpos_iam');
             if (Support::is_name($username) || AccessKey::is_name($username)) {
-                password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy');
+                password_verify($password, self::TIMING_HASH);
 
                 return [self::BAD_LOGIN, 0];
             }
@@ -98,7 +103,7 @@ final class Auth
         $person_id = $row === null ? 0 : (int) $row['person_id'];
         $version = $row !== null && in_array((int) $row['hash_version'], [1, 2, 3], true) ? (int) $row['hash_version'] : null; // as it is before any upgrade below
         if ($row === null) {
-            password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy'); // a real bcrypt hash of a random value: an unknown name takes as long as a wrong password
+            password_verify($password, self::TIMING_HASH); // a real bcrypt hash of a random value: an unknown name takes as long as a wrong password
         }
         $local = $row !== null && self::matches($row, $password); // the shop's own check ALWAYS runs
         // P2 (#360): at a shop whose RADIANCE_ID is decide, Radiance ID is asked too and the table of core/RadianceIdDecide

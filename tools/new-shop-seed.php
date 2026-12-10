@@ -27,6 +27,8 @@ if (PHP_SAPI !== 'cli') {
 
 require_once dirname(__DIR__) . '/core/Support.php';
 
+/** the seed admin's stored password: not a hash, so nothing matches it until tools/new-shop.php sets the one given */
+const RPOS_SEED_ADMIN_NO_PASSWORD = '!set-at-creation';
 const RPOS_SEED_SKIP = ['sessions', 'rpos_migrations', 'sqlite_sequence', 'notices', 'notice_persons'];
 
 /** app_config keys left out of the seed: the Configuration screens and the code no longer have them (migration 0077) */
@@ -69,6 +71,9 @@ function rpos_seed_sql(PDO $db, string $source): string
         foreach ($rows as $row) {
             if ($table === 'employees' && \Radiance\Support::is_name((string) $row['username'])) {
                 $row['password'] = \Radiance\Support::NO_PASSWORD;
+            } elseif ($table === 'employees' && (int) $row['person_id'] === 2) {
+                // the admin's password is always the one tools/new-shop.php is given: the seed carries no hash anyone could know
+                $row['password'] = RPOS_SEED_ADMIN_NO_PASSWORD;
             }
             $out[] = 'INSERT INTO "' . $table . '" (' . $cols . ') VALUES (' . implode(', ', array_map('rpos_seed_value', array_values($row))) . ');';
         }

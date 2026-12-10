@@ -20,7 +20,7 @@ echo Form::open('save_mailchimp', 'mailchimp_config_form');
             <?php echo Form::row(
                 Form::label('config_mailchimp_api_key', 'mailchimp_api_key'),
                 Form::col('tw-col-4', '<div class="input-group tw-input-group"><span class="tw-input-group-addon tw-input-group-addon-sm"><span class="glyphicon glyphicon-cloud"></span></span>' . Form::input('mailchimp_api_key', $mailchimp_api_key, ['autocomplete' => 'off', 'spellcheck' => 'false', 'data-rpos-mailchimp-key' => true]) . '</div>'),
-                Form::col('tw-col-1', Form::tip('config_mailchimp_tooltip', 'info-sign', 'http://eepurl.com/b9a05b'))
+                Form::col('tw-col-1', Form::tip('config_mailchimp_tooltip', 'info-sign', 'https://eepurl.com/b9a05b'))
             ); ?>
 
             <?php echo Form::row(

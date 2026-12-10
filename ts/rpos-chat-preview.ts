@@ -79,6 +79,8 @@ declare var DOMPurify: {
         kind: PreviewKind;
         rows: number;
         pages: number;
+        /** the POS page's origin (the only page that may frame this one): messages go only there and are taken only from there */
+        origin: string;
         /** "%1" in rows and pages: the count */
         labels: Record<PreviewLabel, string>;
     }
@@ -295,13 +297,13 @@ declare var DOMPurify: {
         prepare().then(function () { window.print(); }, function () { window.print(); }).then(function () { printing = false; });
     };
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') { parent.postMessage({ rpos: 'preview-esc', token: token }, '*'); }
+        if (e.key === 'Escape') { parent.postMessage({ rpos: 'preview-esc', token: token }, conf.origin); }
         if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 'p') { e.preventDefault(); printNow(); }
     });
 
     window.addEventListener('message', function (e) {
         var d: PreviewMessage | null = e.data;
-        if (e.source !== parent || !d || d.token !== token) { return; }
+        if (e.source !== parent || e.origin !== conf.origin || !d || d.token !== token) { return; }
         if (d.rpos === 'preview-print') { printNow(); return; }
         if (done || d.rpos !== 'preview-file') { return; }
         done = true;
@@ -310,7 +312,7 @@ declare var DOMPurify: {
         Promise.resolve().then(function () { return draw[conf.kind](d!.buffer!); }).then(function () {
             tame();
             drawn = true;
-            parent.postMessage({ rpos: 'preview-drawn', token: token }, '*');
+            parent.postMessage({ rpos: 'preview-drawn', token: token }, conf.origin);
         }, function (err: unknown) {
             if (window.console) { console.error(err); }
             say('failed', 'is-error');
@@ -318,5 +320,5 @@ declare var DOMPurify: {
     });
 
     say('loading', 'is-loading');
-    parent.postMessage({ rpos: 'preview-ready', token: token }, '*');
+    parent.postMessage({ rpos: 'preview-ready', token: token }, conf.origin);
 }());
