@@ -110,7 +110,7 @@ class Receivings extends Trongate
     {
         $this->open();
         $receiving_id = $this->url_id() ?? 0;
-        $row = $receiving_id > 0 ? $this->data->receiving($receiving_id) : null;
+        $row = $receiving_id > 0 ? $this->mine($receiving_id) : null;
         if ($row === null) {
             $this->not_found();
 
@@ -414,7 +414,7 @@ class Receivings extends Trongate
     {
         $this->open_editor();
         $receiving_id = $this->url_id();
-        $row = $receiving_id === null ? null : $this->data->receiving($receiving_id);
+        $row = $receiving_id === null ? null : $this->mine($receiving_id);
         if ($row === null) {
             http_response_code(404);
             echo rpos_t('rpos_receivings_not_found');
@@ -430,7 +430,7 @@ class Receivings extends Trongate
         $this->require_post();
         $this->open_editor();
         $receiving_id = $this->url_id();
-        $row = $receiving_id === null ? null : $this->data->receiving($receiving_id);
+        $row = $receiving_id === null ? null : $this->mine($receiving_id);
         if ($row === null) {
             $this->toast('danger', Lang::line('receivings_unsuccessfully_updated'));
             header('HX-Reswap: none');
@@ -496,7 +496,7 @@ class Receivings extends Trongate
         $this->open_editor();
         $ids = [];
         foreach (is_array($_POST['ids'] ?? null) ? $_POST['ids'] : [] as $id) {
-            if (is_string($id) && ctype_digit($id) && (int) $id > 0) {
+            if (is_string($id) && ctype_digit($id) && (int) $id > 0 && $this->data->at_locations((int) $id, $this->locations)) {
                 $ids[] = (int) $id;
             }
         }
@@ -829,6 +829,17 @@ class Receivings extends Trongate
      * receipt page of a deleted receiving goes to the receiving screen
      * @param list<int> $ids
      */
+    /**
+     * The receiving, if it is one of the person's (Receivings_store::at_locations); else null, said as not found
+     * @return array<string, mixed>|null
+     */
+    private function mine(int $receiving_id): ?array
+    {
+        $row = $this->data->receiving($receiving_id);
+
+        return $row !== null && $this->data->at_locations($receiving_id, $this->locations) ? $row : null;
+    }
+
     private function remove(array $ids): void
     {
         $done = 0;

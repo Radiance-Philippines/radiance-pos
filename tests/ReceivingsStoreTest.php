@@ -265,6 +265,19 @@ final class ReceivingsStoreTest extends TestCase
         $this->assertNull($this->data->made_at(77));
     }
 
+    /** Aikido IDOR: a receiving made only at another location is not the person's */
+    public function test_a_receiving_belongs_to_whoever_may_receive_at_one_of_its_locations(): void
+    {
+        $r = $this->engine();
+        $r->add('1');
+        $this->finish($r);
+        $this->db->exec('UPDATE {receivings_items} SET item_location = 2 WHERE receiving_id = 1');
+        $this->assertTrue($this->data->at_locations(1, $this->data->locations(1)), 'the manager receives at branch');
+        $this->assertFalse($this->data->at_locations(1, $this->data->locations(2)), 'the clerk only at stock');
+        $this->db->exec('DELETE FROM {receivings_items} WHERE receiving_id = 1');
+        $this->assertTrue($this->data->at_locations(1, $this->data->locations(2)), 'no lines: no location to keep anyone out of');
+    }
+
     public function test_who_may_receive_where_and_who_is_listed(): void
     {
         $this->assertSame([1 => 'stock', 2 => 'branch'], $this->data->locations(1));

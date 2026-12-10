@@ -82,6 +82,19 @@ final class Receivings_store
     }
 
     /**
+     * Whether a receiving is one of the person's: a line at one of their receivings locations (Aikido IDOR: a receipt,
+     * the Edit dialog and Delete never open a receiving made only at locations the person may not receive at). A
+     * receiving with no lines is bound to no location, so it stays open to anyone with the receivings grant.
+     * @param array<int, string> $locations the person's locations (locations())
+     */
+    public function at_locations(int $receiving_id, array $locations): bool
+    {
+        $at = array_map('intval', array_column($this->db->select('SELECT DISTINCT item_location FROM {receivings_items} WHERE receiving_id = :id', ['id' => $receiving_id]), 'item_location'));
+
+        return $at === [] || array_intersect($at, array_keys($locations)) !== [];
+    }
+
+    /**
      * The Edit dialog's employees (Employee::get_all: not deleted, by last name), plus the receiving's own employee if
      * that one was deleted since (so the dialog never quietly puts the first employee in its place)
      * @return array<int, string>

@@ -197,6 +197,28 @@ final class WalletTest extends TestCase
         }
     }
 
+    /** Aikido (Business Logic): the shift is read again under the write lock, so a closing in between wins */
+    public function test_nothing_is_recorded_or_voided_once_its_shift_is_closed(): void
+    {
+        $wallet = $this->wallet();
+        $shift = $this->counts->open_for(1, 200000, '2026-11-02 08:00:00', 1);
+        $done = $this->record($wallet, $shift, '2026-11-02 08:41:00', 'cash_in', 100000, 'K0000001');
+        $this->counts->close_shift($shift, 1, 301000, [], '', '2026-11-02 18:00:00', false);
+        $refused = function (callable $act, string $key): void {
+            try {
+                $act();
+                $this->fail('not refused: ' . $key);
+            } catch (Wallet_refusal $e) {
+                $this->assertSame($key, $e->getMessage());
+            }
+        };
+        $sales = (int) $this->db->value('SELECT COUNT(*) FROM {sales}');
+        $refused(fn () => $this->record($wallet, $shift, '2026-11-02 18:01:00', 'cash_in', 50000, 'K0000002'), 'rpos_ewallet_open_first');
+        $this->assertSame($sales, (int) $this->db->value('SELECT COUNT(*) FROM {sales}'), 'no fee rung for it');
+        $refused(fn () => $this->wallets->void($done['entry_id'], 'late', 1, '2026-11-02 18:02:00', fn () => $this->fail('the fee voided')), 'rpos_ewallet_void_closed');
+        $this->assertNull($this->wallets->entry($done['entry_id'])['voided_at']);
+    }
+
     public function test_the_wallets_arithmetic_from_its_last_count(): void
     {
         $wallet = $this->wallet(1500000, '2026-11-02 07:58:00');

@@ -52,6 +52,24 @@ trait Cashups_wallets
         return $this->wallet_store()->wallets($this->branch());
     }
 
+    /**
+     * An entry of one of this page's drawer wallets, else null (Aikido IDOR: another branch's entries are neither
+     * shown, printed nor voided from here)
+     * @return array<string, mixed>|null
+     */
+    private function drawer_entry(int $entry_id): ?array
+    {
+        $entry = $this->wallet_store()->entry($entry_id);
+        $branch = $this->branch();
+        if ($entry === null || ($branch === null && $this->store()->per_branch())) {
+            return null; // a shop with a drawer per branch and none of them the person's
+        }
+        // archived wallets too: an entry of a wallet archived since still prints and voids at its own drawer
+        $mine = array_map(static fn (array $w): int => (int) $w['wallet_id'], $this->wallet_store()->wallets($branch, true));
+
+        return in_array((int) $entry['wallet_id'], $mine, true) ? $entry : null;
+    }
+
     /** The branch a fee is sold at: the drawer's, else the person's first branch to sell from */
     private function sale_location(): int
     {
@@ -168,7 +186,8 @@ trait Cashups_wallets
                 'location' => $this->sale_location(), 'person' => $this->person_id, 'now' => date('Y-m-d H:i:s'), 'cashup_id' => (int) $state['open']['cashup_id'],
             ]);
         } catch (Wallet_refusal $e) {
-            echo $this->ewallet_form('send', $state, ['reference' => [$e->getMessage(), []]]);
+            $key = $e->getMessage() === 'rpos_ewallet_reference_used' ? 'reference' : '_';
+            echo $this->ewallet_form($key === '_' ? 'amount' : 'send', $state, [$key => [$e->getMessage(), []]]);
 
             return;
         } catch (Throwable $e) {
@@ -356,7 +375,7 @@ trait Cashups_wallets
             $this->refuse(\Radiance\Lang::line('rpos_ewallet_void_permission'));
         }
         $id = $this->segment_id();
-        $entry = $id !== null ? $this->wallet_store()->entry($id) : null;
+        $entry = $id !== null ? $this->drawer_entry($id) : null;
         $problem = $this->void_problem($entry);
         $reason = trim(Office_rules::text($_POST, 'reason'));
         if (!$post || $problem !== null) {
@@ -525,7 +544,7 @@ trait Cashups_wallets
         $this->ewallet_lang();
         $this->wallets_on();
         $id = $this->segment_id();
-        $entry = $id !== null ? $this->wallet_store()->entry($id) : null;
+        $entry = $id !== null ? $this->drawer_entry($id) : null;
         if ($entry === null || !in_array($entry['kind'], Wallet_store::SERVICES, true)) {
             http_response_code(404);
             header('Content-Type: text/plain; charset=utf-8');
