@@ -1577,6 +1577,7 @@ class Sales extends Trongate
         }
         // #350: every return here needs its reason and original receipt, checked, logged and told to the owner
         $this->register->return_rules = true;
+        $this->register->sell_from = array_keys($locations);
     }
 
     /** The branch of this browser's BIR machine, or null (no machine, or one with no branch set) */

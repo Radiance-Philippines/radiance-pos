@@ -58,6 +58,12 @@ final class Register
      * page for each request; off for the engine's own tests and the seeds, which ring returns as before
      */
     public bool $return_rules = false;
+    /**
+     * The branches the employee sells from (Sales::open: their sales grants), every line's branch checked against them
+     * on Complete (Aikido: a shared quote or work order resumed from another branch); null: any, as the engine's tests
+     * @var list<int>|null
+     */
+    public ?array $sell_from = null;
     /** The device's BIR machine (#86), set by the page for each request, never kept with the sale: null = none */
     public ?MachineCounter $machine = null;
     /**
@@ -674,6 +680,11 @@ final class Register
         $off = $this->drop_switched_off();
         if ($off !== null) {
             return $this->reload(['error' => ['key' => 'rpos_sales_feature_off', 'args' => [$off]]]);
+        }
+        foreach ($this->cart->lines as $line) {
+            if ($this->sell_from !== null && !in_array($line->item_location, $this->sell_from, true)) {
+                return $this->reload(['error' => ['key' => 'rpos_sales_line_branch', 'args' => []]]);
+            }
         }
         $vat_exempt = $this->sync_vat_exemption();
         $buyer = $this->buyer();

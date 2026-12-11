@@ -371,6 +371,23 @@ final class RegisterEngineTest extends TestCase
         }
     }
 
+    /** Aikido: a sale completes only with lines from the branches the employee sells from */
+    public function test_a_line_from_a_branch_the_employee_does_not_sell_from_is_not_completed(): void
+    {
+        $register = $this->register();
+        $register->location = 2;
+        $register->add('1');
+        $register->location = 1;
+        $register->sell_from = [1];
+        $register->add_payment('Cash', '112');
+        $page = $register->complete();
+        $this->assertSame('rpos_sales_line_branch', $page['error']['key']);
+        $this->assertSame([], $this->store->rows('sales'));
+
+        $register->sell_from = [1, 2];
+        $this->assertSame('POS 1', $register->complete()['sale_id']);
+    }
+
     /** Aikido: the register's Cancel never voids a sale completed since it was resumed (that is the sales list's void) */
     public function test_cancel_leaves_a_sale_completed_since_it_was_resumed(): void
     {
