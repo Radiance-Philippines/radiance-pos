@@ -192,6 +192,7 @@ final class RadianceIdDecide
     public static function judge(object $db, string $username, string $password, bool $local, int $person_id, ?int $version, string $device = 'web', ?int $now = null): array
     {
         $now ??= time();
+        $listed = null;
         try {
             $pdo = $db->pdo();
             $prefix = self::prefix();
@@ -280,8 +281,16 @@ final class RadianceIdDecide
         } catch (\Throwable $e) {
             // never shown, never a message (it could carry a value): the shop's own record decides
             error_log('radiance-pos: Radiance ID check failed (' . get_class($e) . ')');
+            // Aikido: never a ban already read (nor one that can't be read now) lost to the fallback
+            if ($listed === null) {
+                try {
+                    $listed = RadianceIdBans::has($db, $person_id);
+                } catch (\Throwable) {
+                    return [false, 'local fallback (unreachable)'];
+                }
+            }
 
-            return [$local, 'local fallback (unreachable)'];
+            return $listed ? [false, self::HOW_BANNED] : [$local, 'local fallback (unreachable)'];
         }
     }
 
