@@ -97,7 +97,7 @@ final class NewShopTest extends TestCase
         $this->assertSame(['Bagong Botika', '12 Rizal St., Lipa City', '0917 000 0000', 'owner@example.com', 'tl-PH', 'talong', '10'],
             [$config['company'], $config['address'], $config['phone'], $config['email'], $config['language_code'], $config['language'], $config['lines_per_page']]);
         // the rest is the install as it is (C-060: Philippine defaults)
-        $this->assertSame(['₱', 'en_PH', '0', 'Radiance POS'], [$config['currency_symbol'], $config['number_locale'], $config['gcaptcha_enable'], $config['application_name']]);
+        $this->assertSame(['₱', 'en_PH', '0', 'Radiance POS'], [$config['currency_symbol'], $config['number_locale'], $config['turnstile_enable'], $config['application_name']]);
         $this->assertSame('Lipa', $db->query('SELECT location_name FROM stock_locations WHERE location_id = 1')->fetchColumn());
         $counts = [];
         foreach (['modules', 'permissions', 'grants', 'people', 'employees', 'tax_rates', 'sessions', 'notices', 'notice_persons'] as $t) {
@@ -128,8 +128,8 @@ final class NewShopTest extends TestCase
         $this->assertStringNotContainsString('$2y$10$PsqNFfb9EpC2GfkdzHEk', $seed, 'the install\'s super hash is gone');
         $this->assertStringNotContainsString('$2y$', $seed, 'no password hash at all: the admin\'s is set from the one given');
         // nor the install's credentials: its reCAPTCHA pair was every new shop's (Aikido, 2026-12-11)
-        $this->assertStringContainsString("VALUES ('gcaptcha_secret_key', '');", $seed);
-        $this->assertStringContainsString("VALUES ('gcaptcha_site_key', '');", $seed);
+        $this->assertStringContainsString("VALUES ('turnstile_secret_key', '');", $seed);
+        $this->assertStringContainsString("VALUES ('turnstile_site_key', '');", $seed);
         $this->assertDoesNotMatchRegularExpression("/VALUES \\('(smtp_pass|mailchimp_api_key|order_server_api_key|encryption_key)', '[^']/", $seed);
         // every migration, and the live tables
         $versions = $db->query('SELECT version FROM rpos_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);

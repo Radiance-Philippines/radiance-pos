@@ -134,9 +134,9 @@ final class Rules
         $r->number('image_max_height', 'config_image_max_height_tooltip', true, 128, 3840);
         $r->number('image_max_size', 'config_image_max_size_tooltip', true, 128, 2048);
         $r->set_of('image_allowed_types', Options::IMAGE_TYPES, static fn (array $types): string => implode('|', $types));
-        $captcha = $r->flag('gcaptcha_enable');
-        $r->text('gcaptcha_site_key', $captcha === '1' ? 'config_gcaptcha_site_key_required' : null);
-        $r->text('gcaptcha_secret_key', $captcha === '1' ? 'config_gcaptcha_secret_key_required' : null);
+        $captcha = $r->flag('turnstile_enable');
+        $r->text('turnstile_site_key', $captcha === '1' ? 'config_turnstile_site_key_required' : null);
+        $r->text('turnstile_secret_key', $captcha === '1' ? 'config_turnstile_secret_key_required' : null);
         $r->choice('suggestions_first_column', Options::suggestion_columns(false), 'config_suggestions_first_column');
         $r->choice('suggestions_second_column', Options::suggestion_columns(true), 'config_suggestions_second_column');
         $r->choice('suggestions_third_column', Options::suggestion_columns(true), 'config_suggestions_third_column');

@@ -115,7 +115,7 @@ abstract class IamP3Case extends TestCase
             $this->markTestSkipped('needs proc_open and curl');
         }
         date_default_timezone_set('Asia/Manila');
-        \Radiance\AppConfig::set_all(['application_status' => '1', 'gcaptcha_enable' => '0']);
+        \Radiance\AppConfig::set_all(['application_status' => '1', 'turnstile_enable' => '0']);
         $this->errors = sys_get_temp_dir() . '/rpos-iam-p3-errors-' . bin2hex(random_bytes(4));
         $this->previous_log = (string) ini_set('error_log', $this->errors);
         $state = $this->state();

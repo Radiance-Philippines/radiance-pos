@@ -1,9 +1,9 @@
 <?php
 
 $lang["login_account_gone"] = "Tinanggal na ang account mo sa shop na ito. Pakiusapan ang may-ari.";
-$lang["login_gcaptcha"] = "Hindi ako robot.";
+$lang["login_captcha"] = "Hindi ako robot.";
 $lang["login_go"] = "Tara na";
-$lang["login_invalid_gcaptcha"] = "Patunayan munang hindi ka robot.";
+$lang["login_invalid_captcha"] = "Hindi pumasa ang pagsuri na tao ka. Hintaying matapos ito, saka mag-log in ulit.";
 $lang["login_invalid_installation"] = "Mali ang installation. Tingnan ang php.ini file mo.";
 $lang["login_invalid_username_and_password"] = "Mali ang username at/o password.";
 $lang["login_login"] = "Mag-log in";

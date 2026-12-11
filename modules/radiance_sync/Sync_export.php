@@ -80,7 +80,7 @@ final class Sync_export
     /** app_config rows that hold credentials */
     public const SECRET_CONFIG_KEYS = [
         'smtp_pass', 'smtp_user', 'mailchimp_api_key', 'mailchimp_list_id', 'msg_pwd', 'msg_uid',
-        'gcaptcha_secret_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key',
+        'turnstile_secret_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key',
     ];
 
     private Db $db;

@@ -122,10 +122,10 @@ echo Form::open('save_general', 'general_config_form');
                 </div>
             </div>
 
-            <?php echo Form::checkbox_row('config_gcaptcha_enable', 'gcaptcha_enable', $v('gcaptcha_enable') === '1', 'config_gcaptcha_tooltip', 'tw-col-1', 'info-sign', 'https://www.google.com/recaptcha/admin'); ?>
-            <?php $rpos_captcha = $v('gcaptcha_enable') === '1'; ?>
-            <?php echo Form::row(Form::label('config_gcaptcha_site_key', 'gcaptcha_site_key', $rpos_captcha, 'tw-col-2', ['id' => 'config_gcaptcha_site_key']), Form::col('tw-col-4', Form::input('gcaptcha_site_key', $v('gcaptcha_site_key'), ['class' => 'tw-input tw-input-sm' . ($rpos_captcha ? ' required' : '')]))); ?>
-            <?php echo Form::row(Form::label('config_gcaptcha_secret_key', 'gcaptcha_secret_key', $rpos_captcha, 'tw-col-2', ['id' => 'config_gcaptcha_secret_key']), Form::col('tw-col-4', Form::input('gcaptcha_secret_key', $v('gcaptcha_secret_key'), ['class' => 'tw-input tw-input-sm' . ($rpos_captcha ? ' required' : '')]))); ?>
+            <?php echo Form::checkbox_row('config_turnstile_enable', 'turnstile_enable', $v('turnstile_enable') === '1', 'config_turnstile_tooltip', 'tw-col-1', 'info-sign', 'https://dash.cloudflare.com/?to=/:account/turnstile'); ?>
+            <?php $rpos_captcha = $v('turnstile_enable') === '1'; ?>
+            <?php echo Form::row(Form::label('config_turnstile_site_key', 'turnstile_site_key', $rpos_captcha, 'tw-col-2', ['id' => 'config_turnstile_site_key']), Form::col('tw-col-4', Form::input('turnstile_site_key', $v('turnstile_site_key'), ['class' => 'tw-input tw-input-sm' . ($rpos_captcha ? ' required' : '')]))); ?>
+            <?php echo Form::row(Form::label('config_turnstile_secret_key', 'turnstile_secret_key', $rpos_captcha, 'tw-col-2', ['id' => 'config_turnstile_secret_key']), Form::col('tw-col-4', Form::input('turnstile_secret_key', $v('turnstile_secret_key'), ['class' => 'tw-input tw-input-sm' . ($rpos_captcha ? ' required' : '')]))); ?>
 
             <div class="<?php echo Form::ROW; ?>">
                 <?php echo Form::label('config_suggestions_layout', 'suggestions_first_column'); ?>

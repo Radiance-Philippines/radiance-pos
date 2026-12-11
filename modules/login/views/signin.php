@@ -190,9 +190,9 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
               <label class="<?php echo $field_label; ?>" for="input-password"><?php echo rpos_t('login_password'); ?></label>
             </div>
 
-            <?php if (\Radiance\AppConfig::enabled('gcaptcha_enable')) : ?>
-              <script src="https://www.google.com/recaptcha/api.js" async defer></script>
-              <div class="g-recaptcha tw-mb-4" align="center" data-sitekey="<?php echo rpos_e(\Radiance\AppConfig::get('gcaptcha_site_key')); ?>"></div>
+            <?php if (\Radiance\AppConfig::enabled('turnstile_enable')) : ?>
+              <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+              <div class="cf-turnstile tw-mb-4 tw-flex tw-justify-center" data-sitekey="<?php echo rpos_e(\Radiance\AppConfig::get('turnstile_site_key')); ?>" data-action="login"></div>
             <?php endif; ?>
 
             <div class="tw-grid">

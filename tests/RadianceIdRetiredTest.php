@@ -505,10 +505,10 @@ final class RadianceIdRetiredTest extends IamP3Case
         $db = $this->retired_db();
         \Radiance\AppConfig::set_all(['application_status' => '0']);
         $this->assertSame([Auth::UNPAID, 0], Auth::attempt($db, 'carla', 'carla-pw'));
-        \Radiance\AppConfig::set_all(['application_status' => '1', 'gcaptcha_enable' => '1']);
+        \Radiance\AppConfig::set_all(['application_status' => '1', 'turnstile_enable' => '1']);
         $this->assertSame([Auth::BAD_CAPTCHA, 0], Auth::attempt($db, 'carla', 'carla-pw', static fn (string $r): bool => false));
         $this->assertSame([], $this->checks());
-        \Radiance\AppConfig::set_all(['gcaptcha_enable' => '0']);
+        \Radiance\AppConfig::set_all(['turnstile_enable' => '0']);
     }
 
     // ---- the password asked again; passkey and Google --------------------------------------------------------------------

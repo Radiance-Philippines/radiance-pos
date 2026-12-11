@@ -63,8 +63,8 @@ class Login extends Trongate
             $db,
             $username,
             (string) ($_POST['password'] ?? ''),
-            fn (string $response): bool => $this->recaptcha($response),
-            (string) ($_POST['g-recaptcha-response'] ?? '')
+            fn (string $response): bool => $this->turnstile($response),
+            (string) ($_POST['cf-turnstile-response'] ?? '')
         );
         // the activity log (#97): every sign-in, and every refused one with the username typed (never the password)
         \Radiance\Activity::log($db, $result === \Radiance\Auth::OK ? 'auth.sign_in' : 'auth.failed', 'employees', $result === \Radiance\Auth::OK ? (string) $person_id : '', mb_substr(trim($username), 0, 64) . ($result === \Radiance\Auth::OK ? '' : ' · ' . (is_string($result) ? $result : 'refused')) . ((string) \Radiance\Auth::how() !== '' ? ' · password · ' . \Radiance\Auth::how() : ''), null, null, $result === \Radiance\Auth::OK ? (int) $person_id : 0);
@@ -710,22 +710,10 @@ class Login extends Trongate
         exit;
     }
 
-    /** reCAPTCHA v2; private, so no URL reaches it */
-    private function recaptcha(string $response): bool
+    /** Cloudflare Turnstile (core/Turnstile): this shop's secret key and host; private, so no URL reaches it */
+    private function turnstile(string $response): bool
     {
-        if ($response === '' || \Radiance\Staging::refuse('recaptcha') || !function_exists('curl_init')) {
-            return false;
-        }
-        $ch = curl_init('https://www.google.com/recaptcha/api/siteverify');
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => http_build_query(['secret' => \Radiance\AppConfig::get('gcaptcha_secret_key'), 'response' => $response, 'remoteip' => $_SERVER['REMOTE_ADDR'] ?? '']),
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 5,
-        ]);
-        $status = json_decode((string) curl_exec($ch), true);
-
-        return !empty($status['success']);
+        return \Radiance\Turnstile::verify($response, \Radiance\AppConfig::get('turnstile_secret_key'), (string) parse_url(BASE_URL, PHP_URL_HOST), (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
     }
 
     private function page(array $data = []): void

@@ -109,7 +109,7 @@ final class RadianceIdDecideTest extends TestCase
             $this->markTestSkipped('needs proc_open and curl');
         }
         date_default_timezone_set('Asia/Manila');
-        \Radiance\AppConfig::set_all(['application_status' => '1', 'gcaptcha_enable' => '0']);
+        \Radiance\AppConfig::set_all(['application_status' => '1', 'turnstile_enable' => '0']);
         $this->errors = sys_get_temp_dir() . '/rpos-iam-decide-errors-' . bin2hex(random_bytes(4));
         $this->previous_log = (string) ini_set('error_log', $this->errors);
         $state = $this->state();
@@ -593,9 +593,9 @@ final class RadianceIdDecideTest extends TestCase
         $this->says('yes');
         \Radiance\AppConfig::set_all(['application_status' => '0']);
         $this->assertSame(Auth::UNPAID, Auth::attempt($db, 'carla', 'carla-pw')[0]);
-        \Radiance\AppConfig::set_all(['application_status' => '1', 'gcaptcha_enable' => '1']);
+        \Radiance\AppConfig::set_all(['application_status' => '1', 'turnstile_enable' => '1']);
         $this->assertSame(Auth::BAD_CAPTCHA, Auth::attempt($db, 'carla', 'carla-pw', static fn (string $r): bool => false)[0]);
-        \Radiance\AppConfig::set_all(['gcaptcha_enable' => '0']);
+        \Radiance\AppConfig::set_all(['turnstile_enable' => '0']);
         $this->assertSame([], $this->checks(), 'unpaid and reCAPTCHA are checked first, as today');
         // sync/signin passes the device's platform (B3: the same table, device windows or android)
         $this->assertSame([Auth::OK, 3], Auth::attempt($db, 'carla', 'carla-pw', null, '', 'windows'));

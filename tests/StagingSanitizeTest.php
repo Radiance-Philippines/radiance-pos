@@ -48,7 +48,7 @@ final class StagingSanitizeTest extends TestCase
             $employee->execute([$id, $user, $pw, $version]);
         }
         $db->exec("INSERT OR REPLACE INTO app_config (key, value) VALUES ('company', 'Juan Store')");
-        foreach (['smtp_pass' => 'sealed-smtp', 'mailchimp_api_key' => 'sealed-mc', 'mailchimp_list_id' => 'sealed-list', 'gcaptcha_secret_key' => 'g-secret', 'gcaptcha_enable' => '1', 'smtp_host' => 'smtp.shop.example'] as $key => $value) {
+        foreach (['smtp_pass' => 'sealed-smtp', 'mailchimp_api_key' => 'sealed-mc', 'mailchimp_list_id' => 'sealed-list', 'turnstile_secret_key' => 'g-secret', 'turnstile_enable' => '1', 'smtp_host' => 'smtp.shop.example'] as $key => $value) {
             $db->prepare('INSERT OR REPLACE INTO app_config (key, value) VALUES (?, ?)')->execute([$key, $value]);
         }
         // names, chat, notices, GPS (owner, 2026-11-17): a supplier's contact (4), a customer only (5), real-looking text everywhere
@@ -133,10 +133,10 @@ final class StagingSanitizeTest extends TestCase
             $this->assertSame(0, (int) $this->value("SELECT COUNT(*) FROM $table"), $table);
         }
         // app_config
-        foreach (['smtp_pass', 'mailchimp_api_key', 'mailchimp_list_id', 'gcaptcha_secret_key'] as $key) {
+        foreach (['smtp_pass', 'mailchimp_api_key', 'mailchimp_list_id', 'turnstile_secret_key'] as $key) {
             $this->assertSame('', $this->value("SELECT value FROM app_config WHERE key = '$key'"), $key);
         }
-        $this->assertSame('0', $this->value("SELECT value FROM app_config WHERE key = 'gcaptcha_enable'"));
+        $this->assertSame('0', $this->value("SELECT value FROM app_config WHERE key = 'turnstile_enable'"));
         $this->assertSame('smtp.shop.example', $this->value("SELECT value FROM app_config WHERE key = 'smtp_host'"), 'other settings stay');
         $this->assertSame('STAGING · Juan Store', $this->value("SELECT value FROM app_config WHERE key = 'company'"));
         // people: contact masked, names hidden (test_names_chat_notices_and_gps_are_hidden)

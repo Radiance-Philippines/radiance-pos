@@ -40,7 +40,7 @@ const RPOS_SEED_DROP_CONFIG = ['login_form', 'fax', 'currency_code', 'recv_invoi
  * install's, never every new shop's. The secret ones are core/Sync/Tables::SECRET_CONFIG_KEYS.
  */
 const RPOS_SEED_BLANK_CONFIG = ['smtp_pass', 'smtp_user', 'mailchimp_api_key', 'mailchimp_list_id', 'msg_pwd', 'msg_uid',
-    'gcaptcha_secret_key', 'gcaptcha_site_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key'];
+    'turnstile_secret_key', 'turnstile_site_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key'];
 
 function rpos_seed_value(mixed $v): string
 {

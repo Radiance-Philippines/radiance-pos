@@ -28,7 +28,7 @@ final class RadianceIdOutboxTest extends TestCase
     protected function setUp(): void
     {
         date_default_timezone_set('Asia/Manila');
-        \Radiance\AppConfig::set_all(['application_status' => '1', 'gcaptcha_enable' => '0']);
+        \Radiance\AppConfig::set_all(['application_status' => '1', 'turnstile_enable' => '0']);
         $this->intake = sodium_crypto_box_keypair();
     }
 

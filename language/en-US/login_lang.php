@@ -1,9 +1,9 @@
 <?php
 
 $lang["login_account_gone"] = "Your account was removed from this shop. Ask the owner.";
-$lang["login_gcaptcha"] = "I'm a person, not a robot.";
+$lang["login_captcha"] = "I'm a person, not a robot.";
 $lang["login_go"] = "Sign in";
-$lang["login_invalid_gcaptcha"] = "Tick the box to show you're not a robot.";
+$lang["login_invalid_captcha"] = "The check that you're a person didn't pass. Wait for it to finish, then sign in again.";
 $lang["login_invalid_installation"] = "This shop isn't set up right on the server. Tell Radiance support.";
 $lang["login_invalid_username_and_password"] = "The username or the password is wrong.";
 $lang["login_login"] = "Sign in";

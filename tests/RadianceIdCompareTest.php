@@ -109,7 +109,7 @@ final class RadianceIdCompareTest extends TestCase
             $this->markTestSkipped('needs proc_open and curl');
         }
         date_default_timezone_set('Asia/Manila');
-        \Radiance\AppConfig::set_all(['application_status' => '1', 'gcaptcha_enable' => '0']);
+        \Radiance\AppConfig::set_all(['application_status' => '1', 'turnstile_enable' => '0']);
         $this->errors = sys_get_temp_dir() . '/rpos-iam-compare-errors-' . bin2hex(random_bytes(4));
         $this->previous_log = (string) ini_set('error_log', $this->errors);
         $this->state()->exec('DELETE FROM shops; DELETE FROM calls; DELETE FROM settings; DELETE FROM compares');
@@ -254,9 +254,9 @@ final class RadianceIdCompareTest extends TestCase
         Auth::attempt($db, '', 'x');
         Auth::attempt($db, 'olivia', '');
         // reCAPTCHA failed, unpaid, stopped
-        \Radiance\AppConfig::set_all(['gcaptcha_enable' => '1']);
+        \Radiance\AppConfig::set_all(['turnstile_enable' => '1']);
         Auth::attempt($db, 'olivia', 'olivia-pw', static fn (string $r): bool => false);
-        \Radiance\AppConfig::set_all(['gcaptcha_enable' => '0', 'application_status' => '0']);
+        \Radiance\AppConfig::set_all(['turnstile_enable' => '0', 'application_status' => '0']);
         Auth::attempt($db, 'olivia', 'olivia-pw');
         \Radiance\AppConfig::set_all(['application_status' => '1']);
         // a username Radiance ID can't keep

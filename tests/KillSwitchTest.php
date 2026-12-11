@@ -57,7 +57,7 @@ final class KillSwitchTest extends TestCase
 
     private static function subscription(?string $status, array $more = []): void
     {
-        AppConfig::set_all(($status === null ? [] : ['application_status' => $status]) + $more + ['gcaptcha_enable' => '0']);
+        AppConfig::set_all(($status === null ? [] : ['application_status' => $status]) + $more + ['turnstile_enable' => '0']);
     }
 
     public function test_unpaid_nobody_signs_in_with_a_password(): void
@@ -72,7 +72,7 @@ final class KillSwitchTest extends TestCase
 
     public function test_the_switch_comes_before_the_password_and_the_recaptcha(): void
     {
-        self::subscription('0', ['gcaptcha_enable' => '1']);
+        self::subscription('0', ['turnstile_enable' => '1']);
         $db = $this->db();
         $asked = false;
         $this->assertSame([Auth::UNPAID, 0], Auth::attempt($db, 'admin', 'wrong', function () use (&$asked): bool {

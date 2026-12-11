@@ -199,14 +199,14 @@ interface CountText {
 		// general_config.php: the reCAPTCHA keys are required while reCAPTCHA is on (otherwise they stay editable)
 		general_config_form: {
 			apply: function (form) {
-				var on = checked(form, 'gcaptcha_enable');
-				['gcaptcha_site_key', 'gcaptcha_secret_key'].forEach(function (name) {
+				var on = checked(form, 'turnstile_enable');
+				['turnstile_site_key', 'turnstile_secret_key'].forEach(function (name) {
 					var el = field(form, name);
 					if (el) {
 						el.classList.toggle('required', on);
 					}
 				});
-				$$('#config_gcaptcha_site_key, #config_gcaptcha_secret_key', form).forEach(function (label) { label.classList.toggle('required', on); });
+				$$('#config_turnstile_site_key, #config_turnstile_secret_key', form).forEach(function (label) { label.classList.toggle('required', on); });
 			}
 		},
 		// tax_config.php: destination-based tax uses the default code / category / jurisdiction instead of the rates

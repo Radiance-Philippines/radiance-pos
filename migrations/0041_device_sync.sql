@@ -156,7 +156,7 @@ CREATE TABLE IF NOT EXISTS "rpos_sync_marks" (
 
 -- ---- the triggers, written by tools/sync-triggers.php from the schema (do not edit by hand) ----
 CREATE TRIGGER IF NOT EXISTS "rpos_sync__app_config__i" AFTER INSERT ON "app_config"
-WHEN (SELECT "enabled" FROM "rpos_sync_self" WHERE "id" = 1) = 1 AND NEW."key" NOT IN ('smtp_pass', 'smtp_user', 'mailchimp_api_key', 'mailchimp_list_id', 'msg_pwd', 'msg_uid', 'gcaptcha_secret_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key')
+WHEN (SELECT "enabled" FROM "rpos_sync_self" WHERE "id" = 1) = 1 AND NEW."key" NOT IN ('smtp_pass', 'smtp_user', 'mailchimp_api_key', 'mailchimp_list_id', 'msg_pwd', 'msg_uid', 'turnstile_secret_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key')
 BEGIN
 INSERT INTO "rpos_sync_log" ("origin", "origin_seq", "hlc", "tbl", "op", "pk", "data", "cols", "delta", "at")
 SELECT "origin", "origin_seq", "hlc", 'app_config', 'I', json_array(NEW."key"),
@@ -164,7 +164,7 @@ json_object('key', NEW."key", 'value', NEW."value"),
 NULL, NULL, strftime('%Y-%m-%d %H:%M:%S', 'now') FROM "rpos_sync_stamp";
 END;
 CREATE TRIGGER IF NOT EXISTS "rpos_sync__app_config__u" AFTER UPDATE ON "app_config"
-WHEN (SELECT "enabled" FROM "rpos_sync_self" WHERE "id" = 1) = 1 AND OLD."key" NOT IN ('smtp_pass', 'smtp_user', 'mailchimp_api_key', 'mailchimp_list_id', 'msg_pwd', 'msg_uid', 'gcaptcha_secret_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key') AND NEW."key" NOT IN ('smtp_pass', 'smtp_user', 'mailchimp_api_key', 'mailchimp_list_id', 'msg_pwd', 'msg_uid', 'gcaptcha_secret_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key') AND (OLD."key" IS NOT NEW."key" OR OLD."value" IS NOT NEW."value")
+WHEN (SELECT "enabled" FROM "rpos_sync_self" WHERE "id" = 1) = 1 AND OLD."key" NOT IN ('smtp_pass', 'smtp_user', 'mailchimp_api_key', 'mailchimp_list_id', 'msg_pwd', 'msg_uid', 'turnstile_secret_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key') AND NEW."key" NOT IN ('smtp_pass', 'smtp_user', 'mailchimp_api_key', 'mailchimp_list_id', 'msg_pwd', 'msg_uid', 'turnstile_secret_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key') AND (OLD."key" IS NOT NEW."key" OR OLD."value" IS NOT NEW."value")
 BEGIN
 INSERT INTO "rpos_sync_log" ("origin", "origin_seq", "hlc", "tbl", "op", "pk", "data", "cols", "delta", "at")
 SELECT "origin", "origin_seq", "hlc", 'app_config', 'U', json_array(OLD."key"),
@@ -173,7 +173,7 @@ rtrim(CASE WHEN OLD."key" IS NOT NEW."key" THEN 'key,' ELSE '' END || CASE WHEN 
 NULL, strftime('%Y-%m-%d %H:%M:%S', 'now') FROM "rpos_sync_stamp";
 END;
 CREATE TRIGGER IF NOT EXISTS "rpos_sync__app_config__d" AFTER DELETE ON "app_config"
-WHEN (SELECT "enabled" FROM "rpos_sync_self" WHERE "id" = 1) = 1 AND OLD."key" NOT IN ('smtp_pass', 'smtp_user', 'mailchimp_api_key', 'mailchimp_list_id', 'msg_pwd', 'msg_uid', 'gcaptcha_secret_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key')
+WHEN (SELECT "enabled" FROM "rpos_sync_self" WHERE "id" = 1) = 1 AND OLD."key" NOT IN ('smtp_pass', 'smtp_user', 'mailchimp_api_key', 'mailchimp_list_id', 'msg_pwd', 'msg_uid', 'turnstile_secret_key', 'order_client_api_key', 'order_server_api_key', 'encryption_key')
 BEGIN
 INSERT INTO "rpos_sync_log" ("origin", "origin_seq", "hlc", "tbl", "op", "pk", "data", "cols", "delta", "at")
 SELECT "origin", "origin_seq", "hlc", 'app_config', 'D', json_array(OLD."key"), NULL, NULL, NULL, strftime('%Y-%m-%d %H:%M:%S', 'now') FROM "rpos_sync_stamp";

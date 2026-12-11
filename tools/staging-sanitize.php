@@ -14,7 +14,7 @@ declare(strict_types=1);
  *   the plain password is never seen here): one staging password for all (owner, 2026-11-17)
  * - Radiance ID cache: not retired, the back-step marker cleared, and its tables emptied (cache, outbox, compare, decide,
  *   epoch, banned, tries, undo, mismatch)
- * - app_config: every key of Sync\Tables::SECRET_CONFIG_KEYS blank, gcaptcha_enable 0, `company` starts "STAGING · " (once)
+ * - app_config: every key of Sync\Tables::SECRET_CONFIG_KEYS blank, turnstile_enable 0, `company` starts "STAGING · " (once)
  * - people: email p<id>@staging.invalid, phone 0900 + the id on 7 digits, address_1, address_2, city, state, zip, country,
  *   comments blank; sales stay
  * - names, chat, notices and GPS (owner, 2026-11-17, Data Privacy Act: "Hide names too"): staging shows no real person.
@@ -183,7 +183,7 @@ function rpos_staging_sanitize(PDO $db, string $password_hash, string $prefix = 
                 $blank->execute([$key]);
                 $done['config'] += $blank->rowCount();
             }
-            $done['config'] += $db->exec($sql("UPDATE {app_config} SET value = '0' WHERE key = 'gcaptcha_enable' AND value <> '0'"));
+            $done['config'] += $db->exec($sql("UPDATE {app_config} SET value = '0' WHERE key = 'turnstile_enable' AND value <> '0'"));
             $name = $db->prepare($sql("UPDATE {app_config} SET value = ? || value WHERE key = 'company' AND substr(value, 1, ?) <> ?"));
             $name->execute([RPOS_STAGING_PREFIX, mb_strlen(RPOS_STAGING_PREFIX), RPOS_STAGING_PREFIX]);
             $done['config'] += $name->rowCount();

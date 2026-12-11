@@ -83,11 +83,12 @@ final class StagingTest extends TestCase
         $this->assertStringContainsString('refused outbound flow', $this->logged());
     }
 
-    public function test_recaptcha_google_mailchimp_and_radiance_id_refuse(): void
+    public function test_turnstile_google_mailchimp_and_radiance_id_refuse(): void
     {
         $this->staging();
-        // Login (a Trongate controller) can't be loaded here: its guard is read from the source, the others are called
-        $this->assertMatchesRegularExpression('/function recaptcha\\(string \\$response\\): bool\\s*\\{\\s*if \\(\\$response === \\\'\\\' \\|\\| \\\\Radiance\\\\Staging::refuse\\(\\\'recaptcha\\\'\\)/', (string) file_get_contents(dirname(__DIR__) . '/modules/login/Login.php'));
+        // Turnstile (the sign-in page) asks Cloudflare through core/Turnstile, refused like the others
+        $this->assertFalse(\Radiance\Turnstile::verify('a-token', 'a-secret', 'shop.test'));
+        $this->assertStringContainsString('refused outbound turnstile', $this->logged());
         $this->assertSame([0, [], ''], (new ReflectionMethod(\Radiance\RadianceId::class, 'curl'))->invoke(null, 'http://127.0.0.1:9/x', [], '{}', 1.0));
         $this->assertStringContainsString('refused outbound radiance-id', $this->logged());
 

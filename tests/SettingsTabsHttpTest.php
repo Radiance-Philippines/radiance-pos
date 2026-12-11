@@ -376,14 +376,14 @@ final class SettingsTabsHttpTest extends TestCase
 
         // General: the opening cash as the form posts it, a box unticked (false), a number; never a secret back
         [$status, $r] = $save($owner, ['tab' => 'general', 'fields' => ['rpos_cash_open_required' => true, 'rpos_cash_open_default' => '1,500.00', 'enforce_privacy' => false,
-            'lines_per_page' => 25, 'gcaptcha_enable' => false, 'gcaptcha_site_key' => 'site-key', 'gcaptcha_secret_key' => 'secret-key', 'application_status' => '0']]);
+            'lines_per_page' => 25, 'turnstile_enable' => false, 'turnstile_site_key' => 'site-key', 'turnstile_secret_key' => 'secret-key', 'application_status' => '0']]);
         $this->assertSame(200, $status, json_encode($r));
-        $expected = ['enforce_privacy' => '0', 'gcaptcha_enable' => '0', 'gcaptcha_site_key' => 'site-key', 'lines_per_page' => '25', 'rpos_cash_open_default' => '150000', 'rpos_cash_open_required' => '1'];
+        $expected = ['enforce_privacy' => '0', 'turnstile_enable' => '0', 'turnstile_site_key' => 'site-key', 'lines_per_page' => '25', 'rpos_cash_open_default' => '150000', 'rpos_cash_open_required' => '1'];
         $got = array_intersect_key($r['values'], $expected);
         ksort($got);
         $this->assertSame($expected, $got);
-        $this->assertArrayNotHasKey('gcaptcha_secret_key', $r['values'], 'a secret never comes back (as the pull never carries it)');
-        $this->assertSame('secret-key', self::setting('gcaptcha_secret_key'), 'but it is saved');
+        $this->assertArrayNotHasKey('turnstile_secret_key', $r['values'], 'a secret never comes back (as the pull never carries it)');
+        $this->assertSame('secret-key', self::setting('turnstile_secret_key'), 'but it is saved');
         $this->assertSame('1', self::setting('application_status'), 'Application status is Radiance support\'s (C-052): not read');
         $this->assertArrayNotHasKey('application_status', $r['values']);
         $this->assertSame(2, (int) self::last('settings.saved')['person_id']);

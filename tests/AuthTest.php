@@ -45,7 +45,7 @@ final class AuthTest extends TestCase
 
     protected function setUp(): void
     {
-        AppConfig::set_all(['application_status' => '1', 'gcaptcha_enable' => '0']);
+        AppConfig::set_all(['application_status' => '1', 'turnstile_enable' => '0']);
     }
 
     /** Aikido (Improper Authentication): a deleted employee's open session ends; support and access keys have their own rules */
@@ -197,7 +197,7 @@ final class AuthTest extends TestCase
 
     public function test_recaptcha_is_checked_before_the_password(): void
     {
-        AppConfig::set_all(['application_status' => '1', 'gcaptcha_enable' => '1']);
+        AppConfig::set_all(['application_status' => '1', 'turnstile_enable' => '1']);
         $db = $this->db();
         $this->assertSame([Auth::BAD_CAPTCHA, 0], Auth::attempt($db, 'cashier', 'secret', fn () => false, 'x'));
         $this->assertSame(0, $db->reads, 'the employee is not even looked up when reCAPTCHA fails');

@@ -23,7 +23,7 @@ final class Auth
     public const OK = 'ok';
     public const BAD_LOGIN = 'login_invalid_username_and_password';
     public const UNPAID = 'unpaid';
-    public const BAD_CAPTCHA = 'login_invalid_gcaptcha';
+    public const BAD_CAPTCHA = 'login_invalid_captcha';
     /** the shop is on maintenance or closed from the admin (core/ShopMode): only Radiance support, from the admin */
     public const STOPPED = 'stopped';
     /** P3a (#366): a Retired shop whose Radiance ID and cache could not check anyone: the language key of "try again in a few minutes" */
@@ -119,7 +119,7 @@ final class Auth
         if ($closed !== null) {
             return [$closed, 0];
         }
-        if (AppConfig::enabled('gcaptcha_enable') && ($captcha === null || !$captcha($captcha_response))) {
+        if (AppConfig::enabled('turnstile_enable') && ($captcha === null || !$captcha($captcha_response))) {
             return [self::BAD_CAPTCHA, 0];
         }
 

@@ -107,7 +107,7 @@ final class ConfigRulesTest extends TestCase
             'default_sales_discount' => '5', 'default_sales_discount_type' => '',
             'default_receivings_discount' => '0', 'default_receivings_discount_type' => '1', 'image_allowed_types_shown' => '1',
             'image_allowed_types' => ['png', 'jpg', 'exe'], 'image_max_width' => '640', 'image_max_height' => '480', 'image_max_size' => '128',
-            'gcaptcha_enable' => '', 'gcaptcha_site_key' => '', 'show_office_group' => 'show_office_group', 'category_dropdown' => '',
+            'turnstile_enable' => '', 'turnstile_site_key' => '', 'show_office_group' => 'show_office_group', 'category_dropdown' => '',
             'suggestions_second_column' => '', 'giftcard_number' => 'random',
         ], true);
         $this->assertSame([], $r['errors']);
@@ -120,8 +120,8 @@ final class ConfigRulesTest extends TestCase
         $this->assertNull(Rules::general([], true)['office_group'], 'not posted: the office icon is left alone');
 
         // reCAPTCHA on needs both keys
-        $captcha = Rules::general(['gcaptcha_enable' => 'gcaptcha_enable', 'gcaptcha_site_key' => '', 'gcaptcha_secret_key' => 's'], true);
-        $this->assertArrayHasKey('gcaptcha_site_key', $captcha['errors']);
+        $captcha = Rules::general(['turnstile_enable' => 'turnstile_enable', 'turnstile_site_key' => '', 'turnstile_secret_key' => 's'], true);
+        $this->assertArrayHasKey('turnstile_site_key', $captcha['errors']);
         $this->assertSame([], $captcha['values'], 'nothing is saved while a field is wrong');
     }
 
