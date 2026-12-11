@@ -171,6 +171,17 @@ final class FlowTest extends TestCase
         $this->assertCount(1, json_decode((string) file_get_contents($file), true));
     }
 
+    public function testANumericLeaseIsRememberedToo(): void
+    {
+        // PHP turns a numeric lease into an int key; the book must not read it as the old list and forget it
+        $file = $this->home . '/run/flow-leases.json';
+        $now = 1_800_000_000;
+        $this->assertTrue(Leases::use($file, '12345', $now, 300));
+        $this->assertTrue(Leases::use($file, '0', $now, 300));
+        $this->assertFalse(Leases::use($file, '12345', $now + 1, 300));
+        $this->assertFalse(Leases::use($file, '0', $now + 1, 300));
+    }
+
     public function testAnUnknownNameIs404AndABadParameter422(): void
     {
         [$body, $h] = $this->call('rm.everything', [], 'u1');

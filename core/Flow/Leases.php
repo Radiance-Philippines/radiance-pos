@@ -9,36 +9,10 @@ namespace Radiance\Flow;
  */
 final class Leases
 {
-    /** @return bool true the first time $lease is seen; false when it was used before */
+    /** @return bool true the first time $lease is seen; false when it was used before (or the file cannot be locked) */
     public static function use(string $file, string $lease, int $now, int $keep_seconds): bool
     {
-        $fh = fopen($file, 'c+');
-        if ($fh === false || !flock($fh, LOCK_EX)) {
-            return false;
-        }
-        try {
-            $read = json_decode((string) stream_get_contents($fh), true);
-            $used = [];
-            foreach (is_array($read) ? $read : [] as $k => $v) {
-                // the old list (lease strings) counts as used now: kept for a full window
-                [$id, $at] = is_int($k) ? [$v, $now] : [(string) $k, $v];
-                if (is_string($id) && is_int($at) && $at > $now - $keep_seconds) {
-                    $used[$id] = $at;
-                }
-            }
-            if (isset($used[$lease])) {
-                return false;
-            }
-            $used[$lease] = $now;
-            rewind($fh);
-            ftruncate($fh, 0);
-            fwrite($fh, (string) json_encode($used, JSON_FORCE_OBJECT));
-            fflush($fh);
-
-            return true;
-        } finally {
-            flock($fh, LOCK_UN);
-            fclose($fh);
-        }
+        // the book itself is the Radiance SDK's (core/lib/radiance-sdk), which took this file's format and window
+        return (new \Radiance\Sdk\Flow\LeaseBook($file, $keep_seconds))->take($lease, $now);
     }
 }

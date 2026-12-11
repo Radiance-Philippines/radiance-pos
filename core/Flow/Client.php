@@ -4,20 +4,21 @@ namespace Radiance\Flow;
 /**
  * Radiance Flow's Connect JSON, from PHP with no Composer (radiance-flow docs/PROTOCOL.md §1):
  *   POST <url>/radiance.flow.v1.<Service>/<Method>, Authorization: Bearer <app token>, proto3 JSON (lowerCamelCase,
- *   bytes as base64, int64 as strings). curl when the host has it, else file_get_contents with a stream context.
+ *   bytes as base64, int64 as strings). The call itself is the Radiance SDK's (core/lib/radiance-sdk, Radiance\Sdk\Flow);
+ *   this class keeps this app's shapes: raw payloads (encoded here), string maps, the array answers.
  * Errors are FlowException with the Connect code. 5 s timeouts.
  */
 final class Client
 {
     public const TIMEOUT = 5;
 
-    /** @var callable(string, string, list<string>, int): array{0: int, 1: string|false} url, body, header lines, timeout => status (0: none), answer */
+    /** @var callable(string, string, list<string>, int): array{0: int, 1: string|false}|null url, body, header lines, timeout => status (0: none), answer */
     private $transport;
 
-    /** @param callable|null $transport a stand-in for the tests: (url, body, header lines, timeout) => [status, body] */
+    /** @param callable|null $transport a stand-in for the tests: (url, body, header lines, timeout) => [status, body]; none = the SDK's transport */
     public function __construct(private readonly string $url, private readonly string $token, ?callable $transport = null)
     {
-        $this->transport = $transport ?? [self::class, 'send'];
+        $this->transport = $transport;
     }
 
     /**
@@ -82,56 +83,39 @@ final class Client
     }
 
     /**
-     * One unary call
+     * One unary call, through the Radiance SDK's Connect client (core/lib/radiance-sdk): the same POST, Bearer token and
+     * proto3 JSON. Errors keep this app's codes: Flow's own code, "transport" when nothing answered, "http_<status>"
+     * when the answer had no Connect code.
      * @param array<string, mixed> $body
      * @return array<string, mixed>
      */
     public function call(string $service, string $method, array $body): array
     {
-        $url = $this->url . '/radiance.flow.v1.' . $service . '/' . $method;
-        $json = json_encode($body === [] ? new \stdClass() : $body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-        [$status, $answer] = ($this->transport)($url, (string) $json, [
-            'Content-Type: application/json',
-            'Accept: application/json',
-            'Authorization: Bearer ' . $this->token,
-        ], self::TIMEOUT);
-        if ($status === 0 || $answer === false) {
-            throw new FlowException('transport', 'Flow did not answer', 0);
+        try {
+            $sdk = new \Radiance\Sdk\Flow\Client($this->url, $this->token, self::TIMEOUT, new \Radiance\SdkTransport('flow', $this->transport));
+
+            return $sdk->call($service . '/' . $method, $body);
+        } catch (\InvalidArgumentException) {
+            // no usable Flow address or token in run/flow.json: nothing could be sent
+            throw new FlowException('transport', 'Flow is not set up', 0);
+        } catch (\Radiance\Sdk\Flow\FlowException $e) {
+            if ($e->status === 0) {
+                throw new FlowException('transport', 'Flow did not answer', 0);
+            }
+            $prefix = 'flow ' . $e->flowCode . ': ';
+            $message = str_starts_with($e->getMessage(), $prefix) ? substr($e->getMessage(), strlen($prefix)) : $e->getMessage();
+
+            throw new FlowException($e->fromFlow ? $e->flowCode : 'http_' . $e->status, $e->fromFlow ? $message : '', $e->status);
         }
-        $data = json_decode($answer, true);
-        if ($status >= 200 && $status < 300) {
-            return is_array($data) ? $data : [];
-        }
-        throw new FlowException(is_array($data) && isset($data['code']) ? (string) $data['code'] : 'http_' . $status,
-            is_array($data) ? (string) ($data['message'] ?? '') : '', $status);
     }
 
-    /** @return array{0: int, 1: string|false} */
+    /**
+     * One POST with the older stand-in shape (tests, tools): [status, answer], [0, false] when nothing answered or a
+     * staging copy refused it
+     * @return array{0: int, 1: string|false}
+     */
     public static function send(string $url, string $body, array $headers, int $timeout): array
     {
-        if (\Radiance\Staging::refuse('flow ' . $url)) {
-            return [0, false];
-        }
-        if (function_exists('curl_init')) {
-            $ch = curl_init($url);
-            curl_setopt_array($ch, [
-                CURLOPT_POST => true,
-                CURLOPT_POSTFIELDS => $body,
-                CURLOPT_HTTPHEADER => $headers,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_CONNECTTIMEOUT => $timeout,
-                CURLOPT_TIMEOUT => $timeout,
-            ]);
-            $answer = curl_exec($ch);
-            $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-            curl_close($ch);
-
-            return [$answer === false ? 0 : $status, $answer];
-        }
-        $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $headers), 'content' => $body, 'timeout' => $timeout, 'ignore_errors' => true]]);
-        $answer = @file_get_contents($url, false, $ctx);
-        $status = isset($http_response_header[0]) && preg_match('#\s(\d{3})(\s|$)#', $http_response_header[0], $m) ? (int) $m[1] : 0;
-
-        return [$answer === false ? 0 : $status, $answer];
+        return \Radiance\SdkTransport::post('flow', $url, $body, $headers, $timeout);
     }
 }

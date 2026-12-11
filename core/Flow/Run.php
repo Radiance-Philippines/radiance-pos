@@ -47,7 +47,7 @@ final class Run
     /** The signature header's value for a call (what Flow computes; the tests and the integration script sign with it) */
     public static function sign(string $secret, string $time, string $raw, string $path = self::PATH): string
     {
-        return 'sha256=' . hash_hmac('sha256', "POST\n" . $path . "\n" . $time . "\n" . hash('sha256', $raw), $secret);
+        return \Radiance\Sdk\Flow\Run::sign($secret, $path, $time, $raw);
     }
 
     /**
@@ -65,12 +65,10 @@ final class Run
         if (!$this->config->allows($ip)) {
             return ['status' => 403, 'error' => 'not a store address'];
         }
-        $time = $headers['x-flow-time'] ?? '';
-        if (preg_match('/^[0-9]{1,12}$/', $time) !== 1 || abs(($this->clock)() - (int) $time) > self::SKEW) {
-            return ['status' => 401, 'error' => 'bad time'];
-        }
-        if (!hash_equals(self::sign($this->config->runner_secret, $time, $raw, $path), $headers['x-flow-signature'] ?? '')) {
-            return ['status' => 401, 'error' => 'bad signature'];
+        // the time (±SKEW) and the signature over the path called: the Radiance SDK's check (core/lib/radiance-sdk)
+        $why = \Radiance\Sdk\Flow\Run::verify($this->config->runner_secret, $path, $headers['x-flow-time'] ?? null, $headers['x-flow-signature'] ?? null, $raw, ($this->clock)());
+        if ($why !== null) {
+            return ['status' => 401, 'error' => $why === 'time' ? 'bad time' : 'bad signature'];
         }
         $a = json_decode($raw, true);
         $job = is_array($a) && is_array($a['job'] ?? null) ? $a['job'] : null;
