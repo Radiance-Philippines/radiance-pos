@@ -190,10 +190,20 @@ final class Training
     public static function save(string $home, string $slug, string $company, array $fields, array $by, \DateTimeImmutable $now): ?array
     {
         $dir = self::dir($home, $slug);
-        if ($dir === null || self::open($home, $slug) !== null) {
+        if ($dir === null) {
             return null;
         }
         if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+            return null;
+        }
+
+        return self::locked($dir, static fn (): ?array => self::save_now($home, $slug, $dir, $company, $fields, $by, $now));
+    }
+
+    /** save() holding the shop's lock: the open request looked for again, so two at once make one (Aikido) */
+    private static function save_now(string $home, string $slug, string $dir, string $company, array $fields, array $by, \DateTimeImmutable $now): ?array
+    {
+        if (self::open($home, $slug) !== null) {
             return null;
         }
         $request = [
@@ -216,14 +226,40 @@ final class Training
         if ($dir === null || preg_match(self::ID, $id) !== 1) {
             return false;
         }
-        $request = self::read($dir . '/' . $id . '.json');
-        if ($request === null || self::with_answer($request, self::read($dir . '/' . $id . '.status.json'))['status'] !== 'new') {
+        if (!is_dir($dir)) {
             return false;
         }
-        $request['cancelled_at'] = $now->format('c');
-        $request['cancelled_by'] = $person_id;
 
-        return self::write($dir . '/' . $id . '.json', $request);
+        // the answer read again holding the shop's lock (Aikido: an answer written between the check and the cancel)
+        return self::locked($dir, static function () use ($dir, $id, $person_id, $now): bool {
+            $request = self::read($dir . '/' . $id . '.json');
+            if ($request === null || self::with_answer($request, self::read($dir . '/' . $id . '.status.json'))['status'] !== 'new') {
+                return false;
+            }
+            $request['cancelled_at'] = $now->format('c');
+            $request['cancelled_by'] = $person_id;
+
+            return self::write($dir . '/' . $id . '.json', $request);
+        });
+    }
+
+    /**
+     * $work run holding the shop's training lock (run/training/<slug>/.lock, flock exclusive): a request made or taken
+     * back here, and Radiance's answer written beside it, each hold it while they look and write
+     */
+    private static function locked(string $dir, \Closure $work): mixed
+    {
+        $lock = @fopen($dir . '/.lock', 'c');
+        if ($lock === false) {
+            return $work();
+        }
+        flock($lock, LOCK_EX);
+        try {
+            return $work();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
     }
 
     /** A JSON object from a file, or null (missing, too big, not one) */
