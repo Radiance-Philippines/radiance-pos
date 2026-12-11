@@ -238,8 +238,10 @@ final class RadianceIdOutboxTest extends TestCase
         $this->assertTrue(password_verify('olivia-new-pass', $this->open($set['change']['hash_sealed'])));
 
         // Google's reset (core/GoogleLinks::reset_password)
+        // (through her open link: a reset needs the link it came from)
+        $link = \Radiance\GoogleLinks::link($db, 3, 'sub-carla', 'carla@example.com', 'web', date('Y-m-d H:i:s'))['link_id'];
         $seq = self::last($db);
-        \Radiance\GoogleLinks::reset_password($db, 3, 1, 'carla-from-google', time());
+        \Radiance\GoogleLinks::reset_password($db, 3, (int) $link, 'carla-from-google', time());
         [$set] = self::outbox($db, $seq);
         $this->assertSame(['password_set', 3], [$set['type'], $set['person']]);
         $this->assertTrue(password_verify('carla-from-google', $this->open($set['change']['hash_sealed'])));
@@ -343,7 +345,11 @@ final class RadianceIdOutboxTest extends TestCase
         $db = $this->db();
         $this->assertFalse(RadianceIdOutbox::on($db));
         (new Employee_store($db))->save(null, self::person('Demo', 'Person'), ['username' => 'demo.person', 'password' => password_hash('demo-pass', PASSWORD_BCRYPT, ['cost' => 4]), 'hash_version' => 2, 'language_code' => '', 'language' => ''], []);
-        \Radiance\NewPassword::save($db, 2, 'olivia-new-pass', time(), 'web');
+        // the demo never asks for a new password, so its save writes nothing either
+        try {
+            \Radiance\NewPassword::save($db, 2, 'olivia-new-pass', time(), 'web');
+        } catch (\Radiance\NewPasswordGone) {
+        }
         $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM {rpos_iam_outbox}'));
     }
 
@@ -384,6 +390,7 @@ final class RadianceIdOutboxTest extends TestCase
             $db = $this->db();
             $store = new Employee_store($db);
             $id = $store->save(null, self::person('Seeded', 'Hash'), ['username' => 'seeded', 'password' => password_hash('seeded-password', PASSWORD_BCRYPT, ['cost' => 4]), 'hash_version' => 2, 'language_code' => '', 'language' => ''], []);
+            \Radiance\NewPassword::set($db, $id, time());
             \Radiance\NewPassword::save($db, $id, 'seeded-password-2', time(), 'web');
             $store->delete([$id]);
             $hashes = [self::hash($db, $id), self::hash($db, 2), self::hash($db, 3)];

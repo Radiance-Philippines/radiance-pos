@@ -147,6 +147,11 @@ final class NewPassword
         $columns = \Home_profile::password_columns($password);
         $retired = RadianceIdAccount::active($db);
         $local = static function (object $db) use ($person_id, $now, $via, $columns, $retired): void {
+            // still asked, inside the write: a password set meanwhile (another request, which clears the ask) is never
+            // written over by one that checked the old password (Aikido: Improper Authentication)
+            if (!self::due($db, $person_id)) {
+                throw new NewPasswordGone();
+            }
             $mirrored = RadianceIdOutbox::snapshot($db, $person_id);
             // a retired shop keeps no hash: the marker (core/RadianceIdAccount); the hash is Radiance ID's (and its cache's)
             $db->update('employees', $retired ? RadianceIdAccount::marker() : $columns, 'person_id = :id AND deleted = 0', ['id' => $person_id]);
@@ -157,6 +162,9 @@ final class NewPassword
             Activity::log($db, 'auth.new_password', 'employees', (string) $person_id, trim($username . ' · in place of the password the shop was made with · ' . $via . ($retired ? ' · Radiance ID' : ''), ' ·'), null, null, $person_id);
         };
         if ($retired) {
+            if (!self::due($db, $person_id)) {
+                throw new NewPasswordGone();
+            }
             // P3a (#366): Radiance ID first (password_set, new_password_due false), then the shop writes the marker
             RadianceIdAccount::change($db, $person_id, ['password' => $columns['password'], 'hash_version' => 2], $now, $person_id, $platform, $local);
 

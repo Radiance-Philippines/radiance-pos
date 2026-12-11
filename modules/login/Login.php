@@ -446,6 +446,10 @@ class Login extends Trongate
             if ($problem === null) {
                 try {
                     \Radiance\NewPassword::save($db, $person, $password, time(), 'web');
+                } catch (\Radiance\NewPasswordGone) {
+                    // a password was set meanwhile (another tab, a device): nothing more is asked here
+                    unset($_SESSION[\Radiance\NewPassword::SESSION]);
+                    redirect(BASE_URL);
                 } catch (\Radiance\RadianceIdAccountRefused) {
                     // P3a (#366): a Retired shop, Radiance ID didn't take it: nothing was changed (the contract's words)
                     \Radiance\Lang::load('rpos_iam');

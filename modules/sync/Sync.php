@@ -166,6 +166,9 @@ class Sync extends Trongate
         }
         try {
             \Radiance\NewPassword::save($this->db, $person_id, $new, $now, (string) $this->device['name'], (string) ($this->device['platform'] ?? 'web'));
+        } catch (\Radiance\NewPasswordGone) {
+            Devices::signin_passed($this->db, $this->device);
+            $this->refuse(409, 'not_due'); // a password was set meanwhile: nothing more is asked
         } catch (\Radiance\RadianceIdAccountRefused) {
             $this->account_later(); // P3a (#366): a Retired shop, Radiance ID didn't take it: nothing was changed
         }

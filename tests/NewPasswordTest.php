@@ -244,6 +244,14 @@ final class NewPasswordTest extends TestCase
         $line = $db->row("SELECT person_id, what_table, what_id, summary, before_json, after_json FROM {rpos_activity} WHERE action = 'auth.new_password'");
         $this->assertSame([2, 'employees', '2', 'olivia · in place of the password the shop was made with · web', null, null],
             [(int) $line['person_id'], $line['what_table'], $line['what_id'], $line['summary'], $line['before_json'], $line['after_json']]);
+
+        // a second save that checked the old password meanwhile: nothing more is asked, so it writes nothing (Aikido)
+        try {
+            NewPassword::save($db, 2, 'a stale password', strtotime('2026-11-10 10:01:00'), 'web');
+            $this->fail('a save after another password change');
+        } catch (\Radiance\NewPasswordGone) {
+        }
+        $this->assertTrue(\Radiance\Passkeys::password_ok($db, 2, 'a new password'), 'the newer password stays');
         $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM {rpos_activity} WHERE summary LIKE :a OR summary LIKE :h OR after_json LIKE :j', ['a' => '%a new password%', 'h' => '%$2y$%', 'j' => '%$2y$%']),
             'never the password or a hash');
 
