@@ -210,7 +210,7 @@ final class PhonesApiHttpTest extends TestCase
 
         // unsigned, out of time, or another key: refused
         [$status, $no] = self::phone(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']), $phone_id, 'GET', 'api/v1/me');
-        $this->assertSame([401, 'signature'], [$status, $no['error']]);
+        $this->assertSame([401, 'unlinked'], [$status, $no['error']]);
         [$status, $no] = self::phone($key, $phone_id, 'GET', 'api/v1/me', [], time() - 600);
         $this->assertSame([401, 'clock'], [$status, $no['error']]);
         $this->assertStringContainsString('clock', $no['message']);

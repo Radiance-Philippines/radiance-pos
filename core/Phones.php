@@ -199,6 +199,19 @@ final class Phones
         return true;
     }
 
+    /** A public key no phone holds (made once a request), for unusable phones' checks */
+    private static function throwaway_key(): ?\OpenSSLAsymmetricKey
+    {
+        static $key = false;
+        if ($key === false) {
+            $made = @openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+            $public = $made !== false ? (openssl_pkey_get_details($made)['key'] ?? '') : '';
+            $key = $public !== '' ? (openssl_pkey_get_public($public) ?: null) : null;
+        }
+
+        return $key;
+    }
+
     /**
      * A signed request: the phone's row (not revoked, with its person still an employee and not banned in Radiance ID:
      * Aikido, a ban ends the phone's API as it ends the person's sign-ins), or the reason it is refused
@@ -216,14 +229,16 @@ final class Phones
             return ['ok' => false, 'error' => 'clock'];
         }
         $phone = $db->row('SELECT p.*, e.deleted FROM {rpos_phones} p JOIN {employees} e ON e.person_id = p.person_id WHERE p.phone_id = :id', ['id' => $phone_id]);
-        if ($phone === null || $phone['revoked_at'] !== null || (int) $phone['deleted'] !== 0 || AccessKey::is($db, (int) $phone['person_id'])
-            || RadianceIdBans::has($db, (int) $phone['person_id'])) {
-            return ['ok' => false, 'error' => 'unlinked'];
-        }
-        $key = openssl_pkey_get_public((string) $phone['public_key']);
+        $usable = $phone !== null && $phone['revoked_at'] === null && (int) $phone['deleted'] === 0 && !AccessKey::is($db, (int) $phone['person_id'])
+            && !RadianceIdBans::has($db, (int) $phone['person_id']);
+        // an unusable phone is checked against a throwaway key, so it takes as long as a real one
+        $key = $usable ? openssl_pkey_get_public((string) $phone['public_key']) : self::throwaway_key();
         $message = strtoupper($method) . "\n" . $uri . "\n" . $time . "\n" . hash('sha256', $body);
-        if ($key === false || openssl_verify($message, $sig, $key, OPENSSL_ALGO_SHA256) !== 1) {
-            return ['ok' => false, 'error' => 'signature'];
+        $signed = $key !== false && $key !== null && openssl_verify($message, $sig, $key, OPENSSL_ALGO_SHA256) === 1;
+        if (!$usable || !$signed) {
+            // one answer for an unknown, unlinked, banned or wrongly signed phone: a caller who is not signed in can't
+            // tell which phone ids exist (Aikido: Exposure of Sensitive Information)
+            return ['ok' => false, 'error' => 'unlinked'];
         }
         // once only
         $db->exec('DELETE FROM {rpos_phone_sigs} WHERE at < :old', ['old' => $now - self::SIG_KEEP]);

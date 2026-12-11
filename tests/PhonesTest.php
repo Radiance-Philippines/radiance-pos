@@ -136,10 +136,10 @@ final class PhonesTest extends TestCase
 
         $fresh = fn (int $t, string $b = '{}', string $u = '/pgt/api/v1/me'): array => ['phone' => (string) $r['phone_id'], 'time' => (string) $t, 'sig' => self::sign($key, 'GET', $u, $t, $b)];
         $this->assertSame('clock', Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '{}', $fresh($now - 121), $now)['error']);
-        $this->assertSame('signature', Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '{"x":1}', $fresh($now + 1), $now)['error'], 'another body');
-        $this->assertSame('signature', Phones::verify($this->db, 'GET', '/kxp/api/v1/me', '{}', $fresh($now + 2), $now)['error'], 'another address');
+        $this->assertSame('unlinked', Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '{"x":1}', $fresh($now + 1), $now)['error'], 'another body');
+        $this->assertSame('unlinked', Phones::verify($this->db, 'GET', '/kxp/api/v1/me', '{}', $fresh($now + 2), $now)['error'], 'another address');
         [$other] = self::phone_key();
-        $this->assertSame('signature', Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '{}', ['phone' => (string) $r['phone_id'], 'time' => (string) $now, 'sig' => self::sign($other, 'GET', '/pgt/api/v1/me', $now, '{}')], $now)['error'], 'another key');
+        $this->assertSame('unlinked', Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '{}', ['phone' => (string) $r['phone_id'], 'time' => (string) $now, 'sig' => self::sign($other, 'GET', '/pgt/api/v1/me', $now, '{}')], $now)['error'], 'another key');
         $this->assertSame('unsigned', Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '{}', [], $now)['error']);
         $this->assertTrue(Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '{}', $fresh($now + 3), $now)['ok']);
         $this->assertNotNull($this->db->value('SELECT last_seen_at FROM {rpos_phones} WHERE phone_id = :id', ['id' => $r['phone_id']]));
