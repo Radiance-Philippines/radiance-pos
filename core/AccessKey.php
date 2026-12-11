@@ -221,6 +221,41 @@ final class AccessKey
         });
     }
 
+    /**
+     * limited(), and when not, the try counted at once under the same lock (Aikido: Missing Rate Limiting: tries sent
+     * together can't all pass the check before any is counted); a try that signs in gives it back with released()
+     * @return array{0: bool, 1: bool, 2: int}
+     */
+    public static function claimed(string $dir, string $ip, int $now): array
+    {
+        return self::tries($dir, $ip, $now, static function (array &$t) use ($now): array {
+            if (count($t['fails']) < self::TRIES) {
+                $t['fails'][] = $now;
+
+                return [false, false, 0];
+            }
+            $first = $t['said'] === null || $t['said'] < $now - self::TRY_WINDOW;
+            if ($first) {
+                $t['said'] = $now;
+            }
+
+            return [true, $first, max(60, min($t['fails']) + self::TRY_WINDOW - $now)];
+        });
+    }
+
+    /** A claimed try that signed in is not a refused one: it comes off $ip's count */
+    public static function released(string $dir, string $ip, int $now): void
+    {
+        self::tries($dir, $ip, $now, static function (array &$t) use ($now): array {
+            $at = array_search($now, $t['fails'], true);
+            if ($at !== false) {
+                array_splice($t['fails'], (int) $at, 1);
+            }
+
+            return [];
+        });
+    }
+
     /** Count one refused try from $ip */
     public static function refused(string $dir, string $ip, int $now): void
     {
@@ -283,15 +318,12 @@ final class AccessKey
     public static function attempt(string $home, string $tenant_dir, string $slug, mixed $typed, string $ip, array $mode, int $now): array
     {
         $dir = self::tries_dir($tenant_dir);
-        [$limited, $first, $wait] = self::limited($dir, $ip, $now);
+        // the try is counted before the key is looked at (claimed); only one that signs in gives it back
+        [$limited, $first, $wait] = self::claimed($dir, $ip, $now);
         if ($limited) {
             return ['ok' => false, 'reason' => 'limited', 'first' => $first, 'wait' => $wait, 'key' => null];
         }
-        $no = static function (string $reason, ?array $key = null) use ($dir, $ip, $now): array {
-            self::refused($dir, $ip, $now);
-
-            return ['ok' => false, 'reason' => $reason, 'key' => $key];
-        };
+        $no = static fn (string $reason, ?array $key = null): array => ['ok' => false, 'reason' => $reason, 'key' => $key];
         if (preg_match('/^[a-z0-9_-]+$/D', $slug) !== 1) {
             return $no('no_shop');
         }
@@ -312,6 +344,7 @@ final class AccessKey
         if ($state !== 'active') {
             return $no($state, $key);
         }
+        self::released($dir, $ip, $now);
 
         return ['ok' => true, 'key' => $key];
     }

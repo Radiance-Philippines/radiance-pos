@@ -111,6 +111,21 @@ final class AccessKeyTest extends TestCase
         $this->assertStringNotContainsString('break', $m[0]);
     }
 
+    public function test_a_try_is_counted_before_the_key_is_checked(): void
+    {
+        // tries sent together: each is counted as it comes in, so the sixth is refused before any key is looked at
+        $dir = AccessKey::tries_dir($this->tenant);
+        $now = 1_800_000_000;
+        for ($i = 0; $i < AccessKey::TRIES; $i++) {
+            $this->assertFalse(AccessKey::claimed($dir, '203.0.113.9', $now)[0], 'try ' . ($i + 1));
+        }
+        $this->assertTrue(AccessKey::claimed($dir, '203.0.113.9', $now)[0], 'the sixth at once is refused');
+        // a try that signed in gives its count back
+        AccessKey::released($dir, '203.0.113.9', $now);
+        $this->assertFalse(AccessKey::claimed($dir, '203.0.113.9', $now + 1)[0], 'one back after a sign-in');
+        $this->assertTrue(AccessKey::claimed($dir, '203.0.113.9', $now + 2)[0]);
+    }
+
     public function test_a_few_tries_per_connection_per_hour(): void
     {
         $dir = AccessKey::tries_dir($this->tenant);
