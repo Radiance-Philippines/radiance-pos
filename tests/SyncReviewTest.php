@@ -564,6 +564,27 @@ final class SyncReviewTest extends TestCase
         $this->assertNull(Apply::latest($this->db, 'items', '[8]', 'unit_price'));
     }
 
+    /** Aikido: an insert writes the row of the key that was checked, never another sale's row named only in its data */
+    public function test_an_insert_writes_the_row_of_its_checked_key(): void
+    {
+        $this->db->pdo()->exec('UPDATE shop_rpos_sync_self SET enabled = 0');
+        Ids::forget();
+        $this->db->insert('items', ['item_id' => 1, 'name' => 'Biogesic', 'category' => 'Medicine', 'cost_price' => 400, 'unit_price' => 650, 'allow_alt_description' => 0, 'is_serialized' => 0]);
+        $this->db->insert('sales', ['sale_id' => 5, 'sale_time' => '2026-11-08 09:00:00', 'employee_id' => 3, 'sale_status' => 1]);
+        $this->db->insert('sales', ['sale_id' => 10000000001, 'sale_time' => '2026-11-08 09:00:00', 'employee_id' => 3, 'sale_status' => 1]);
+        $this->db->exec('INSERT OR REPLACE INTO {rpos_sync_ctx} (id, origin, origin_seq, hlc) VALUES (1, 1, 1, 1)');
+        $line = fn (int $sale): string => '{"sale_id":' . $sale . ',"item_id":1,"line":1,"quantity_purchased":1000,"item_cost_price":400,"item_unit_price":650,"item_location":1}';
+        $other = $this->op(['tbl' => 'sales_items', 'op' => 'I', 'pk' => '[10000000001,1,1]', 'data' => $line(5)]);
+        $this->assertSame('not refused', $this->refused(fn () => Push::check($this->db, 1, $other)), 'the key is the device\'s own sale');
+        $this->assertSame('key', $this->refused(fn () => Apply::entry($this->db, $other, 1)), 'its data names the server\'s sale 5');
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {sales_items}'));
+        // the key's own row, its key in data as text or left out
+        Apply::entry($this->db, ['data' => str_replace('10000000001', '"10000000001"', $line(10000000001))] + $other, 1);
+        $this->assertSame([10000000001], array_map('intval', array_column($this->db->select('SELECT sale_id FROM {sales_items}'), 'sale_id')));
+        Apply::entry($this->db, ['pk' => '[10000000001,1,2]', 'data' => '{"quantity_purchased":1000,"item_cost_price":400,"item_unit_price":650,"item_location":1}'] + $other, 1);
+        $this->assertSame([1, 2], array_map('intval', array_column($this->db->select('SELECT line FROM {sales_items} WHERE sale_id = 10000000001 ORDER BY line'), 'line')), 'the key taken for the columns left out');
+    }
+
     /** Aikido: a device's time is kept at most AHEAD past the server's */
     public function test_a_devices_far_future_time_is_kept_no_later_than_ahead_of_the_server(): void
     {

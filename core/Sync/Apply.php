@@ -43,6 +43,13 @@ final class Apply
                 throw new Refused('column', (string) $column);
             }
         }
+        // Aikido: the row written is the key Push::check let through (the device's block, a sale it may change): a key
+        // column in data is that key's value, else the entry is refused; an insert without it takes the key's
+        foreach ($key as $column => $value) {
+            if (array_key_exists($column, $data) && !self::same($data[$column], $value)) {
+                throw new Refused('key', $table . ' ' . $column);
+            }
+        }
         // a delta only for the table's balance column (Tables::DELTA): any other value goes as itself, never added to
         foreach (array_keys($delta) as $column) {
             if ($column !== (Tables::DELTA[$table] ?? null)) {
@@ -63,7 +70,7 @@ final class Apply
             throw new Refused('body');
         }
         if ($row === null) {
-            self::insert($db, $table, $data);
+            self::insert($db, $table, $key + $data);
 
             return $lost;
         }
@@ -157,6 +164,16 @@ final class Apply
             ['t' => $table, 'pk' => $pk, 'col' => '%,' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $column) . ',%']);
 
         return $e === null ? null : [(int) $e['hlc'], (int) $e['origin']];
+    }
+
+    /** A key's value in the entry's data and in its key, as JSON gave them: the same text (5 and "5" are one key) */
+    private static function same(mixed $a, mixed $b): bool
+    {
+        if ($a === null || $b === null || is_array($a) || is_array($b)) {
+            return $a === $b;
+        }
+
+        return (string) $a === (string) $b;
     }
 
     /** @return array{columns: list<string>, pk: list<string>} the table's columns and its key's (every column without one) */
