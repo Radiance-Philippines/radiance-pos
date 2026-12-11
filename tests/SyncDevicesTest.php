@@ -88,6 +88,28 @@ final class SyncDevicesTest extends TestCase
         $this->assertSame([200, 0, 999], Copy::range('bytes=-500', 1000), 'a suffix range is not asked by the apps: the whole file');
     }
 
+    /** Aikido: a signed change is taken once, whatever Range header comes with it; a download's ranges each once */
+    public function test_a_signed_post_is_taken_once_whatever_range_it_names(): void
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        $this->db->exec("INSERT INTO {rpos_devices} (device_id, public_key, unlock_key, paired_at) VALUES (1, :k, 'u', '2026-11-08 10:00:00')", ['k' => openssl_pkey_get_details($key)['key']]);
+        $now = 1793836800;
+        $signed = static function (string $method, string $uri, string $body) use ($key, $now): array {
+            openssl_sign(Devices::signed_text($method, $uri, $now, $body, ''), $sig, $key, OPENSSL_ALGO_SHA256);
+
+            return ['device' => '1', 'time' => (string) $now, 'sig' => base64_encode($sig), 'person' => ''];
+        };
+        $post = $signed('POST', '/pgt/sync/office/punch', '{"a":1}');
+        $this->assertTrue(Devices::verify($this->db, 'POST', '/pgt/sync/office/punch', '{"a":1}', $post, $now)['ok']);
+        foreach (['', 'bytes=1-', 'bytes=2-'] as $range) {
+            $this->assertSame('replay', Devices::verify($this->db, 'POST', '/pgt/sync/office/punch', '{"a":1}', $post + ['range' => $range], $now)['error'] ?? 'taken', $range);
+        }
+        $get = $signed('GET', '/pgt/sync/copy/1', '');
+        $this->assertTrue(Devices::verify($this->db, 'GET', '/pgt/sync/copy/1', '', $get + ['range' => 'bytes=0-99'], $now)['ok']);
+        $this->assertTrue(Devices::verify($this->db, 'GET', '/pgt/sync/copy/1', '', $get + ['range' => 'bytes=100-'], $now)['ok']);
+        $this->assertSame('replay', Devices::verify($this->db, 'GET', '/pgt/sync/copy/1', '', $get + ['range' => 'bytes=100-'], $now)['error'] ?? 'taken');
+    }
+
     public function test_five_wrong_passwords_in_ten_minutes(): void
     {
         $device = ['device_id' => 1, 'signin_fails' => 0, 'signin_fail_at' => 0];

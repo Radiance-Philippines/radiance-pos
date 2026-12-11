@@ -177,7 +177,9 @@ final class Devices
         if ($device['revoked_at'] !== null) {
             return ['ok' => false, 'error' => 'revoked'];
         }
-        $range = trim((string) ($headers['range'] ?? ''));
+        // a download's parts are one signed GET asked by range; the range is not signed, so it never makes a change
+        // (a POST) new again (Aikido: one signed punch added again and again under other ranges)
+        $range = strtoupper($method) === 'GET' ? trim((string) ($headers['range'] ?? '')) : '';
         $text = self::signed_text($method, $uri, (string) $headers['time'], $body, (string) ($headers['person'] ?? ''));
         if (!self::remember_text($db, (int) $device_id, $text . ($range === '' ? '' : "\nrange " . $range), $now)) {
             return ['ok' => false, 'error' => 'replay'];
