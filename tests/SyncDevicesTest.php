@@ -79,6 +79,44 @@ final class SyncDevicesTest extends TestCase
         $this->assertNull(Push::entries(['nothing' => 1]));
     }
 
+    /** Aikido: the settings' backup download keeps the shop's data, never its password hashes, tokens nor sealed settings */
+    public function test_the_backup_download_has_no_sign_in_secrets(): void
+    {
+        $this->assertSame([], array_values(array_diff(Copy::CREDENTIAL_TABLES, Tables::COPY_EMPTY)), 'a device copy empties them too');
+        $file = sys_get_temp_dir() . '/rpos-backup-' . bin2hex(random_bytes(4)) . '.sqlite';
+        try {
+            $pdo = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $pdo->exec('CREATE TABLE shop_employees (person_id INTEGER PRIMARY KEY, username TEXT, password TEXT, hash_version INTEGER)');
+            $pdo->exec('CREATE TABLE shop_app_config ("key" TEXT PRIMARY KEY, value TEXT)');
+            $pdo->exec('CREATE TABLE shop_sessions (id TEXT PRIMARY KEY)');
+            $pdo->exec('CREATE TABLE shop_rpos_phones (phone_id INTEGER PRIMARY KEY, public_key TEXT)');
+            $pdo->exec('CREATE TABLE shop_rpos_machines (machine_id INTEGER PRIMARY KEY, device_token TEXT)');
+            $pdo->exec('CREATE TABLE shop_items (item_id INTEGER PRIMARY KEY, name TEXT)');
+            $pdo->exec('CREATE TABLE shop_log (what TEXT)');
+            $pdo->exec("CREATE TRIGGER shop_employees_logged AFTER UPDATE ON shop_employees BEGIN INSERT INTO shop_log VALUES ('changed'); END");
+            $pdo->exec("INSERT INTO shop_employees VALUES (1, 'owner', '\$2y\$10\$hash', 2)");
+            $pdo->exec("INSERT INTO shop_app_config VALUES ('company', 'Botika'), ('" . Tables::SECRET_CONFIG_KEYS[0] . "', 'sealed')");
+            $pdo->exec("INSERT INTO shop_sessions VALUES ('abc')");
+            $pdo->exec("INSERT INTO shop_rpos_phones VALUES (1, 'key')");
+            $pdo->exec("INSERT INTO shop_rpos_machines VALUES (1, 'token')");
+            $pdo->exec("INSERT INTO shop_items VALUES (1, 'BIOGESIC')");
+            $pdo = null;
+            Copy::backup_copy($file, 'shop_');
+            $pdo = new PDO('sqlite:' . $file);
+            $this->assertSame(['owner', '', 0], array_values($pdo->query('SELECT username, password, hash_version FROM shop_employees')->fetch(PDO::FETCH_NUM)));
+            $this->assertSame(['company'], $pdo->query('SELECT "key" FROM shop_app_config')->fetchAll(PDO::FETCH_COLUMN));
+            $this->assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM shop_sessions')->fetchColumn());
+            $this->assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM shop_rpos_phones')->fetchColumn());
+            $this->assertNull($pdo->query('SELECT device_token FROM shop_rpos_machines')->fetchColumn());
+            $this->assertSame('BIOGESIC', $pdo->query('SELECT name FROM shop_items')->fetchColumn(), 'the data stays');
+            $this->assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM shop_log')->fetchColumn(), 'the triggers set aside meanwhile');
+            $this->assertSame(1, (int) $pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'")->fetchColumn(), 'and put back');
+            $pdo = null;
+        } finally {
+            @unlink($file);
+        }
+    }
+
     public function test_the_copys_range(): void
     {
         $this->assertSame([200, 0, 999], Copy::range(null, 1000));

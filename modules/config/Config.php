@@ -889,6 +889,8 @@ class Config extends Trongate
         $file = $dir . '/backup-' . bin2hex(random_bytes(6)) . '.sqlite';
         try {
             $db->pdo()->exec('VACUUM INTO ' . $db->pdo()->quote($file));
+            // Aikido: the download has no password hashes, sign-in tokens nor sealed settings (core/Sync/Copy)
+            \Radiance\Sync\Copy::backup_copy($file, defined('DB_PREFIX') ? DB_PREFIX : '');
         } catch (Throwable $e) {
             @unlink($file);
             http_response_code(500);
