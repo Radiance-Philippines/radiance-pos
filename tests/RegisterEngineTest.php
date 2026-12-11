@@ -120,6 +120,61 @@ final class RegisterEngineTest extends TestCase
         $this->assertSame(10000, $this->store->rows('sales_items')[0]['item_unit_price']);
     }
 
+    /** Aikido (owner, 2026-12-11; golden README #2, #3): only cash is paid above what is due, nothing below zero */
+    public function test_only_cash_is_paid_above_what_is_due_and_no_payment_is_below_zero(): void
+    {
+        $register = $this->register();
+        $register->add('1');
+        foreach (['112.01', '-5'] as $typed) {
+            $page = $register->add_payment('GCash', $typed);
+            $this->assertSame('rpos_sales_tender_over', $page['error']['key'], $typed);
+            $this->assertSame([], $page['payments'], $typed);
+        }
+        $page = $register->add_payment('Cash', '-1');
+        $this->assertSame('rpos_sales_tender_over', $page['error']['key']);
+        $page = $register->add_payment('GCash', '100');
+        $this->assertArrayNotHasKey('error', $page);
+        $page = $register->add_payment('GCash', '12.01');
+        $this->assertSame('rpos_sales_tender_over', $page['error']['key'], 'GCash never carries change');
+        $page = $register->add_payment('Cash', '50');
+        $this->assertTrue($page['ui']['complete_offered']);
+        $this->assertSame('₱38.00', $page['display']['amount_change'], 'cash does');
+    }
+
+    /** Aikido (owner, 2026-12-11): a refund is typed below zero and is never more than the goods coming back */
+    public function test_a_refund_is_never_more_than_the_goods_coming_back(): void
+    {
+        $register = $this->register();
+        $register->change_mode('return');
+        $register->add('1');
+        foreach ([['Cash', '-112.01'], ['GCash', '-112.01'], ['Cash', '10']] as [$type, $typed]) {
+            $page = $register->add_payment($type, $typed);
+            $this->assertSame('rpos_sales_refund_over', $page['error']['key'], "$type $typed");
+        }
+        $page = $register->add_payment('Cash', '-112');
+        $this->assertArrayNotHasKey('error', $page);
+        $this->assertTrue($page['ui']['complete_offered']);
+    }
+
+    /** Aikido (owner, 2026-12-11; golden README #21): no discount makes a line worth less than nothing */
+    public function test_a_line_discount_is_never_more_than_the_line(): void
+    {
+        $register = $this->register();
+        $page = $register->add('1');
+        $line = (int) $page['lines'][array_key_first($page['lines'])]['line'];
+        $edit = static fn (string $discount, string $type): array => ['price' => '112.00', 'quantity' => '1', 'discount' => $discount, 'discount_type' => $type,
+            'description' => '', 'serialnumber' => '', 'location' => '1'];
+        $page = $register->edit_item($line, $edit('200', '1'));
+        $this->assertSame('0', $page['total']->text(), 'a fixed 200.00 off 112.00 counts as 112.00');
+        $this->assertSame('112', $page['discount']->text());
+        foreach ([['-5', '1'], ['150', '0']] as [$discount, $type]) {
+            $page = $register->edit_item($line, $edit($discount, $type));
+            $this->assertSame('0', $page['total']->text(), "refused: $discount (type $type), the line as it was");
+        }
+        $page = $register->edit_item($line, $edit('10', '0'));
+        $this->assertSame('100.8', $page['total']->text());
+    }
+
     public function test_a_buyer_withholds_part_of_the_amount_due_and_never_more(): void
     {
         // #84: a 1% creditable withholding tax on 300.00 (RR 6-2026 "Less: Withholding Tax"), the rest in cash

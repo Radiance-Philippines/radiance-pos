@@ -42,6 +42,8 @@ final class GoldenReplay
     private Receiving $receiving;
     /** @var list<string> */
     private array $diffs = [];
+    /** Recording (record()): each difference is written into the fixture as the engine has it, instead of listed */
+    private bool $recording = false;
     private int $currency_decimals = 2;
 
     public static function dir(): string
@@ -74,6 +76,22 @@ final class GoldenReplay
     }
 
     /** Plays a scenario; returns the differences found (empty = it matches the fixture) */
+    /**
+     * A recording brought to the engine's own values, for a behaviour the owner decided to change (README, "Changed by
+     * the owner"): the scenario played and every value that differs written into its fixture. Returns how many were
+     * written. Never run on a fixture whose difference is not such a decision.
+     */
+    public static function record(string $id): int
+    {
+        $replay = new self($id);
+        $replay->recording = true;
+        $replay->play();
+        $file = __DIR__ . "/fixtures/$id.json";
+        file_put_contents($file, self::fixture_json($replay->fixture, '', null) . "\n");
+
+        return count($replay->diffs);
+    }
+
     public static function run(string $id): array
     {
         $replay = new self($id);
@@ -295,8 +313,15 @@ final class GoldenReplay
             }
             $where = "steps/$index($op)";
             $this->compare_page($step['page'] ?? null, $page, "$where/page");
-            if (isset($step['reprint'])) {
-                $sale_id = (int) $step['reprint']['sale_id_num'];
+            if (isset($step['reprint']) && $this->recording && ($page['sale_id_num'] ?? null) === null) {
+                // the sale no longer completes: no receipt to print again, no takings row
+                $this->diffs[] = "$where/reprint: removed";
+                unset($this->fixture['steps'][$index]['reprint'], $this->fixture['steps'][$index]['takings']);
+            } elseif (isset($step['reprint'])) {
+                $sale_id = (int) ($this->recording && isset($page['sale_id_num']) ? $page['sale_id_num'] : $step['reprint']['sale_id_num']);
+                if ($this->recording && (int) $step['reprint']['sale_id_num'] !== $sale_id) {
+                    $this->fixture['steps'][$index]['reprint']['sale_id_num'] = (string) $sale_id;
+                }
                 $this->compare_page($step['reprint'], $this->register->receipt($sale_id), "$where/reprint");
                 $this->compare_takings($step['takings'], $this->register->takings($sale_id), "$where/takings");
             }
@@ -316,7 +341,7 @@ final class GoldenReplay
     {
         if ($expected === null || $actual === null) {
             if ($expected !== $actual) {
-                $this->diff($path, $expected === null ? 'no page' : 'a page', $actual === null ? 'no page' : 'a page (' . ($actual['view'] ?? '?') . ')');
+                $this->diff($path, $expected === null ? 'no page' : 'a page', $actual === null ? 'no page' : 'a page (' . ($actual['view'] ?? '?') . ')', $actual);
             }
 
             return;
@@ -338,12 +363,12 @@ final class GoldenReplay
     {
         if (is_array($expected) && !self::is_message($actual)) {
             if (!is_array($actual)) {
-                $this->diff($path, json_encode($expected, JSON_UNESCAPED_UNICODE), self::show($actual));
+                $this->diff($path, json_encode($expected, JSON_UNESCAPED_UNICODE), self::show($actual), $actual);
 
                 return;
             }
             if (array_is_list($expected) && count($expected) !== count($actual)) {
-                $this->diff("$path (count)", count($expected), count($actual));
+                $this->diff("$path (count)", count($expected), count($actual), array_values($actual));
 
                 return;
             }
@@ -366,7 +391,7 @@ final class GoldenReplay
     private function compare_takings(array $expected, ?array $actual, string $path): void
     {
         if ($actual === null) {
-            $this->diff($path, 'a row', 'none');
+            $this->diff($path, 'a row', 'none', null);
 
             return;
         }
@@ -405,7 +430,7 @@ final class GoldenReplay
             });
             $rows = $expected[$table] ?? [];
             if (count($rows) !== count($mine)) {
-                $this->diff("db/$table (rows)", count($rows), count($mine));
+                $this->diff("db/$table (rows)", count($rows), count($mine), $this->recording ? $this->db_rows($table, $mine, $rows) : null);
                 continue;
             }
             foreach ($rows as $i => $row) {
@@ -511,8 +536,122 @@ final class GoldenReplay
         return $line . ($message['suffix'] ?? '');
     }
 
-    private function diff(string $path, mixed $expected, mixed $actual): void
+    /**
+     * Fixture text as the recorder writes it (harness/lib/runner.php gm_json): two spaces, every object or list that
+     * fits in 300 characters on one line; a request's empty "post" stays an object
+     */
+    private static function fixture_json(mixed $value, string $indent, ?string $key): string
     {
+        $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+        if ($value === [] && $key === 'post') {
+            return '{}';
+        }
+        if (!is_array($value)) {
+            return (string) json_encode($value, $flags);
+        }
+        $is_list = array_is_list($value);
+        $flat = self::flat_json($value, $flags);
+        if ($value === [] || strlen($flat) + strlen($indent) <= 300) {
+            return (string) preg_replace_callback('/"(?:[^"\\\\]|\\\\.)*"|[,:]/u', static fn (array $m): string => $m[0] === ',' ? ', ' : ($m[0] === ':' ? ': ' : $m[0]), $flat);
+        }
+        $inner = $indent . '  ';
+        $parts = [];
+        foreach ($value as $k => $v) {
+            $parts[] = $inner . ($is_list ? '' : json_encode((string) $k, $flags) . ': ') . self::fixture_json($v, $inner, (string) $k);
+        }
+
+        return ($is_list ? '[' : '{') . "\n" . implode(",\n", $parts) . "\n" . $indent . ($is_list ? ']' : '}');
+    }
+
+    /** json_encode with a request's empty "post" kept an object */
+    private static function flat_json(array $value, int $flags): string
+    {
+        $fix = static function (mixed $v, ?string $key) use (&$fix): mixed {
+            if (!is_array($v)) {
+                return $v;
+            }
+            if ($v === [] && $key === 'post') {
+                return new \stdClass();
+            }
+            $out = [];
+            foreach ($v as $k => $item) {
+                $out[$k] = $fix($item, (string) $k);
+            }
+
+            return $out;
+        };
+
+        return (string) json_encode($fix($value, null), $flags);
+    }
+
+    /** The engine's rows of a table in a fixture's shape: its columns as text, a moment as {NOW} */
+    private function db_rows(string $table, array $mine, array $recorded): array
+    {
+        $columns = $recorded !== [] ? array_keys($recorded[0]) : array_keys(Schema::table($table)['columns']);
+        $out = [];
+        foreach ($mine as $row) {
+            $kept = [];
+            foreach ($columns as $column) {
+                $text = array_key_exists($column, $row) ? Schema::text($table, $column, $row[$column]) : null;
+                $kept[$column] = is_string($text) && preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $text) ? '{NOW}' : $text;
+            }
+            $out[] = $kept;
+        }
+
+        return $out;
+    }
+
+    /** A value of the engine's as a fixture keeps it: amounts as text, a message in its words, true as "1" */
+    private static function encoded(mixed $value): mixed
+    {
+        if ($value instanceof Num) {
+            return $value->text();
+        }
+        if (self::is_message($value)) {
+            return self::message($value);
+        }
+        if (is_bool($value)) {
+            return $value ? '1' : '';
+        }
+        if (is_array($value)) {
+            return array_map([self::class, 'encoded'], $value);
+        }
+
+        return $value;
+    }
+
+    /** In recording: the fixture's value at a difference's path set to the engine's ($actual given) */
+    private function write(string $path, mixed $actual): void
+    {
+        $keys = [];
+        foreach (explode('/', (string) preg_replace('/ \((count|rows)\)$/', '', $path)) as $segment) {
+            $keys[] = (string) preg_replace('/\([a-z_]+\)$/', '', $segment);
+        }
+        $node = &$this->fixture;
+        $last = array_pop($keys);
+        foreach ($keys as $key) {
+            if (!is_array($node)) {
+                return;
+            }
+            $node = &$node[ctype_digit($key) ? (int) $key : $key];
+        }
+        $last = ctype_digit($last) ? (int) $last : $last;
+        if ($actual === '(missing)') {
+            unset($node[$last]); // the engine no longer has it
+
+            return;
+        }
+        $node[$last] = self::encoded($actual);
+    }
+
+    private function diff(string $path, mixed $expected, mixed $actual, mixed $raw = '(same)'): void
+    {
+        if ($this->recording) {
+            $this->write($path, $raw === '(same)' ? $actual : $raw);
+            $this->diffs[] = $path;
+
+            return;
+        }
         if (count($this->diffs) < 40) {
             $this->diffs[] = $path . ': expected ' . self::show($expected) . ', got ' . self::show($actual);
         }

@@ -329,6 +329,9 @@ final class Register
                 $valid = false;
             }
         }
+        if ($valid && !$this->discount_in_range($line, $price, $discount, $discount_type)) {
+            $valid = false;
+        }
         if ($valid) {
             $this->cart->edit_item($line, (string) ($post['description'] ?? ''), (string) ($post['serialnumber'] ?? ''), $quantity, $discount, $discount_type, $price, $discounted_total);
             $this->payments->clear();
@@ -339,6 +342,22 @@ final class Register
         $data['warning'] = $this->out_of_stock($item_id, $location);
 
         return $this->reload($data);
+    }
+
+    /**
+     * A line's price and discount as the register takes them (Aikido: discount bounds): the price and the discount are
+     * never below zero and a percent discount is at most 100. A fixed one above the price is taken and counts as the
+     * price (Cart::item_discount caps every line's discount at the line), so a line with the shop's default discount
+     * still takes a new quantity.
+     */
+    private function discount_in_range(int $line, Num $price, Num $discount, ?int $discount_type): bool
+    {
+        $type = $discount_type ?? ($this->cart->lines[$line]->discount_type ?? Line::PERCENT);
+        if (!in_array($type, [Line::PERCENT, Line::FIXED], true) || $price->sign() < 0 || $discount->sign() < 0) {
+            return false;
+        }
+
+        return $type !== Line::PERCENT || !$discount->gt(Num::int(100));
     }
 
     public function delete_item(int $line): array
@@ -472,6 +491,11 @@ final class Register
 
             return $this->reload($data);
         }
+        if (!in_array($payment_type, [Payment::GIFT_CARD, Payment::REWARDS, Payment::WITHHOLDING], true) && !$this->tender_in_range($payment_type, $parsed)) {
+            $data['error'] = ['key' => $this->buyer_is_owed() ? 'rpos_sales_refund_over' : 'rpos_sales_tender_over', 'args' => [$this->display->currency($this->exact_due()->abs())]];
+
+            return $this->reload($data);
+        }
 
         if ($payment_type === Payment::GIFT_CARD) {
             $number = $typed;
@@ -536,6 +560,49 @@ final class Register
         }
 
         return $this->reload($data);
+    }
+
+    /**
+     * What is still owed to the shop to the centavo (below zero: owed to the buyer), the sale's total without cash
+     * rounding less what is paid: what a non-cash payment may cover exactly
+     */
+    private function exact_due(): Num
+    {
+        return Num::bc_sub($this->get_total(false), $this->payments->total(), $this->shop->scale);
+    }
+
+    /**
+     * Whether a typed tender fits the sale (Aikido: negative tenders, refunds over the goods, non-cash change; the
+     * owner's decision of 2026-12-11 over tests/golden/README #2, #3). While the shop is owed, a payment is above 0 and
+     * only cash may be more than is due (its change); while the buyer is owed (a return, or a sale of returned goods),
+     * the refund is typed below 0 and never more than they are owed (cash: as cash-rounded).
+     */
+    private function tender_in_range(string $payment_type, Num $amount): bool
+    {
+        $exact = $this->exact_due();
+        $is_cash = $payment_type === Payment::CASH;
+        if ($this->buyer_is_owed()) {
+            $limit = $exact->sign() < 0 ? $exact->abs() : Num::zero();
+            if ($is_cash) {
+                $rounded = $this->totals->cash_round($limit);
+                $limit = $rounded->gt($limit) ? $rounded : $limit;
+            }
+
+            return $amount->sign() <= 0 && !$amount->abs()->gt($limit);
+        }
+        if ($amount->sign() < 0) {
+            return false;
+        }
+
+        return $is_cash || !$amount->gt($exact->sign() > 0 ? $exact : Num::zero());
+    }
+
+    /** Whether the sale owes the buyer (a return's refund), by what is left to pay or, with nothing left, by its mode */
+    private function buyer_is_owed(): bool
+    {
+        $exact = $this->exact_due();
+
+        return $exact->sign() < 0 || ($exact->sign() === 0 && $this->get_mode() === 'return');
     }
 
     public function delete_payment(string $payment_id): array
