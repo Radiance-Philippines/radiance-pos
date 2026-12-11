@@ -106,14 +106,17 @@ final class SaveRows
                 $this->store->save_sale_coverage($sale_id, $this->coverage);
 
                 $used = Num::zero();
+                $refund = self::goods_total($lines, $this->shop->scale)->sign() < 0;
                 foreach ($payments as $payment) {
                     if (str_contains($payment->payment_type, Payment::GIFT_CARD)) {
                         $number = explode(':', $payment->payment_type)[1] ?? '';
                         $card = $this->store->giftcard($number);
                         $value = $card === null ? Num::zero() : Schema::num('giftcards', 'value', $card['value']);
+                        self::check_stored_value($payment->payment_amount, $value, $refund, 'gift card ' . $number);
                         $this->store->update('giftcards', ['giftcard_number' => $number], ['value' => $value->sub($payment->payment_amount)]);
                     } elseif (str_contains($payment->payment_type, Payment::REWARDS)) {
                         $points = $this->points($customer_id);
+                        self::check_stored_value($payment->payment_amount, $points, $refund, 'points of customer ' . $customer_id);
                         $this->store->update('customers', ['person_id' => $customer_id], ['points' => $points->sub($payment->payment_amount)]);
                         $used = $used->add($payment->payment_amount);
                     }
@@ -225,6 +228,33 @@ final class SaveRows
             });
         } catch (StoreError) {
             return -1;
+        }
+    }
+
+    /** What the goods of a sale come to before any discount (below zero: goods coming back) */
+    private static function goods_total(array $lines, int $scale): Num
+    {
+        $total = Num::zero();
+        foreach ($lines as $line) {
+            $total = Num::bc_add($total, Num::bc_mul($line->quantity, $line->price, $scale), $scale);
+        }
+
+        return $total;
+    }
+
+    /**
+     * A gift card's or a customer's points payment as it is saved, read again inside the sale's transaction (Aikido:
+     * stored-value double spending, negative stored-value payments): never more than the balance holds now (another
+     * register may have spent it since the payment was added), and below zero only as the refund of goods coming back.
+     * @throws StoreError nothing of the sale is saved
+     */
+    private static function check_stored_value(Num $amount, Num $balance, bool $refund, string $what): void
+    {
+        if ($amount->sign() < 0 && !$refund) {
+            throw new StoreError('radiance-pos: a payment below zero on the ' . $what . ' without goods coming back');
+        }
+        if ($amount->sign() > 0 && $amount->gt($balance)) {
+            throw new StoreError('radiance-pos: the ' . $what . ' holds less than the payment now');
         }
     }
 

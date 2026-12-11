@@ -175,6 +175,37 @@ final class RegisterEngineTest extends TestCase
         $this->assertSame('100.8', $page['total']->text());
     }
 
+    /** Aikido: a gift card or points never take the excess of a cash overpayment (it would add to the card or the points) */
+    public function test_a_gift_card_or_points_never_take_a_cash_overpayment_back(): void
+    {
+        $this->store->update('customers', ['person_id' => 102], ['points' => 500]);
+        $register = $this->register();
+        $register->select_customer('102');
+        $register->add('1');
+        $register->add_payment('Cash', '200');
+        foreach (['Gift Card' => '1001', 'Reward Points' => '112'] as $type => $typed) {
+            $page = $register->add_payment($type, $typed);
+            $this->assertSame('rpos_sales_tender_over', $page['error']['key'], $type);
+            $this->assertSame(['Cash'], array_column($page['payments'], 'payment_type'), $type);
+        }
+        $register->complete();
+        $this->assertSame(50000, $this->store->rows('giftcards')[0]['value']);
+        $this->assertSame(511, $this->store->rows('customers', ['person_id' => 102])[0]['points'], '500 and the 10% earned on 112.00, nothing more');
+    }
+
+    /** Aikido: what a gift card pays is checked again as the sale is saved: spent elsewhere since, the sale is not saved */
+    public function test_a_gift_card_spent_elsewhere_before_the_sale_is_saved_refuses_the_sale(): void
+    {
+        $register = $this->register();
+        $register->add('2');
+        $register->add_payment('Gift Card', '1001');
+        $this->store->update('giftcards', ['giftcard_number' => '1001'], ['value' => Num::of('100.00')]);
+        $this->assertNull($register->complete());
+        $this->assertSame(10000, $this->store->rows('giftcards')[0]['value']);
+        $this->assertSame([], $this->store->rows('sales'));
+        $this->assertSame([], $this->store->rows('sales_payments'));
+    }
+
     public function test_a_buyer_withholds_part_of_the_amount_due_and_never_more(): void
     {
         // #84: a 1% creditable withholding tax on 300.00 (RR 6-2026 "Less: Withholding Tax"), the rest in cash

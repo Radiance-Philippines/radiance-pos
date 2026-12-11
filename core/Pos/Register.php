@@ -497,6 +497,13 @@ final class Register
             return $this->reload($data);
         }
 
+        if (in_array($payment_type, [Payment::GIFT_CARD, Payment::REWARDS], true) && !$this->stored_value_fits()) {
+            // Aikido: a gift card or points pay what is due, or take back a refund of goods; never an overpayment's excess
+            $data['error'] = ['key' => 'rpos_sales_tender_over', 'args' => [$this->display->currency($this->exact_due()->sign() > 0 ? $this->exact_due() : Num::zero())]];
+
+            return $this->reload($data);
+        }
+
         if ($payment_type === Payment::GIFT_CARD) {
             $number = $typed;
             $type = $payment_type . ':' . $number;
@@ -595,6 +602,17 @@ final class Register
         }
 
         return $is_cash || !$amount->gt($exact->sign() > 0 ? $exact : Num::zero());
+    }
+
+    /**
+     * Whether a gift card or points may be paid now: something is due, or the goods themselves are coming back (a
+     * refund onto the card or the points); never the excess of a cash overpayment, which is change
+     */
+    private function stored_value_fits(): bool
+    {
+        $due = $this->amount_due();
+
+        return $due->sign() > 0 || ($due->sign() < 0 && $this->get_total(false)->sign() < 0);
     }
 
     /** Whether the sale owes the buyer (a return's refund), by what is left to pay or, with nothing left, by its mode */
