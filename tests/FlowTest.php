@@ -116,6 +116,11 @@ final class FlowTest extends TestCase
         }
         // an empty list allows nobody
         $this->assertFalse(Config::fromArray(['url' => 'https://x.example', 'token' => 't', 'runner_secret' => self::SECRET], '')->allows('203.0.113.7'));
+        // Aikido: a malformed range turns Flow off, never into everyone (it was read as /0)
+        foreach (['10.0.0.0/', '10.0.0.0/x', '10.0.0.0/-1', '10.0.0.0/33', '2001:db8::/129', '10.0.0.0/ 8', 'not-an-ip', '10.0.0.0/8/8'] as $bad) {
+            $this->assertNull(Config::fromArray(['url' => 'https://x.example', 'token' => 't', 'runner_secret' => self::SECRET, 'allow_ips' => [$bad]], ''), $bad);
+        }
+        $this->assertTrue(Config::fromArray(['url' => 'https://x.example', 'token' => 't', 'runner_secret' => self::SECRET, 'allow_ips' => ['0.0.0.0/0']], '')->allows('198.51.100.9'), 'an open range written on purpose stays one');
     }
 
     public function testASkewOver120SecondsOrATamperedCallIsRefused(): void

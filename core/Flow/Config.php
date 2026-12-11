@@ -61,6 +61,11 @@ final class Config
         $ips = [];
         foreach (is_array($data['allow_ips'] ?? null) ? $data['allow_ips'] : [] as $ip) {
             if (is_string($ip) && trim($ip) !== '') {
+                // Aikido: a malformed entry (a prefix not a whole number within the address's bits) turns Flow off,
+                // never into an open range
+                if (!self::rule_ok(trim($ip))) {
+                    return null;
+                }
                 $ips[] = trim($ip);
             }
         }
@@ -79,6 +84,18 @@ final class Config
         return new Client($this->url, $this->token);
     }
 
+    /** An address, or an address and a prefix of 0 to its bits (32 or 128) written as a plain whole number */
+    public static function rule_ok(string $rule): bool
+    {
+        $slash = strpos($rule, '/');
+        $net = @inet_pton($slash === false ? $rule : substr($rule, 0, $slash));
+        if ($net === false) {
+            return false;
+        }
+
+        return $slash === false || (preg_match('/^\d{1,3}$/D', substr($rule, $slash + 1)) === 1 && (int) substr($rule, $slash + 1) <= strlen($net) * 8);
+    }
+
     /** $ip is one of the allowed addresses or inside an allowed range (an empty list allows nobody) */
     public function allows(string $ip): bool
     {
@@ -87,6 +104,9 @@ final class Config
             return false;
         }
         foreach ($this->allow_ips as $rule) {
+            if (!self::rule_ok($rule)) {
+                continue;
+            }
             $slash = strpos($rule, '/');
             $net = @inet_pton($slash === false ? $rule : substr($rule, 0, $slash));
             if ($net === false || strlen($net) !== strlen($bin)) {
