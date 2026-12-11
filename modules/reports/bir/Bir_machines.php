@@ -538,6 +538,12 @@ final class Bir_counter implements MachineCounter
             if ($machine === null) {
                 return; // removed meanwhile: saved without a number, as on a device without a machine
             }
+            // the machine numbers only what its own branch sells (Aikido: another branch's sale took this machine's
+            // number and totals): a line from another stock location saves nothing
+            if ($machine['location_id'] !== null && $this->db->value('SELECT 1 FROM {sales_items} WHERE sale_id = :id AND item_location <> :l LIMIT 1',
+                ['id' => $sale_id, 'l' => (int) $machine['location_id']]) !== null) {
+                throw new StoreError('radiance-pos: machine ' . $this->machine_id . ' numbers only its own branch\'s sales; sale ' . $sale_id . ' has another branch\'s lines');
+            }
             // the sale's figures as Bir_sales works them out, with the shop's settings as they are now
             $config = [];
             foreach ($this->db->select('SELECT `key`, `value` FROM {app_config}') as $row) {

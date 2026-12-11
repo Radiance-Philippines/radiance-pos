@@ -533,6 +533,21 @@ final class BirMachinesTest extends TestCase
         $this->assertSame(2, $this->machines()->get($m)['z_count']);
     }
 
+    /** Aikido: a machine numbers only its own branch's sales; one from another branch is not saved on it */
+    public function test_a_machine_numbers_only_its_own_branchs_sales(): void
+    {
+        $m = $this->add_machine();
+        $register = $this->register('2026-07-01 10:00:00', $m);
+        $register->location = 2;
+        $register->add('12');
+        $register->add_payment('Cash', $register->index()['total']->text());
+        $this->assertNull($this->store->transaction(fn () => $register->complete()), 'branch 2\'s sale on branch 1\'s machine');
+        $this->assertSame([], $this->entries());
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {sales}'));
+        $this->assertSame(0, (int) $this->db->value('SELECT last_invoice FROM {rpos_machines} WHERE machine_id = :m', ['m' => $m]));
+        $this->assertGreaterThan(0, $this->ring('2026-07-01 10:05:00', [['12', '1']], $m), 'its own branch\'s');
+    }
+
     public function test_the_machine_e1_and_x_reading_read_the_stored_counters(): void
     {
         // a day before the shop had a machine, then the machine's days
