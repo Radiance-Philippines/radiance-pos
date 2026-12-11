@@ -550,6 +550,7 @@ class Receivings extends Trongate
         if (!isset($this->modes()[$this->receiving->get_mode()])) {
             $this->receiving->mode = 'receive';
         }
+        $this->receiving->receive_at = array_keys($this->locations);
     }
 
     /**

@@ -193,6 +193,32 @@ final class ReceivingsStoreTest extends TestCase
         $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {receivings}'));
     }
 
+    /** Aikido: a return of another location's receipt, or a requisition there, is not finished by someone who does not receive there */
+    public function test_finish_moves_no_stock_at_a_location_the_person_does_not_receive_at(): void
+    {
+        $r = $this->engine();
+        $r->location = 2;
+        $r->add('1');
+        $this->finish($r);
+        $clerk = $this->engine(2);
+        $clerk->receive_at = [1];
+        $clerk->change_mode('return');
+        $clerk->add('RECV 1');
+        $this->assertSame(2, $clerk->cart[array_key_first($clerk->cart)]['item_location'], 'the receipt\'s own location');
+        $page = $this->finish($clerk);
+        $this->assertSame(['key' => 'rpos_receivings_line_branch'], $page['error']);
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {receivings}'));
+
+        $clerk->cart = [];
+        $clerk->change_mode('requisition');
+        $clerk->location = 1;
+        $clerk->destination = 2;
+        $clerk->add('1');
+        $page = $this->finish($clerk, true);
+        $this->assertSame(['key' => 'rpos_receivings_line_branch'], $page['error']);
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {receivings}'));
+    }
+
     public function test_the_reprint_shows_the_saved_prices_not_the_items_current_ones(): void
     {
         $r = $this->engine();
