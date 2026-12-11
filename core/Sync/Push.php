@@ -280,6 +280,49 @@ final class Push
         if (!$grants[$key]) {
             throw new Refused('grant', $table . ' · person ' . $person);
         }
+        self::beside($db, $device_id, $e, $person, $people, $now ?? time());
+    }
+
+    /** What a device's acknowledgement of a receiving notice changes (Notice_store::acknowledge) */
+    public const ACKNOWLEDGE_COLUMNS = ['isAcknowledged', 'acknowledged_by', 'acknowledged_at', 'message', 'updated_at'];
+
+    /**
+     * The tables any grant writes (Tables::ANY_GRANT), only as a change writes them beside it (Aikido: a device wrote
+     * the system's notices and put another employee's name on the activity log): a notice added is an Update notice
+     * with no author or its own person as the author, its people added with it, never one deleted; a notice changed
+     * only as its person's own acknowledgement (the notices grant); an activity row's person is nobody (0) or someone
+     * who signed this push, their token good now
+     * @param array<int, string> $people
+     */
+    private static function beside(object $db, int $device_id, array $e, int $person, array $people, int $now): void
+    {
+        $table = (string) $e['tbl'];
+        if (!in_array($table, ['notices', 'notice_persons', 'rpos_activity'], true)) {
+            return;
+        }
+        $data = $e['data'] === '' ? [] : json_decode((string) $e['data'], true);
+        $data = is_array($data) ? $data : [];
+        $op = (string) $e['op'];
+        if ($table === 'notice_persons' && $op !== 'I') {
+            throw new Refused('system_only', $table . ' ' . $op);
+        }
+        if ($table === 'notices') {
+            $author = $data['author_id'] ?? null;
+            $added = $op === 'I' && ($data['category'] ?? null) === 'UPDATE' && ($author === null || (int) $author === 0 || (int) $author === $person);
+            $columns = array_values(array_filter(explode(',', (string) ($e['cols'] ?? '')), static fn (string $c): bool => $c !== ''));
+            $acknowledged = $op === 'U' && $columns !== [] && array_diff($columns, self::ACKNOWLEDGE_COLUMNS) === []
+                && (int) ($data['acknowledged_by'] ?? 0) === $person && \Radiance\Grants::has_module($db, $person, 'notices');
+            if (!$added && !$acknowledged) {
+                throw new Refused('system_only', $table . ' ' . $op);
+            }
+        }
+        if ($table === 'rpos_activity') {
+            $actor = (int) ($data['person_id'] ?? 0);
+            if ($actor !== 0 && $actor !== $person
+                && (!is_string($people[$actor] ?? null) || !Devices::token_ok($db, $device_id, $actor, $people[$actor], $now))) {
+                throw new Refused('actor', 'person ' . $actor);
+            }
+        }
     }
 
     /** Whether a person's grants let them write a table from a device (Tables::WRITE_MODULES) */

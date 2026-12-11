@@ -170,6 +170,33 @@ final class SyncReviewTest extends TestCase
         $this->assertFalse(Devices::token_ok($this->db, 1, 3, $again, $now), 'an unpaired device\'s tokens go with it');
     }
 
+    /** Aikido: a device writes notices and the activity log only as a change writes them beside it */
+    public function test_notices_and_the_activity_log_only_as_a_change_writes_them(): void
+    {
+        $now = time();
+        [$carla] = Devices::mint_token($this->db, 1, 3, $now);
+        [$olivia] = Devices::mint_token($this->db, 1, 1, $now);
+        $grants = [];
+        $made = fn (array $op, array $people = []) => $this->refused(function () use ($op, $people, $carla, &$grants): void {
+            Push::made_by($this->db, 1, $this->op($op), $people + [3 => $carla], $grants);
+        });
+        $notice = fn (array $fields): string => json_encode($fields + ['notice_id' => 10000000001, 'title' => 'BIOGESIC', 'message' => 'Received', 'stock_location' => 1]);
+        $this->assertSame('not refused', $made(['tbl' => 'notices', 'op' => 'I', 'data' => $notice(['category' => 'UPDATE'])]), 'a receiving\'s notice');
+        $this->assertSame('not refused', $made(['tbl' => 'notices', 'op' => 'I', 'data' => $notice(['category' => 'UPDATE', 'author_id' => 3])]), 'an item\'s, by its person');
+        $this->assertSame('not refused', $made(['tbl' => 'notice_persons', 'op' => 'I', 'data' => '{"notice_id":10000000001,"person_id":1}']));
+        $this->assertSame('system_only', $made(['tbl' => 'notices', 'op' => 'I', 'data' => $notice(['category' => 'SYSTEM'])]));
+        $this->assertSame('system_only', $made(['tbl' => 'notices', 'op' => 'I', 'data' => $notice(['category' => 'UPDATE', 'author_id' => 1])]), 'under another\'s name');
+        $this->assertSame('system_only', $made(['tbl' => 'notices', 'op' => 'D', 'pk' => '[1]']));
+        $this->assertSame('system_only', $made(['tbl' => 'notices', 'op' => 'U', 'pk' => '[1]', 'cols' => 'title', 'data' => '{"title":"x"}']));
+        $this->assertSame('system_only', $made(['tbl' => 'notices', 'op' => 'U', 'pk' => '[1]', 'cols' => 'isAcknowledged,acknowledged_by', 'data' => '{"isAcknowledged":1,"acknowledged_by":3}']), 'no notices grant');
+        $this->assertSame('system_only', $made(['tbl' => 'notice_persons', 'op' => 'D', 'pk' => '[1,1]']));
+        // the activity log: nobody, the entry's person, or another who signed this push
+        $this->assertSame('not refused', $made(['tbl' => 'rpos_activity', 'op' => 'I', 'data' => '{"person_id":3,"action":"sale.completed"}']));
+        $this->assertSame('not refused', $made(['tbl' => 'rpos_activity', 'op' => 'I', 'data' => '{"person_id":0,"action":"x"}']));
+        $this->assertSame('actor', $made(['tbl' => 'rpos_activity', 'op' => 'I', 'data' => '{"person_id":1,"action":"sale.voided"}']), 'the owner named, not signed');
+        $this->assertSame('not refused', $made(['tbl' => 'rpos_activity', 'op' => 'I', 'data' => '{"person_id":1,"action":"sale.voided"}'], [1 => $olivia]), 'the owner signed the push');
+    }
+
     public function test_history_is_never_written_over_and_no_key_changes(): void
     {
         $this->db->pdo()->exec('UPDATE shop_rpos_sync_self SET enabled = 0');
