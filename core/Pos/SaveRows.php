@@ -366,6 +366,28 @@ final class SaveRows
         $this->store->save_discount_buyer($sale_id, $customer_id, $this->buyer, $this->now);
     }
 
+    /**
+     * The register's Cancel of the suspended sale it resumed (a work order keeps its row as canceled), read again inside
+     * the transaction (Aikido: stale register state): a sale completed or canceled since is left as it is.
+     * @return bool whether it was canceled
+     */
+    public function cancel_suspended(int $sale_id, int $by, bool $keep_row): bool
+    {
+        return $this->store->transaction(function () use ($sale_id, $by, $keep_row): bool {
+            $status = $this->store->rows('sales', ['sale_id' => $sale_id])[0]['sale_status'] ?? null;
+            if ($status === null || (int) $status !== self::SUSPENDED) {
+                return false;
+            }
+            if ($keep_row) {
+                $this->update_sale_status($sale_id, self::CANCELED, $by);
+            } else {
+                $this->delete_sale($sale_id, 0, true, $by);
+            }
+
+            return true;
+        });
+    }
+
     /** A work order or quote canceled is a void too (Voids), by $by */
     public function update_sale_status(int $sale_id, int $status, int $by = 0): void
     {

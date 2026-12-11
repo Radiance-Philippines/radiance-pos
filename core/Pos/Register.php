@@ -862,13 +862,10 @@ final class Register
     {
         $this->boot();
         if ($this->sale_id !== -1) {
-            $saver = new SaveRows($this->shop, $this->store, $this->now->format('Y-m-d H:i:s'));
-            if ($this->sale_type === SaveRows::SALE_TYPE_WORK_ORDER) {
-                $saver->update_sale_status($this->sale_id, SaveRows::CANCELED, $this->person_id);
-            } else {
-                $saver->delete_sale($this->sale_id, 0, true, $this->person_id);
-                $this->sale_id = -1;
-            }
+            // Aikido: only a sale still suspended; one completed since is voided from the sales list (sales_delete)
+            (new SaveRows($this->shop, $this->store, $this->now->format('Y-m-d H:i:s')))
+                ->cancel_suspended($this->sale_id, $this->person_id, $this->sale_type === SaveRows::SALE_TYPE_WORK_ORDER);
+            $this->sale_id = -1;
         }
         $this->clear_all();
 

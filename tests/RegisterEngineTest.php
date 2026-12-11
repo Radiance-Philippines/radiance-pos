@@ -345,6 +345,27 @@ final class RegisterEngineTest extends TestCase
         $this->assertSame(SaveRows::SUSPENDED, (int) $this->store->rows('sales', ['sale_id' => 1])[0]['sale_status']);
     }
 
+    /** Aikido: the register's Cancel never voids a sale completed since it was resumed (that is the sales list's void) */
+    public function test_cancel_leaves_a_sale_completed_since_it_was_resumed(): void
+    {
+        $register = $this->register();
+        $register->add('1');
+        $register->add_payment('Gift Card', '1001');
+        $register->suspend();
+        $register->unsuspend(1);
+        $this->store->update('sales', ['sale_id' => 1], ['sale_status' => SaveRows::COMPLETED]);
+        $register->cancel();
+        $this->assertSame(SaveRows::COMPLETED, (int) $this->store->rows('sales', ['sale_id' => 1])[0]['sale_status']);
+        $this->assertSame(38800, $this->store->rows('giftcards')[0]['value'], 'nothing given back');
+        $this->assertSame([], $this->store->rows('rpos_voids'));
+
+        $register->add('1');
+        $register->suspend();
+        $register->unsuspend(2);
+        $register->cancel();
+        $this->assertSame(SaveRows::CANCELED, (int) $this->store->rows('sales', ['sale_id' => 2])[0]['sale_status'], 'still suspended: canceled');
+    }
+
     /** Aikido: a return against a receipt is refunded at most at what it charged, and only by a serial it sold */
     public function test_a_return_is_bound_to_its_receipts_price_and_serial(): void
     {
