@@ -195,6 +195,12 @@ final class SyncReviewTest extends TestCase
         $this->assertSame('not refused', $made(['tbl' => 'rpos_activity', 'op' => 'I', 'data' => '{"person_id":0,"action":"x"}']));
         $this->assertSame('actor', $made(['tbl' => 'rpos_activity', 'op' => 'I', 'data' => '{"person_id":1,"action":"sale.voided"}']), 'the owner named, not signed');
         $this->assertSame('not refused', $made(['tbl' => 'rpos_activity', 'op' => 'I', 'data' => '{"person_id":1,"action":"sale.voided"}'], [1 => $olivia]), 'the owner signed the push');
+        // a sale's employee: the entry's person, or another who signed this push (a return can't name someone else)
+        $sale = fn (int $employee): array => ['tbl' => 'sales', 'op' => 'I', 'pk' => '[10000000001]', 'data' => json_encode(['sale_id' => 10000000001, 'employee_id' => $employee, 'sale_status' => 0])];
+        $this->assertSame('not refused', $made($sale(3)), 'her own sale');
+        $this->assertSame('actor', $made($sale(1)), 'the owner named, not signed');
+        $this->assertSame('not refused', $made($sale(1), [1 => $olivia]), 'the owner signed the push');
+        $this->assertSame('not refused', $made(['tbl' => 'sales', 'op' => 'U', 'pk' => '[10000000001]', 'cols' => 'comment', 'data' => '{"comment":"x"}']), 'a change that leaves the employee');
     }
 
     public function test_history_is_never_written_over_and_no_key_changes(): void

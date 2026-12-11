@@ -297,7 +297,7 @@ final class Push
     private static function beside(object $db, int $device_id, array $e, int $person, array $people, int $now): void
     {
         $table = (string) $e['tbl'];
-        if (!in_array($table, ['notices', 'notice_persons', 'rpos_activity'], true)) {
+        if (!in_array($table, ['notices', 'notice_persons', 'rpos_activity', 'sales'], true)) {
             return;
         }
         $data = ($e['data'] ?? '') === '' ? [] : json_decode((string) $e['data'], true);
@@ -314,6 +314,14 @@ final class Push
                 && (int) ($data['acknowledged_by'] ?? 0) === $person && \Radiance\Grants::has_module($db, $person, 'notices');
             if (!$added && !$acknowledged) {
                 throw new Refused('system_only', $table . ' ' . $op);
+            }
+        }
+        // a sale's employee (who rang it, kept as a return's maker and left out of its alert) is the entry's person or
+        // another who signed this push, as the activity log's (Aikido: Insufficient Verification of Data Authenticity)
+        if ($table === 'sales' && array_key_exists('employee_id', $data)) {
+            $employee = (int) $data['employee_id'];
+            if ($employee !== $person && (!is_string($people[$employee] ?? null) || !Devices::token_ok($db, $device_id, $employee, $people[$employee], $now))) {
+                throw new Refused('actor', 'sales employee ' . $employee);
             }
         }
         if ($table === 'rpos_activity') {

@@ -54,7 +54,7 @@ final class Tables
      * tests/SyncReviewTest checks it against migrations/.
      * @var array<string, int>
      */
-    public const SHAPE_SINCE = ['rpos_cash_moves' => 43, 'rpos_cash_shifts' => 43, 'rpos_kits' => 45, 'rpos_sale_kit_lines' => 45, 'rpos_sale_kits' => 45];
+    public const SHAPE_SINCE = ['app_config' => 79, 'rpos_cash_moves' => 43, 'rpos_cash_shifts' => 43, 'rpos_kits' => 45, 'rpos_sale_kit_lines' => 45, 'rpos_sale_kits' => 45];
 
     /** @var array<string, string> table => why it is not synced */
     public const SKIP = [
