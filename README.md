@@ -1,5 +1,9 @@
 # radiance-pos
 
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=Radiance-Philippines_radiance-pos&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Radiance-Philippines_radiance-pos)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=Radiance-Philippines_radiance-pos&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=Radiance-Philippines_radiance-pos)
+[![Scanned by Aikido](https://img.shields.io/badge/security-scanned%20by%20Aikido-6551F5)](https://www.aikido.dev)
+
 Radiance POS V3, Radiance's point of sale for the shops that stay on it (₱1,999/mo): built on **Trongate v2 + HTMX +
 Tailwind**, on **PHP 8.5**, with each shop in its own **SQLite** file (WAL). Decisions: `DECISIONS.md`. Third-party
 code: `VENDOR.md`.
