@@ -19,9 +19,6 @@ final class Apply
     /** @var \WeakMap<\PDO, array<string, array{columns: list<string>, pk: list<string>}>>|null per connection, by table (a WeakMap: a freed PDO's object id is reused, so an id key could answer for another file) */
     private static ?\WeakMap $tables = null;
 
-    /** How many of this file's own log entries of a row are read back to find a column's latest change */
-    private const HISTORY = 500;
-
     /**
      * @param array{tbl: string, op: string, pk: string, data: string, cols: string, delta: string, hlc: int} $entry
      * @param int $origin whose entry it is (the device)
@@ -153,13 +150,13 @@ final class Apply
      */
     public static function latest(object $db, string $table, string $pk, string $column): ?array
     {
-        foreach ($db->select('SELECT hlc, origin, op, cols FROM {rpos_sync_log} WHERE tbl = :t AND pk = :pk ORDER BY seq DESC LIMIT ' . self::HISTORY, ['t' => $table, 'pk' => $pk]) as $e) {
-            if ($e['op'] !== 'U' || in_array($column, explode(',', (string) $e['cols']), true)) {
-                return [(int) $e['hlc'], (int) $e['origin']];
-            }
-        }
+        // the newest entry that changed it, however many changes of the row's other columns came after (Aikido: a
+        // history cut at 500 entries let an older change win); the column's name is [a-z0-9_], its _ escaped for LIKE
+        $e = $db->row("SELECT hlc, origin FROM {rpos_sync_log} WHERE tbl = :t AND pk = :pk
+            AND (op <> 'U' OR (',' || coalesce(cols, '') || ',') LIKE :col ESCAPE '!') ORDER BY seq DESC LIMIT 1",
+            ['t' => $table, 'pk' => $pk, 'col' => '%,' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $column) . ',%']);
 
-        return null;
+        return $e === null ? null : [(int) $e['hlc'], (int) $e['origin']];
     }
 
     /** @return array{columns: list<string>, pk: list<string>} the table's columns and its key's (every column without one) */

@@ -133,6 +133,7 @@ final class Push
                     if ($e['hlc'] > $now * 1000000 + self::AHEAD) {
                         $ahead = true;
                     }
+                    $e['hlc'] = self::stamp($e['hlc'], $now);
                     $db->exec('INSERT OR REPLACE INTO {rpos_sync_ctx} (id, origin, origin_seq, hlc) VALUES (1, :o, :s, :h)', ['o' => $device_id, 's' => $e['seq'], 'h' => $e['hlc']]);
                     try {
                         foreach (Apply::entry($db, $e, $device_id) as $lost) {
@@ -293,6 +294,16 @@ final class Push
     }
 
     /** The first value of a key's JSON array */
+    /**
+     * The time an entry's change is kept and ordered by: the device's own, but never more than AHEAD past the server's
+     * clock (Aikido: a device's far-future time would make every later change from the other devices lose to it). The
+     * entry's hash still covers the time the device sent.
+     */
+    public static function stamp(int $hlc, int $now): int
+    {
+        return min($hlc, $now * 1000000 + self::AHEAD);
+    }
+
     public static function first_key(string $pk): int|string
     {
         $key = json_decode($pk, true);

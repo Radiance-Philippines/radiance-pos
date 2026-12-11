@@ -530,6 +530,33 @@ final class SyncReviewTest extends TestCase
     }
 
     /** A delta goes only with the table's balance column (Tables::DELTA); any other value goes as itself (the re-review) */
+    /** Aikido: a column's latest change is found however many changes of the row's other columns came after it */
+    public function test_a_columns_latest_change_is_found_past_any_history_of_the_others(): void
+    {
+        $log = function (int $hlc, string $op, string $cols): void {
+            $this->db->exec('INSERT INTO {rpos_sync_log} (origin, origin_seq, hlc, tbl, op, pk, data, cols, delta, at) VALUES (2, NULL, :h, :t, :op, :pk, :data, :cols, NULL, :at)',
+                ['h' => $hlc, 't' => 'items', 'op' => $op, 'pk' => '[7]', 'data' => '{}', 'cols' => $cols, 'at' => '2026-11-10 09:00:00']);
+        };
+        $log(10, 'I', '');
+        $log(20, 'U', 'unit_price');
+        for ($i = 0; $i < 600; $i++) {
+            $log(30 + $i, 'U', 'name,category');
+        }
+        $log(700, 'U', 'unitXprice');
+        $this->assertSame([20, 2], Apply::latest($this->db, 'items', '[7]', 'unit_price'), 'not unitXprice: _ is no wildcard');
+        $this->assertSame([629, 2], Apply::latest($this->db, 'items', '[7]', 'category'));
+        $this->assertSame([10, 2], Apply::latest($this->db, 'items', '[7]', 'cost_price'), 'the insert changed every column');
+        $this->assertNull(Apply::latest($this->db, 'items', '[8]', 'unit_price'));
+    }
+
+    /** Aikido: a device's time is kept at most AHEAD past the server's */
+    public function test_a_devices_far_future_time_is_kept_no_later_than_ahead_of_the_server(): void
+    {
+        $now = 1793836800;
+        $this->assertSame($now * 1000000, Push::stamp($now * 1000000, $now));
+        $this->assertSame($now * 1000000 + Push::AHEAD, Push::stamp(($now + 86400 * 365) * 1000000, $now));
+    }
+
     public function test_a_delta_only_for_the_balance_column(): void
     {
         $this->db->insert('items', ['item_id' => 7, 'name' => 'Biogesic', 'category' => 'Medicine', 'cost_price' => 400, 'unit_price' => 650, 'allow_alt_description' => 0, 'is_serialized' => 0, 'deleted' => 0]);
