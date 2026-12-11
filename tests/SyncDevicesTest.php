@@ -164,6 +164,22 @@ final class SyncDevicesTest extends TestCase
         $this->assertTrue(Devices::signin_allowed($this->db->row('SELECT * FROM {rpos_devices} WHERE device_id = 1'), $now + 11));
     }
 
+    public function test_wrong_passwords_at_once_all_count(): void
+    {
+        // two requests read the same row, then both fail: both count (Aikido: Missing Rate Limiting, lost increments)
+        $this->db->exec("INSERT INTO {rpos_devices} (device_id, public_key, unlock_key, paired_at, signin_fails, signin_fail_at) VALUES (1, 'k', 'u', '2026-11-08 10:00:00', 3, 1793836800)");
+        $read = $this->db->row('SELECT * FROM {rpos_devices} WHERE device_id = 1');
+        Devices::signin_failed($this->db, $read, 1793836810);
+        Devices::signin_failed($this->db, $read, 1793836811);
+        $row = $this->db->row('SELECT * FROM {rpos_devices} WHERE device_id = 1');
+        $this->assertSame([5, 1793836800], [(int) $row['signin_fails'], (int) $row['signin_fail_at']]);
+        $this->assertFalse(Devices::signin_allowed($row, 1793836812));
+        // after the window, the count starts again at one
+        Devices::signin_failed($this->db, $row, 1793836800 + 600);
+        $row = $this->db->row('SELECT * FROM {rpos_devices} WHERE device_id = 1');
+        $this->assertSame([1, 1793837400], [(int) $row['signin_fails'], (int) $row['signin_fail_at']]);
+    }
+
     /**
      * What the copy maker leaves (the owner's answers, 2026-11-08): the plain copy (the shop unencrypted) never stays;
      * each device's latest gzip stays for its download; the ones before are moved to the shop's backups/device-copies/,

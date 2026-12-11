@@ -309,11 +309,17 @@ final class Devices
         return (int) $device['signin_fails'] < self::SIGNIN_FAILS || $now - (int) $device['signin_fail_at'] >= self::SIGNIN_WINDOW;
     }
 
+    /**
+     * A wrong password on this device, counted in the row itself (not from the row this request read: two wrong ones at
+     * once both count, Aikido: Missing Rate Limiting); the window starts again once it has passed
+     */
     public static function signin_failed(object $db, array $device, int $now): void
     {
-        $fresh = $now - (int) $device['signin_fail_at'] >= self::SIGNIN_WINDOW;
-        $db->exec('UPDATE {rpos_devices} SET signin_fails = :n, signin_fail_at = :at WHERE device_id = :id', [
-            'n' => $fresh ? 1 : (int) $device['signin_fails'] + 1, 'at' => $fresh ? $now : (int) $device['signin_fail_at'], 'id' => (int) $device['device_id'],
+        $db->exec('UPDATE {rpos_devices} SET
+                signin_fails = CASE WHEN :now1 - signin_fail_at >= :window1 THEN 1 ELSE signin_fails + 1 END,
+                signin_fail_at = CASE WHEN :now2 - signin_fail_at >= :window2 THEN :now3 ELSE signin_fail_at END
+            WHERE device_id = :id', [
+            'now1' => $now, 'now2' => $now, 'now3' => $now, 'window1' => self::SIGNIN_WINDOW, 'window2' => self::SIGNIN_WINDOW, 'id' => (int) $device['device_id'],
         ]);
     }
 

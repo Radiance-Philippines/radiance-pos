@@ -17,6 +17,11 @@ if (!defined('RPOS_TENANT') || !preg_match('/^[a-z0-9_-]+$/', RPOS_TENANT) || !d
 }
 
 $rpos_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+// HTTPS only from now on for this browser (HSTS): the host's edge already sends plain HTTP to HTTPS (301); this keeps the
+// browser from trying HTTP at all, so no first request goes out in the clear (Aikido: plaintext transport)
+if ($rpos_https && PHP_SAPI !== 'cli' && !headers_sent()) {
+    header('Strict-Transport-Security: max-age=31536000');
+}
 $rpos_path = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
 foreach (['sessions', 'cache', 'logs'] as $rpos_dir) {
     if (!is_dir(RPOS_TENANT_DIR . '/' . $rpos_dir)) {
