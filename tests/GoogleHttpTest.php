@@ -52,7 +52,8 @@ final class GoogleHttpTest extends TestCase
         mkdir(self::$stub_dir, 0700, true);
         file_put_contents(self::$stub_dir . '/jwks.json', (string) json_encode(rpos_test_google_jwks(self::$key)));
         file_put_contents(self::$dir . '/google-oauth.json', (string) json_encode(rpos_test_google_keys('http://127.0.0.1:' . self::$stub_port)));
-        file_put_contents(self::$dir . '/.env', 'GOOGLE_KEYS=' . self::$dir . "/google-oauth.json\n", FILE_APPEND);
+        // and the shop's ENCRYPTION_KEY (the own-device mark is signed with it; the test shop maker writes none)
+        file_put_contents(self::$dir . '/.env', 'GOOGLE_KEYS=' . self::$dir . "/google-oauth.json\nENCRYPTION_KEY=" . bin2hex(random_bytes(32)) . "\n", FILE_APPEND);
         self::$secret = rpos_test_support_key(self::$dir);
         $null = [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']];
         self::$stub = [proc_open([PHP_BINARY, '-S', '127.0.0.1:' . self::$stub_port, self::$repo . '/tests/fixtures/google_stub.php'], $null, $pipes, null, ['GOOGLE_STUB_DIR' => self::$stub_dir] + getenv()), $pipes];

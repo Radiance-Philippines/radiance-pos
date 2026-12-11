@@ -54,7 +54,16 @@ final class Tables
      * tests/SyncReviewTest checks it against migrations/.
      * @var array<string, int>
      */
-    public const SHAPE_SINCE = ['app_config' => 79, 'rpos_cash_moves' => 43, 'rpos_cash_shifts' => 43, 'rpos_kits' => 45, 'rpos_sale_kit_lines' => 45, 'rpos_sale_kits' => 45];
+    public const SHAPE_SINCE = ['rpos_cash_moves' => 43, 'rpos_cash_shifts' => 43, 'rpos_kits' => 45, 'rpos_sale_kit_lines' => 45, 'rpos_sale_kits' => 45];
+
+    /**
+     * Each synced table whose triggers a later migration wrote again WITHOUT changing an entry's shape, only which rows
+     * are logged (its WHEN): those migrations. Not in SHAPE_SINCE, so no device is held back for them (the apps pin an
+     * older schema: 0079 changing the secret settings kept back would send every device to a new copy on every setting).
+     * tests/SyncReviewTest checks each such rewrite is the earlier triggers but for their WHEN line.
+     * @var array<string, list<int>>
+     */
+    public const SAME_SHAPE = ['app_config' => [79]];
 
     /** @var array<string, string> table => why it is not synced */
     public const SKIP = [

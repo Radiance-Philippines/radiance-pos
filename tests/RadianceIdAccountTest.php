@@ -317,8 +317,9 @@ final class RadianceIdAccountTest extends IamP3Case
         $this->assertSame('none', $this->state()->query('SELECT new_password FROM people WHERE person = 3')->fetchColumn());
         $this->assertSame(1, (int) $db->value('SELECT COUNT(*) FROM {rpos_device_people} WHERE person_id = 3 AND revoked_at IS NOT NULL'));
         $this->assertSame([\Radiance\Auth::OK, 3], \Radiance\Auth::attempt($db, 'carla', 'carla-after'));
-        // Google's reset
-        \Radiance\GoogleLinks::reset_password($db, 3, 1, 'carla-google', $now + 5);
+        // Google's reset (through her open link: a reset needs the link it came from)
+        $link = (int) \Radiance\GoogleLinks::link($db, 3, 'sub-carla', 'carla@example.com', 'web', date('Y-m-d H:i:s', $now))['link_id'];
+        \Radiance\GoogleLinks::reset_password($db, 3, $link, 'carla-google', $now + 5);
         $this->assertSame([\Radiance\Auth::OK, 3], \Radiance\Auth::attempt($db, 'carla', 'carla-google'));
         $this->assertNoHashInEmployees($db);
         $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM {rpos_iam_outbox}'));

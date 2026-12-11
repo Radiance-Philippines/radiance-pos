@@ -299,6 +299,9 @@ final class SyncReviewTest extends TestCase
             }
             preg_match_all('/CREATE TRIGGER (?:IF NOT EXISTS )?"rpos_sync__([a-z0-9_]+)__i"/', (string) file_get_contents($file), $m);
             foreach ($m[1] as $table) {
+                if (in_array($version, Tables::SAME_SHAPE[$table] ?? [], true)) {
+                    continue; // its entries keep their shape (checked below)
+                }
                 $since[$table] = max($since[$table] ?? 0, $version);
             }
         }
@@ -306,6 +309,19 @@ final class SyncReviewTest extends TestCase
         $map = Tables::SHAPE_SINCE;
         ksort($map);
         $this->assertSame($since, $map, 'a migration that writes a synced table\'s triggers again goes in Tables::SHAPE_SINCE');
+        // a rewrite kept out of it changes only which rows are logged: its triggers are 0041's but for the WHEN line
+        $triggers = static function (string $file, string $table): array {
+            preg_match_all('/CREATE TRIGGER (?:IF NOT EXISTS )?"rpos_sync__' . preg_quote($table, '/') . '__(i|u|d)".*?\nEND;/s', str_replace("\r\n", "\n", (string) file_get_contents($file)), $m);
+
+            return array_map(static fn (string $t): string => (string) preg_replace('/^WHEN .*$/m', 'WHEN', (string) preg_replace('/ IF NOT EXISTS/', '', $t)), $m[0]);
+        };
+        foreach (Tables::SAME_SHAPE as $table => $versions) {
+            foreach ($versions as $version) {
+                $file = glob(__DIR__ . '/../migrations/' . sprintf('%04d', $version) . '_*.sql')[0] ?? '';
+                $this->assertCount(3, $triggers($file, $table), $table . ' in ' . $version);
+                $this->assertSame($triggers(__DIR__ . '/../migrations/0041_device_sync.sql', $table), $triggers($file, $table), $table . ' in ' . $version . ' keeps the shape');
+            }
+        }
     }
 
     /** A pull holding an entry of a table newer than the device's file (PM, 2026-11-10): nothing sent, 410 too_old schema */

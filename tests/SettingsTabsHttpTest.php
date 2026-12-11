@@ -378,7 +378,7 @@ final class SettingsTabsHttpTest extends TestCase
         [$status, $r] = $save($owner, ['tab' => 'general', 'fields' => ['rpos_cash_open_required' => true, 'rpos_cash_open_default' => '1,500.00', 'enforce_privacy' => false,
             'lines_per_page' => 25, 'turnstile_enable' => false, 'turnstile_site_key' => 'site-key', 'turnstile_secret_key' => 'secret-key', 'application_status' => '0']]);
         $this->assertSame(200, $status, json_encode($r));
-        $expected = ['enforce_privacy' => '0', 'turnstile_enable' => '0', 'turnstile_site_key' => 'site-key', 'lines_per_page' => '25', 'rpos_cash_open_default' => '150000', 'rpos_cash_open_required' => '1'];
+        $expected = ['enforce_privacy' => '0', 'lines_per_page' => '25', 'rpos_cash_open_default' => '150000', 'rpos_cash_open_required' => '1', 'turnstile_enable' => '0', 'turnstile_site_key' => 'site-key'];
         $got = array_intersect_key($r['values'], $expected);
         ksort($got);
         $this->assertSame($expected, $got);
