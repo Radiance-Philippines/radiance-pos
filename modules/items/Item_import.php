@@ -141,9 +141,10 @@ final class Item_import
             if ($cell($column) === '') {
                 continue;
             }
-            $value = Item_rules::amount($cell($column), $scale, true);
+            // a price or reorder level is never below zero, as the item form's (Item_rules::measure; Aikido: Improper Input Validation)
+            $value = Item_rules::measure($cell($column), $scale, true);
             if ($value === null) {
-                return null; // non-numeric
+                return null; // non-numeric, or below zero
             }
             $item[$field] = $value;
         }

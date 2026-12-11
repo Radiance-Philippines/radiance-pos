@@ -91,11 +91,13 @@ final class ItemsImportTest extends TestCase
             14 => $this->row(['Item Name' => 'same barcode twice', 'Category' => 'C', 'Unit Price' => '1', 'Barcode' => 'NEW1']),
             15 => $this->row(['Item Name' => 'same barcode twice', 'Category' => 'C', 'Unit Price' => '1', 'Barcode' => 'NEW1']),
             16 => $this->row(['Item Name' => 'supplier text', 'Category' => 'C', 'Unit Price' => '1', 'Supplier ID' => 'x']),
+            17 => $this->row(['Item Name' => 'price below zero', 'Category' => 'C', 'Unit Price' => '-5']),
+            18 => $this->row(['Item Name' => 'cost below zero', 'Category' => 'C', 'Unit Price' => '1', 'Cost Price' => '-1']),
         ];
         $r = Item_import::check($rows, $this->context());
-        $this->assertSame([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16], $r['failed']);
+        $this->assertSame([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18], $r['failed']);
         $this->assertSame([2, 14], array_column($r['rows'], 'line'));
-        $this->assertSame('There were 13 item import failure(s) on line(s): 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16. No rows were imported.', Item_import::failure_message('There were %1 item import failure(s) on line(s): %2. No rows were imported.', $r['failed']));
+        $this->assertSame('There were 15 item import failure(s) on line(s): 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18. No rows were imported.', Item_import::failure_message('There were %1 item import failure(s) on line(s): %2. No rows were imported.', $r['failed']));
     }
 
     public function test_an_unknown_supplier_is_no_supplier_and_duplicates_may_be_allowed(): void
