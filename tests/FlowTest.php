@@ -155,17 +155,20 @@ final class FlowTest extends TestCase
         $this->assertSame('lease used before', $again['error']);
     }
 
-    public function testTheLastFiveHundredLeasesAreKept(): void
+    public function testALeaseIsKeptUntilItsRequestCanNoLongerBeSent(): void
     {
         $file = $this->home . '/run/flow-leases.json';
-        for ($i = 0; $i < 502; $i++) {
-            $this->assertTrue(Leases::use($file, 'l' . $i));
+        $now = 1_800_000_000;
+        $this->assertTrue(Leases::use($file, 'l0', $now, 300));
+        // a flood of new leases never pushes an old one out while its request is still good
+        for ($i = 1; $i <= 600; $i++) {
+            $this->assertTrue(Leases::use($file, 'l' . $i, $now + 1, 300));
         }
-        $kept = json_decode((string) file_get_contents($file), true);
-        $this->assertCount(500, $kept);
-        $this->assertSame('l2', $kept[0]);
-        $this->assertFalse(Leases::use($file, 'l501'));
-        $this->assertTrue(Leases::use($file, 'l0'), 'forgotten long ago');
+        $this->assertFalse(Leases::use($file, 'l0', $now + 2, 300), 'still remembered after 600 more');
+        $this->assertFalse(Leases::use($file, 'l600', $now + 299, 300));
+        // past the window it is forgotten, and the file holds only what is still good
+        $this->assertTrue(Leases::use($file, 'l0', $now + 301, 300), 'its request has long expired');
+        $this->assertCount(1, json_decode((string) file_get_contents($file), true));
     }
 
     public function testAnUnknownNameIs404AndABadParameter422(): void

@@ -82,7 +82,7 @@ final class Run
         if (!is_dir($this->home . '/run/locks') && !@mkdir($this->home . '/run/locks', 0700, true) && !is_dir($this->home . '/run/locks')) {
             return ['status' => 500, 'error' => 'no run folder'];
         }
-        if (!Leases::use($this->home . '/run/flow-leases.json', $lease)) {
+        if (!Leases::use($this->home . '/run/flow-leases.json', $lease, ($this->clock)(), 2 * self::SKEW + 60)) {
             return ['status' => 403, 'error' => 'lease used before'];
         }
         $name = $spec['name'];
