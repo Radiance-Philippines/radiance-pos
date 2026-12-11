@@ -12,6 +12,7 @@ use Radiance\SupportPass;
  * dates are real.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
+require_once __DIR__ . '/fixtures/support_pass.php';
 
 final class SupplierPapersHttpTest extends TestCase
 {
@@ -192,7 +193,7 @@ final class SupplierPapersHttpTest extends TestCase
         $body = SupportPass::b64url_encode((string) json_encode($claims));
         $pass = $body . '.' . SupportPass::b64url_encode(sodium_crypto_sign_detached(SupportPass::CONTEXT . $body, (string) base64_decode(self::$secret)));
         $jar = self::jar();
-        self::request($jar, 'GET', 'sso/support?pass=' . $pass);
+        rpos_test_support_post('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/', $jar, $pass);
 
         return $jar;
     }

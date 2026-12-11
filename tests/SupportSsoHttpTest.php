@@ -18,6 +18,7 @@ use Radiance\SupportPass;
  * - super is not in the shop's Employees list nor the chat's people, and has no co-worker card.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
+require_once __DIR__ . '/fixtures/support_pass.php';
 
 final class SupportSsoHttpTest extends TestCase
 {
@@ -139,7 +140,7 @@ final class SupportSsoHttpTest extends TestCase
     public static function support_sign_in(): array
     {
         $jar = self::jar();
-        [$status, $headers] = self::request($jar, 'GET', 'sso/support?pass=' . self::pass());
+        [$status, $headers] = rpos_test_support_post('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/', $jar, self::pass());
         TestCase::assertSame(302, $status, 'the pass signs in');
         TestCase::assertSame('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/', $headers['location'] ?? '');
         [, , $page] = self::request($jar, 'GET', 'home');
@@ -213,25 +214,25 @@ final class SupportSsoHttpTest extends TestCase
 
     public function test_a_used_pass_another_shops_an_expired_or_a_badly_signed_one_is_refused(): void
     {
-        $refused = static function (string $query): array {
+        $refused = static function (string $pass): array {
             $jar = self::jar();
-            [$status, $headers, $body] = self::request($jar, 'GET', 'sso/support' . $query);
+            [$status, $headers, $body] = rpos_test_support_post('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/', $jar, $pass);
             [$after, $where] = self::request($jar, 'GET', 'home');
 
             return [$status, $body, $after, $where['location'] ?? '', $headers['cache-control'] ?? ''];
         };
         $used = self::pass();
-        $this->assertSame(302, self::request(self::jar(), 'GET', 'sso/support?pass=' . $used)[0]);
+        $this->assertSame(302, rpos_test_support_post('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/', self::jar(), $used)[0]);
         $other = sodium_crypto_sign_keypair();
         $cases = [
-            'reused' => '?pass=' . $used,
-            'wrong_shop' => '?pass=' . self::pass(['shop' => 'lr']),
-            'expired' => '?pass=' . self::pass(['iat' => time() - 600, 'exp' => time() - 540]),
-            'bad_signature' => '?pass=' . self::pass([], base64_encode(sodium_crypto_sign_secretkey($other))),
-            'malformed' => '?pass=not-a-pass',
+            'reused' => $used,
+            'wrong_shop' => self::pass(['shop' => 'lr']),
+            'expired' => self::pass(['iat' => time() - 600, 'exp' => time() - 540]),
+            'bad_signature' => self::pass([], base64_encode(sodium_crypto_sign_secretkey($other))),
+            'malformed' => 'not-a-pass',
         ];
-        foreach ($cases as $reason => $query) {
-            [$status, $body, $after, $where, $cache] = $refused($query);
+        foreach ($cases as $reason => $pass) {
+            [$status, $body, $after, $where, $cache] = $refused($pass);
             $this->assertSame(403, $status, $reason);
             $this->assertStringContainsString('This sign-in link did not work.', $body, $reason);
             foreach (['reused', 'wrong_shop', 'expired', 'signature', 'malformed', 'nonce'] as $detail) {
@@ -242,6 +243,13 @@ final class SupportSsoHttpTest extends TestCase
             $this->assertStringEndsWith('/login', $where, $reason);
         }
         $this->assertSame(403, $refused('')[0], 'no pass at all');
+        // a pass in the address is never read by the server: the page that posts it, no session
+        $jar = self::jar();
+        [$status, $headers, $page] = self::request($jar, 'GET', 'sso/support?pass=' . self::pass());
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('id="rpos-support-pass"', $page);
+        $this->assertStringContainsString("script-src 'nonce-", $headers['content-security-policy'] ?? '');
+        $this->assertSame(302, self::request($jar, 'GET', 'home')[0], 'not signed in by the address');
         // each refusal logged with its reason, by no one
         $logged = array_column(self::logged('support.refused'), 'summary');
         foreach (['reused · villenabassi@gmail.com', 'wrong_shop', 'expired', 'bad_signature', 'malformed'] as $reason) {

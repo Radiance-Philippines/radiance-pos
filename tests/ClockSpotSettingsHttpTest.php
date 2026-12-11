@@ -20,6 +20,7 @@ use PHPUnit\Framework\TestCase;
  * The shop's time clock is on for these (no value is off).
  */
 require_once __DIR__ . '/../tools/new-shop.php';
+require_once __DIR__ . '/fixtures/support_pass.php';
 
 final class ClockSpotSettingsHttpTest extends TestCase
 {
@@ -148,7 +149,7 @@ final class ClockSpotSettingsHttpTest extends TestCase
     private static function support(): array
     {
         $jar = sys_get_temp_dir() . '/rpos-spot-jar-' . bin2hex(random_bytes(4));
-        [$status] = self::request($jar, 'GET', 'sso/support?pass=' . \Radiance\SupportPass::mint(self::$secret, self::$slug, 'villenabassi@gmail.com', 'Bassi', time()));
+        $status = rpos_test_support_sign_in(self::$port, self::$slug, $jar, self::$secret);
         TestCase::assertSame(302, $status, 'Radiance support signed in');
         [, , $page] = self::request($jar, 'GET', 'config/tab/stock');
         preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
@@ -278,7 +279,7 @@ final class ClockSpotSettingsHttpTest extends TestCase
     {
         self::$db->exec('DELETE FROM rpos_clock_spots');
         $jar = sys_get_temp_dir() . '/rpos-spot-jar-' . bin2hex(random_bytes(4));
-        [$status] = self::request($jar, 'GET', 'sso/support?pass=' . \Radiance\SupportPass::mint(self::$secret, self::$slug, 'villenabassi@gmail.com', 'Bassi', time()));
+        $status = rpos_test_support_sign_in(self::$port, self::$slug, $jar, self::$secret);
         $this->assertSame(302, $status, 'Radiance support signed in');
         [, , $page] = self::request($jar, 'GET', 'config/tab/clock');
         preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
@@ -333,7 +334,7 @@ final class ClockSpotSettingsHttpTest extends TestCase
     public function test_viewing_the_shop_as_the_owner_never_turns_the_time_clock_on_or_off(): void
     {
         $jar = sys_get_temp_dir() . '/rpos-spot-jar-' . bin2hex(random_bytes(4));
-        [$status] = self::request($jar, 'GET', 'sso/support?pass=' . \Radiance\SupportPass::mint(self::$secret, self::$slug, 'villenabassi@gmail.com', 'Bassi', time()));
+        $status = rpos_test_support_sign_in(self::$port, self::$slug, $jar, self::$secret);
         $this->assertSame(302, $status, 'Radiance support signed in');
         [, , $page] = self::request($jar, 'GET', 'config/tab/clock');
         preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);

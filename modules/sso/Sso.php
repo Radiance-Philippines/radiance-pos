@@ -3,8 +3,11 @@
  * Radiance support's sign-in (#124; owner, 2026-10-26: "switch to sso. i don't know how but allow me only me as the
  * system user / super seperate account from their db").
  *
- *   GET sso/support?pass=<pass>   admin.radianceph.com > POS v3 > a shop's tile > "Sign in as Radiance support" sends
- *                                 the owner here with a pass it signed for this shop (core/SupportPass). Accepted: a new
+ *   GET sso/support#pass=<pass>   admin.radianceph.com > POS v3 > a shop's tile > "Sign in as Radiance support" sends
+ *                                 the owner here with a pass it signed for this shop (core/SupportPass), after "#": a
+ *                                 fragment never reaches the server, its logs or a proxy. The page (views/bridge.php)
+ *                                 takes it out of the address and posts it, with the session's form token, to
+ *   POST sso/support (pass)       which checks it (the server never reads a pass from an address). Accepted: a new
  *                                 session (a new id) as the shop's "super" person (core/Support::start), so its grants
  *                                 and history are its own, with the admin's email as the session's flag; logged as
  *                                 support.signed_in; then Home. The pass works once (its nonce is kept).
@@ -27,12 +30,15 @@ class Sso extends Trongate
     {
         header('Cache-Control: no-store');
         header('Referrer-Policy: no-referrer');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->bridge();
+        }
         $db = new Db();
         $now = time();
         if (!defined('RPOS_TENANT') || !defined('RPOS_TENANT_DIR')) {
             $this->refuse($db, 'no_shop');
         }
-        $checked = \Radiance\SupportPass::verify($_GET['pass'] ?? null, \Radiance\SupportPass::public_key(), RPOS_TENANT, $now);
+        $checked = \Radiance\SupportPass::verify($_POST['pass'] ?? null, \Radiance\SupportPass::public_key(), RPOS_TENANT, $now);
         if (!$checked['ok']) {
             $this->refuse($db, $checked['reason']);
         }
@@ -123,6 +129,20 @@ class Sso extends Trongate
         }
 
         return $out;
+    }
+
+    /**
+     * GET sso/support: the page that posts the pass from the address's fragment (an older link's "?pass=" too, read
+     * in the browser) with the session's form token, the address cleared first; its one script has this response's nonce
+     */
+    private function bridge(): never
+    {
+        $nonce = base64_encode(random_bytes(16));
+        header('Content-Type: text/html; charset=utf-8');
+        header("Content-Security-Policy: default-src 'none'; script-src 'nonce-" . $nonce . "'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+        $token = (string) ($_SESSION['rpos_csrf'] ?? '');
+        require __DIR__ . '/views/bridge.php';
+        exit;
     }
 
     /** Where to next: an HTMX request is sent there whole (HX-Redirect), a form's is redirected */

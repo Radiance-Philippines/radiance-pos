@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
  * Radiance support signs in with a pass (#124, modules/sso): the shop trusts its own test key here (dev/router.php).
  */
 require_once __DIR__ . '/../tools/new-shop.php';
+require_once __DIR__ . '/fixtures/support_pass.php';
 
 final class LocationsArchiveHttpTest extends TestCase
 {
@@ -118,7 +119,7 @@ final class LocationsArchiveHttpTest extends TestCase
     private static function support_sign_in(): array
     {
         $jar = sys_get_temp_dir() . '/rpos-archive-jar-' . bin2hex(random_bytes(4));
-        [$status] = self::request($jar, 'GET', 'sso/support?pass=' . \Radiance\SupportPass::mint(self::$secret, self::$slug, 'villenabassi@gmail.com', 'Bassi', time()));
+        $status = rpos_test_support_sign_in(self::$port, self::$slug, $jar, self::$secret);
         TestCase::assertSame(302, $status, 'Radiance support signed in');
         [, , $page] = self::request($jar, 'GET', 'config/tab/stock');
         preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);

@@ -487,7 +487,7 @@ final class TimeClockHttpTest extends TestCase
     private static function switch_clock(bool $on): array
     {
         $support = sys_get_temp_dir() . '/rpos-clock-jar-' . bin2hex(random_bytes(4));
-        TestCase::assertSame(302, self::request($support, 'GET', rpos_test_support_path(self::$secret, self::$slug))[0], 'Radiance support signed in');
+        TestCase::assertSame(302, rpos_test_support_sign_in(self::$port, self::$slug, $support, self::$secret), 'Radiance support signed in');
         [, , $page] = self::request($support, 'GET', 'config/tab/clock');
         preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
         $csrf = $m[1] ?? '';

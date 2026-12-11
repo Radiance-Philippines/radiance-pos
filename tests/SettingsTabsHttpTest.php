@@ -175,7 +175,7 @@ final class SettingsTabsHttpTest extends TestCase
     private static function support(): array
     {
         $jar = sys_get_temp_dir() . '/rpos-tabs-jar-' . bin2hex(random_bytes(4));
-        [$status] = self::request($jar, 'GET', rpos_test_support_path(self::$secret, self::$slug));
+        $status = rpos_test_support_sign_in(self::$port, self::$slug, $jar, self::$secret);
         TestCase::assertSame(302, $status, 'Radiance support signed in');
 
         return self::token($jar);

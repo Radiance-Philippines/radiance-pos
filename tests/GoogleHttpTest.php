@@ -444,7 +444,7 @@ final class GoogleHttpTest extends TestCase
         $this->assertSame(403, self::request($owner, 'POST', 'config/save_google', ['google_signin' => ''], ['HX-Request: true', 'X-CSRF-Token: ' . $token])[0]);
         // Radiance support turns it off: Google's session ends, the button goes, a round is refused
         $support = self::jar();
-        $this->assertSame(302, self::request($support, 'GET', rpos_test_support_path(self::$secret, self::$slug))[0]);
+        $this->assertSame(302, rpos_test_support_sign_in(self::$port, self::$slug, $support, self::$secret));
         $support_token = self::token($support);
         [$status] = self::request($support, 'POST', 'config/save_google', ['google_signin' => ''], ['HX-Request: true', 'X-CSRF-Token: ' . $support_token]);
         $this->assertSame(200, $status);
