@@ -305,6 +305,36 @@ final class RegisterEngineTest extends TestCase
         $this->assertSame(SaveRows::SUSPENDED, (int) $this->store->rows('sales', ['sale_id' => 1])[0]['sale_status']);
     }
 
+    /** Aikido: a return against a receipt is refunded at most at what it charged, and only by a serial it sold */
+    public function test_a_return_is_bound_to_its_receipts_price_and_serial(): void
+    {
+        $sale = $this->register();
+        $page = $sale->add('2');
+        $line = (int) $page['lines'][array_key_first($page['lines'])]['line'];
+        $sale->edit_item($line, ['price' => '300.00', 'quantity' => '1', 'discount' => '10', 'discount_type' => '0', 'description' => '', 'serialnumber' => 'SN1', 'location' => '1']);
+        $sale->add_payment('Cash', '270');
+        $this->assertSame('POS 1', $sale->complete()['sale_id']);
+
+        $return = $this->register();
+        $return->return_rules = true;
+        $return->change_mode('return');
+        $page = $return->add('2');
+        $line = (int) $page['lines'][array_key_first($page['lines'])]['line'];
+        $return->set_return('POS 1', 'defective', '');
+        $edit = static fn (string $price, string $serial): array => ['price' => $price, 'quantity' => '-1', 'discount' => '0', 'discount_type' => '0',
+            'description' => '', 'serialnumber' => $serial, 'location' => '1'];
+        $return->edit_item($line, $edit('300.00', 'SN1'));
+        $this->assertSame(['key' => 'rpos_return_price_over', 'args' => ['Item 2', '270.00', 'POS 1']], $return->check_return()['error'], 'the receipt took 10% off');
+        $return->edit_item($line, $edit('270.00', 'SN2'));
+        $this->assertSame(['key' => 'rpos_return_serial_not_on_receipt', 'args' => ['Item 2', 'SN2', 'POS 1']], $return->check_return()['error']);
+        $return->edit_item($line, $edit('270.00', ''));
+        $this->assertSame('rpos_return_serial_not_on_receipt', $return->check_return()['error']['key'], 'a serial the receipt sold is named');
+        $return->edit_item($line, $edit('270.00', 'SN1'));
+        $page = $return->check_return();
+        $this->assertArrayNotHasKey('error', $page);
+        $this->assertSame('rpos_return_ok', $page['success']['key']);
+    }
+
     public function test_tax_group_keys(): void
     {
         $this->assertSame('X12-VAT', Tax::group_key(Num::of('12.0000'), 'VAT'));

@@ -170,12 +170,24 @@ final class Returns
         if ((int) $sale['sale_type'] === SaveRows::SALE_TYPE_RETURN) {
             return self::refused('rpos_return_receipt_is_return', [$pos], 'receipt');
         }
-        // what the receipt sold, item by item (its lines above zero), and what came back against it before
+        // what the receipt sold, item by item (its lines above zero), and what came back against it before; the most it
+        // charged a piece, its line discount taken off, and the serials it sold (Aikido: a return is refunded and
+        // identified as the receipt sold it, never at a price or with a serial typed at the register)
         $sold = [];
+        $charged = [];
+        $serials = [];
         foreach ($store->rows('sales_items', ['sale_id' => $sale_id]) as $row) {
             $quantity = Schema::num('sales_items', 'quantity_purchased', $row['quantity_purchased']);
             if ($quantity->sign() > 0) {
-                $sold[(int) $row['item_id']] = ($sold[(int) $row['item_id']] ?? Num::zero())->add($quantity);
+                $item_id = (int) $row['item_id'];
+                $sold[$item_id] = ($sold[$item_id] ?? Num::zero())->add($quantity);
+                $piece = self::piece($quantity, Schema::num('sales_items', 'item_unit_price', $row['item_unit_price']),
+                    Schema::num('sales_items', 'discount', $row['discount']), (int) $row['discount_type']);
+                $charged[$item_id] = isset($charged[$item_id]) && $charged[$item_id]->gt($piece) ? $charged[$item_id] : $piece;
+                $serial = trim((string) ($row['serialnumber'] ?? ''));
+                if ($serial !== '') {
+                    $serials[$item_id][$serial] = true;
+                }
             }
         }
         $back = [];
@@ -197,8 +209,48 @@ final class Returns
                 return self::refused('rpos_return_too_many', [$names[$item_id], self::quantity($left->sign() < 0 ? Num::zero() : $left), $pos, self::quantity($sold[$item_id]), self::quantity($earlier)], 'receipt');
             }
         }
+        $refund = [];
+        $serials_before = self::serials_returned_before($store, $sale_id);
+        $serials_now = [];
+        foreach ($lines as $line) {
+            if ($line->quantity->sign() >= 0) {
+                continue;
+            }
+            $refund[$line->item_id] = ($refund[$line->item_id] ?? Num::zero())->add($line->discounted_total->abs());
+            $serial = trim($line->serialnumber);
+            if ($serial !== '' || isset($serials[$line->item_id])) {
+                if (!isset($serials[$line->item_id][$serial])) {
+                    return self::refused('rpos_return_serial_not_on_receipt', [$line->name, $serial === '' ? '-' : $serial, $pos], 'receipt');
+                }
+                if (isset($serials_before[$line->item_id][$serial]) || isset($serials_now[$line->item_id][$serial])) {
+                    return self::refused('rpos_return_serial_returned', [$line->name, $serial, $pos], 'receipt');
+                }
+                $serials_now[$line->item_id][$serial] = true;
+            }
+        }
+        foreach ($refund as $item_id => $amount) {
+            // a centavo over is rounding (a percent discount rounds per line); more is a price the receipt never charged
+            $most = Num::bc_mul($back[$item_id], $charged[$item_id], 10)->round(2, Num::HALF_UP);
+            if ($amount->gt(Num::bc_add($most, '0.01', 10))) {
+                return self::refused('rpos_return_price_over', [$names[$item_id], $most->text(2), $pos], 'receipt');
+            }
+        }
 
         return ['error' => null, 'link' => ['of' => $sale_id, 'code' => $code, 'text' => $text]];
+    }
+
+    /** What a receipt's line charged a piece, its line discount taken off (as Cart::item_discount works it out) */
+    private static function piece(Num $quantity, Num $price, Num $discount, int $discount_type): Num
+    {
+        $gross = Num::bc_mul($quantity, $price, 10);
+        $off = $discount_type === Line::PERCENT ? Num::bc_mul($gross, Num::bc_div($discount, 100, 10), 10) : Num::bc_mul($quantity, $discount, 10);
+        if ($off->sign() < 0) {
+            $off = Num::zero();
+        } elseif ($off->gt($gross)) {
+            $off = $gross;
+        }
+
+        return Num::bc_div(Num::bc_sub($gross, $off, 10), $quantity, 10);
     }
 
     /** @return array{error: array{key: string, args: list<string>, field: string}, link: null} */
@@ -242,6 +294,37 @@ final class Returns
         $out = [];
         foreach ($rows as $row) {
             $out[(int) $row['item_id']] = Schema::num('sales_items', 'quantity_purchased', (int) $row['q']);
+        }
+
+        return $out;
+    }
+
+    /**
+     * The serials that came back against a receipt before, item_id => serial => true (the same completed returns as
+     * returned_before())
+     * @return array<int, array<string, true>>
+     */
+    public static function serials_returned_before(Store $store, int $receipt): array
+    {
+        if (!$store instanceof SqliteStore) {
+            return [];
+        }
+        $db = $store->db();
+        $ids = [];
+        if (self::ready($db)) {
+            $ids[] = 'SELECT sale_id FROM {rpos_sale_returns} WHERE return_of = :r';
+        }
+        if (Voids::ready($db)) {
+            $ids[] = "SELECT sale_id FROM {rpos_machine_sales} WHERE ref_sale_id = :r AND kind = 'return'";
+        }
+        if ($ids === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($db->select("SELECT i.item_id, i.serialnumber FROM {sales_items} i JOIN {sales} s ON s.sale_id = i.sale_id
+            WHERE i.quantity_purchased < 0 AND i.serialnumber <> '' AND s.sale_status = :done AND s.sale_id <> :r AND s.sale_id IN (" . implode(' UNION ', $ids) . ')',
+            ['r' => $receipt, 'done' => SaveRows::COMPLETED]) as $row) {
+            $out[(int) $row['item_id']][trim((string) $row['serialnumber'])] = true;
         }
 
         return $out;
