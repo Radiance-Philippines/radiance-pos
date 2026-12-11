@@ -239,6 +239,15 @@ final class Push
         if ($e['op'] === 'I' && $insert_only && !Tables::in_block($device_id, $first)) {
             throw new Refused('insert_only', $table . ' ' . json_encode($first));
         }
+        // a sale's own rows (its lines, payments, taxes, kits, coverage) change only while it is suspended, the device's
+        // own sale too (Aikido: a completed sale's rows were changed through the sync); the sale row itself keeps its
+        // own trigger (a completed sale is only ever voided)
+        if ($e['op'] !== 'I' && $table !== 'sales' && in_array($table, Tables::SALES_FAMILY, true)) {
+            $status = $db->value('SELECT sale_status FROM {sales} WHERE sale_id = :id', ['id' => $first]);
+            if ($status !== null && (int) $status !== \Radiance\Pos\SaveRows::SUSPENDED) {
+                throw new Refused('insert_only', $table . ' ' . json_encode($first));
+            }
+        }
         if ($e['op'] !== 'I' && in_array($table, Tables::INSERT_ONLY, true) && !Tables::in_block($device_id, $first)) {
             $suspended = in_array($table, Tables::SALES_FAMILY, true)
                 && (int) ($db->value('SELECT sale_status FROM {sales} WHERE sale_id = :id', ['id' => $first]) ?? -1) === \Radiance\Pos\SaveRows::SUSPENDED;

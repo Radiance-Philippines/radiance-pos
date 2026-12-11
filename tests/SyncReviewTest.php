@@ -184,6 +184,15 @@ final class SyncReviewTest extends TestCase
         $this->assertSame(650, (int) $this->db->value('SELECT item_unit_price FROM {sales_items} WHERE sale_id = 5'), 'the line as it was');
         // a device's own sale's line is its to add
         $this->assertSame('not refused', $this->refused(fn () => Push::check($this->db, 1, ['pk' => '[10000000001,1,1]'] + $over)));
+        // Aikido: and a completed sale's rows, its own too, are never changed after (a suspended one's are)
+        $this->db->insert('sales', ['sale_id' => 10000000001, 'sale_time' => '2026-11-08 09:00:00', 'employee_id' => 3, 'sale_status' => 0]);
+        foreach ([['sales_items', '[10000000001,1,1]'], ['rpos_sale_kits', '[10000000001,1]'], ['rpos_sale_coverage', '[10000000001,1]']] as [$table, $pk]) {
+            foreach (['U', 'D'] as $op) {
+                $this->assertSame('insert_only', $this->refused(fn () => Push::check($this->db, 1, $this->op(['tbl' => $table, 'op' => $op, 'pk' => $pk, 'data' => '{}', 'cols' => 'x']))), "$table $op");
+            }
+        }
+        rpos_test_unlocked($this->db, fn () => $this->db->exec('UPDATE {sales} SET sale_status = 1 WHERE sale_id = 10000000001'));
+        $this->assertSame('not refused', $this->refused(fn () => Push::check($this->db, 1, $this->op(['tbl' => 'sales_items', 'op' => 'D', 'pk' => '[10000000001,1,1]', 'data' => '{}']))), 'a suspended sale\'s');
         // no change of a key's columns
         $move = $this->op(['tbl' => 'items', 'op' => 'U', 'pk' => '[1]', 'data' => '{"item_id":9}', 'cols' => 'item_id']);
         $this->assertSame('key', $this->refused(fn () => Push::check($this->db, 1, $move)));
