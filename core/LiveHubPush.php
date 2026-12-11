@@ -57,9 +57,8 @@ final class LiveHubPush
     /** @return array{X-Live-Time: string, X-Live-Signature: string} */
     public static function sign(string $body, string $secret, ?int $now = null): array
     {
-        $time = (string) ($now ?? time());
-
-        return ['X-Live-Time' => $time, 'X-Live-Signature' => hash_hmac('sha256', $time . '.' . $body, $secret)];
+        // the hub's verifyPush, as the Radiance SDK signs it (core/lib/radiance-sdk)
+        return \Radiance\Sdk\Hub\Pusher::sign($body, $secret, $now);
     }
 
     /**
@@ -97,16 +96,12 @@ final class LiveHubPush
         return $status;
     }
 
-    /** @return array{0: int, 1: string|false} */
+    /**
+     * One POST: a staging copy refuses it (fail closed), then the Radiance SDK's transport (core/SdkTransport)
+     * @return array{0: int, 1: string|false}
+     */
     public static function send(string $url, string $body, array $headers, int $timeout): array
     {
-        if (Staging::refuse('live hub ' . $url)) { // fail closed: a staging copy never posts to the live hub
-            return [0, false];
-        }
-        $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $headers), 'content' => $body, 'timeout' => $timeout, 'ignore_errors' => true]]);
-        $answer = @file_get_contents($url, false, $ctx);
-        $status = isset($http_response_header[0]) && preg_match('#\s(\d{3})(\s|$)#', $http_response_header[0], $m) ? (int) $m[1] : 0;
-
-        return [$answer === false ? 0 : $status, $answer];
+        return SdkTransport::post('live hub', $url, $body, $headers, $timeout);
     }
 }
