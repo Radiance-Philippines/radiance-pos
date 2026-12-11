@@ -494,6 +494,12 @@ final class Register
 
                 return $this->reload($data);
             }
+            // never finer than the shop's money (Aikido: 99.6 in a whole-peso shop is "covered" within half a peso)
+            if (!$parsed->round($this->shop->currency_decimals, Num::HALF_UP)->eq($parsed)) {
+                $data['error'] = ['key' => 'rpos_sales_tender_decimals', 'args' => [(string) $this->shop->currency_decimals]];
+
+                return $this->reload($data);
+            }
         } elseif ($typed === '') {
             $data['error'] = ['key' => 'sales_must_enter_numeric_giftcard'];
 

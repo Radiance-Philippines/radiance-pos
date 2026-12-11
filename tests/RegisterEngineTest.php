@@ -142,6 +142,19 @@ final class RegisterEngineTest extends TestCase
         $this->assertSame('₱38.00', $page['display']['amount_change'], 'cash does');
     }
 
+    /** Aikido: a payment is never finer than the shop's money */
+    public function test_a_payment_has_no_more_decimals_than_the_shops_money(): void
+    {
+        $register = $this->register();
+        $register->add('1');
+        $page = $register->add_payment('GCash', '111.995');
+        $this->assertSame(['key' => 'rpos_sales_tender_decimals', 'args' => ['2']], $page['error']);
+        $this->assertSame([], $page['payments']);
+        $page = $register->add_payment('GCash', '112.00');
+        $this->assertArrayNotHasKey('error', $page);
+        $this->assertTrue($page['ui']['complete_offered']);
+    }
+
     /** Aikido (owner, 2026-12-11): a refund is typed below zero and is never more than the goods coming back */
     public function test_a_refund_is_never_more_than_the_goods_coming_back(): void
     {

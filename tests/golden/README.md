@@ -217,7 +217,7 @@ Each item names a fixture where it shows.
 11. Values typed with more decimals than the currency are used as typed: a 10.555% discount gives 79.50 on the
     receipt, but is stored as 10.56 and the takings recompute 79.49 (`discounts-0015`); a price of 0.125 × 10 gives
     1.25 on the receipt and is stored as 0.13 (takings 1.30, `edge-0004`); a payment of 157.449 is kept and stored
-    as 157.45 (`payments-0010`).
+    as 157.45 (`payments-0010`; changed by the owner, 2026-12-11: refused, see below).
 12. Editing a line re-posts the other fields as displayed: a 10.555 price becomes 10.56 when the quantity is later
     changed (`edge-0003`), and with quantity decimals 0 a quantity of 1.5 becomes 2 when the price is edited
     (`quantity-0009`, `quantity-0010`).
@@ -291,7 +291,7 @@ Each item names a fixture where it shows.
 
 ## Changed by the owner (2026-12-11, Aikido: business logic bypass)
 
-The owner decided three recorded behaviours are refused or capped in radiance-pos, whatever the reference app does
+The owner decided four recorded behaviours are refused or capped in radiance-pos, whatever the reference app does
 (`tests/RegisterEngineTest.php` checks each):
 
 - **A non-cash payment is never more than what is due, and no payment is below zero while the shop is owed**
@@ -301,12 +301,15 @@ The owner decided three recorded behaviours are refused or capped in radiance-po
   and Complete is not offered (`ui_blocked`), so no sale is saved.
 - **A refund is typed below zero and is never more than what the buyer is owed** (cash: as cash-rounded),
   `rpos_sales_refund_over`.
+- **A payment is never finer than the shop's money** (`rpos_sales_tender_decimals`): a payment typed with more
+  decimals than the currency has is refused, so a whole-peso shop is never "covered" by 99.6 within half a peso (#11).
+  `payments-0010-cash-decimals`: the payment is refused and Complete is not offered (`ui_blocked`).
 - **No discount makes a line worth less than nothing** (`Cart::item_discount`): a line's discount amount is between 0
   and the line's total, as a kit's components already were (#21); a typed discount below zero or a percent above 100 is
   refused. `discounts-0012-line`, `discounts-0017-default`, `ph_vat-0029-cart`, `-0037`, `-0039`, `-0040`,
   `sc_pwd-0010-sc-fixed`.
 
-Those ten recordings were brought to radiance-pos's values with `GoldenReplay::record()` (the scenario played and every
+Those eleven recordings were brought to radiance-pos's values with `GoldenReplay::record()` (the scenario played and every
 value that differs written into its fixture, in the recorder's layout); every other recording is still the reference
 app's.
 
