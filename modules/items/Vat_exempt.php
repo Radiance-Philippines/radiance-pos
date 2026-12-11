@@ -469,7 +469,7 @@ final class Vat_exempt
      */
     public static function index(array $list): array
     {
-        $id = (string) ($list['source']['rmc'] ?? '') . '|' . count($list['entries'] ?? []) . '|' . md5(serialize([$list['entries'] ?? [], $list['spellings'] ?? [], $list['abbreviations'] ?? []]));
+        $id = (string) ($list['source']['rmc'] ?? '') . '|' . count($list['entries'] ?? []) . '|' . hash('xxh128', serialize([$list['entries'] ?? [], $list['spellings'] ?? [], $list['abbreviations'] ?? []]));
         if (isset(self::$indexes[$id])) {
             return self::$indexes[$id];
         }

@@ -272,7 +272,7 @@ final class SupportSsoHttpTest extends TestCase
 
     public function test_supers_password_is_refused_and_none_can_be_set(): void
     {
-        $this->assertSame(Support::NO_PASSWORD, self::$db->query("SELECT password FROM employees WHERE username = 'super'")->fetchColumn(), 'a new shop: no password');
+        $this->assertSame(Support::UNUSABLE_HASH, self::$db->query("SELECT password FROM employees WHERE username = 'super'")->fetchColumn(), 'a new shop: no password');
         // even a shop whose super still had a password (a file from before migrations/0021): refused, whatever is typed
         self::$db->prepare("UPDATE employees SET password = ? WHERE username = 'super'")->execute([password_hash('super-password', PASSWORD_BCRYPT, ['cost' => 4])]);
         try {
@@ -292,7 +292,7 @@ final class SupportSsoHttpTest extends TestCase
             $failed = array_column(self::logged('auth.failed'), 'summary');
             $this->assertContains('super · login_invalid_username_and_password', $failed, 'logged as any refused sign-in');
         } finally {
-            self::$db->prepare("UPDATE employees SET password = ? WHERE username = 'super'")->execute([Support::NO_PASSWORD]);
+            self::$db->prepare("UPDATE employees SET password = ? WHERE username = 'super'")->execute([Support::UNUSABLE_HASH]);
         }
         // its Profile has no password to change, and one posted by hand is refused
         [$jar, $csrf] = self::support_sign_in();
@@ -302,12 +302,12 @@ final class SupportSsoHttpTest extends TestCase
         [$status, $headers, $page] = self::request($jar, 'POST', 'home/save_password', ['current_password' => 'x', 'password' => 'a new password', 'repeat_password' => 'a new password', 'csrf_token' => $csrf], true);
         $this->assertSame(200, $status);
         $this->assertStringContainsString('It has no password.', $page);
-        $this->assertSame(Support::NO_PASSWORD, self::$db->query("SELECT password FROM employees WHERE username = 'super'")->fetchColumn());
+        $this->assertSame(Support::UNUSABLE_HASH, self::$db->query("SELECT password FROM employees WHERE username = 'super'")->fetchColumn());
         // nor through its employee form: the login is locked, a posted password refused
         [, , $form] = self::request($jar, 'GET', 'employees/view/1', [], true);
         $this->assertStringContainsString('data-rpos-support-login', $form);
         [, , $page] = self::request($jar, 'POST', 'employees/save/1', ['first_name' => 'Bassan Jr.', 'last_name' => 'Saba', 'password' => 'a new password', 'repeat_password' => 'a new password', 'grants' => ['home'], 'csrf_token' => $csrf], true);
-        $this->assertSame(Support::NO_PASSWORD, self::$db->query("SELECT password FROM employees WHERE username = 'super'")->fetchColumn());
+        $this->assertSame(Support::UNUSABLE_HASH, self::$db->query("SELECT password FROM employees WHERE username = 'super'")->fetchColumn());
         $this->assertSame('super', self::$db->query('SELECT username FROM employees WHERE person_id = 1')->fetchColumn());
     }
 

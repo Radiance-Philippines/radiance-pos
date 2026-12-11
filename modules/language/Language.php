@@ -77,15 +77,23 @@ class Language extends Trongate {
      */
     public function load(string $path): array {
         $lang = self::safe_code($this->get_language()) ?? $this->default_language;
-        $path = str_replace('{lang}', $lang, $path);
+        $wanted = APPPATH . str_replace('{lang}', $lang, $path);
+        // the file required is one the folder lists, never a path made from the cookie (SonarCloud S5335)
+        $full_path = null;
+        foreach (glob(APPPATH . str_replace('{lang}', '*', $path)) ?: [] as $file) {
+            if ($file === $wanted) {
+                $full_path = $file;
+                break;
+            }
+        }
         $base = realpath(APPPATH);
-        $full_path = realpath(APPPATH . $path);
+        $real = $full_path !== null ? realpath($full_path) : false;
 
-        if ($base === false || $full_path === false || !str_starts_with($full_path, $base . DIRECTORY_SEPARATOR) || !is_file($full_path)) {
+        if ($base === false || $real === false || !str_starts_with($real, $base . DIRECTORY_SEPARATOR) || !is_file($real)) {
             return [];
         }
 
-        require $full_path;
+        require $real;
 
         return $phrases ?? [];
     }

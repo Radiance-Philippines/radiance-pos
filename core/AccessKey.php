@@ -31,7 +31,7 @@ namespace Radiance;
  * expense. Radiance support's "super" carries the person of the shop's install (its name is Radiance's owner's) and
  * Radiance's own powers, so a key cannot be that person. Each key instead gets ONE employee row of its own the first
  * time it signs in (person()): first name = the label, username USERNAME . <key id> (no one can type it at the sign-in
- * page: core/Auth refuses it as an unknown name), password NO_PASSWORD (not a hash, so no password ever matches), and
+ * page: core/Auth refuses it as an unknown name), password UNUSABLE_HASH (not a hash, so no password ever matches), and
  * every permission the shop has (the owner's job, "*", modules/employees Employee_rules::ROLES), given again at each
  * sign-in so a branch added since is in. It is left out of the shop's people as "super" is (Support::not_sql: the
  * Employees list, the pickers, the chat, notices, phones), its Employees form is refused, it cannot link a phone, and
@@ -57,7 +57,7 @@ final class AccessKey
     public const ID = '/^[0-9a-f]{16}$/D';
     /** a key's employee: its username's start (then the key's id), and its stored password (not a hash: nothing matches) */
     public const USERNAME = '~access-key:';
-    public const NO_PASSWORD = '!access-key';
+    public const UNUSABLE_HASH = '!access-key';
     /** at most this many refused tries from one address in TRY_WINDOW seconds */
     public const TRIES = 5;
     public const TRY_WINDOW = 3600;
@@ -378,10 +378,10 @@ final class AccessKey
                 $id = $db->insert('people', ['first_name' => $key['label'], 'last_name' => '', 'gender' => null, 'phone_number' => '', 'email' => '',
                     'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '',
                     'comments' => 'Access key from Radiance (admin.radianceph.com)' . ($key['created_by'] !== '' ? ', made by ' . $key['created_by'] : '') . ', first used ' . date('Y-m-d H:i', $now)]);
-                $db->insert('employees', ['username' => $username, 'password' => self::NO_PASSWORD, 'person_id' => $id, 'deleted' => 0, 'hash_version' => 2, 'language' => '', 'language_code' => '']);
+                $db->insert('employees', ['username' => $username, 'password' => self::UNUSABLE_HASH, 'person_id' => $id, 'deleted' => 0, 'hash_version' => 2, 'language' => '', 'language_code' => '']);
             } else {
                 $db->update('people', ['first_name' => $key['label'], 'last_name' => ''], 'person_id = :id', ['id' => $id]);
-                $db->update('employees', ['password' => self::NO_PASSWORD, 'hash_version' => 2, 'deleted' => 0], 'person_id = :id', ['id' => $id]);
+                $db->update('employees', ['password' => self::UNUSABLE_HASH, 'hash_version' => 2, 'deleted' => 0], 'person_id = :id', ['id' => $id]);
             }
             // the owner's job: every switch and report, every branch (Employee_rules::ROLES 'owner' => ['*']); where each
             // module shows as the Employees form writes it (MENU_MAP), its sub-permissions '--'

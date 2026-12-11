@@ -395,7 +395,7 @@ export function status(now = Date.now()) {
 }
 
 const handler = (req, res) => {
-    const url = new URL(req.url, 'http://hub');
+    const url = new URL(req.url, 'https://hub'); // a base to read the path and query with; nothing is fetched
     res.setHeader('X-Content-Type-Options', 'nosniff');
     if (url.pathname === '/health') {
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

@@ -81,8 +81,8 @@ final class RadianceIdOutboxTest extends TestCase
         foreach ([[1, 'super', 'x'], [2, 'olivia', 'olivia-pw'], [3, 'carla', 'carla-pw'], [4, \Radiance\AccessKey::username('a1a1a1a1a1a1a1a1'), ''], [5, 'nopass', '']] as [$id, $user, $password]) {
             $db->insert('people', ['person_id' => $id] + self::person(ucfirst($user), 'Test'));
             $hash = match (true) {
-                $id === 1 => \Radiance\Support::NO_PASSWORD,
-                $id === 4 => \Radiance\AccessKey::NO_PASSWORD,
+                $id === 1 => \Radiance\Support::UNUSABLE_HASH,
+                $id === 4 => \Radiance\AccessKey::UNUSABLE_HASH,
                 $password === '' => '',
                 default => password_hash($password, PASSWORD_BCRYPT, ['cost' => 4]),
             };

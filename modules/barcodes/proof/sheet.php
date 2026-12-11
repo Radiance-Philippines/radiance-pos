@@ -18,7 +18,8 @@ require APPPATH . 'helpers/locale_helper.php';
 require BASEPATH . 'helpers/text_helper.php';
 require APPPATH . 'libraries/Barcode_lib.php';
 
-$db = new mysqli('localhost', 'root', '', $database, 0, $socket);
+// the reference app's local MySQL (a developer's machine): its password from the environment, none by default
+$db = new mysqli('localhost', getenv('RPOS_PROOF_DB_USER') ?: 'root', (string) getenv('RPOS_PROOF_DB_PASSWORD'), $database, 0, $socket);
 $db->set_charset('utf8mb4');
 // the reference database's table prefix: its table ending in app_config, minus that ending
 $prefix = (string) substr((string) ($db->query("SHOW TABLES LIKE '%app\\_config'")->fetch_row()[0] ?? 'app_config'), 0, -strlen('app_config'));

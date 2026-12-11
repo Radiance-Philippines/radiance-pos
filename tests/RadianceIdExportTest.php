@@ -59,7 +59,7 @@ final class RadianceIdExportTest extends TestCase
             [5, 'Wrapped', 'Timer', '', 'wrapped', password_hash(md5('wrapped-pass'), PASSWORD_BCRYPT, ['cost' => 4]), 0, 3],
             [6, 'Gone', 'Away', '', 'gone', password_hash('gone-pass', PASSWORD_BCRYPT, ['cost' => 4]), 1, 2],
             [7, 'No', 'Password', '', 'nopass', '', 0, 2],
-            [8, 'Front', 'Desk', '', \Radiance\AccessKey::username('a1a1a1a1a1a1a1a1'), \Radiance\AccessKey::NO_PASSWORD, 0, 2],
+            [8, 'Front', 'Desk', '', \Radiance\AccessKey::username('a1a1a1a1a1a1a1a1'), \Radiance\AccessKey::UNUSABLE_HASH, 0, 2],
         ] as [$id, $first, $last, $email, $username, $hash, $deleted, $version]) {
             $person->execute([$id, $first, $last, $email]);
             $employee->execute([$username, $hash, $id, $deleted, $version]);

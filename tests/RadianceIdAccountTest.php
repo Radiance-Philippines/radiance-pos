@@ -34,7 +34,7 @@ final class RadianceIdAccountTest extends IamP3Case
     private function assertNoHashInEmployees(Db $db): void
     {
         $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM {employees} WHERE password NOT IN (:m, :s, :k)',
-            ['m' => RadianceIdCache::MARKER, 's' => \Radiance\Support::NO_PASSWORD, 'k' => \Radiance\AccessKey::NO_PASSWORD]), 'no hash in employees after any change');
+            ['m' => RadianceIdCache::MARKER, 's' => \Radiance\Support::UNUSABLE_HASH, 'k' => \Radiance\AccessKey::UNUSABLE_HASH]), 'no hash in employees after any change');
     }
 
     public function test_a_new_employee_is_made_in_radiance_id_first_then_here_with_the_marker_and_the_entry_in_the_cache(): void

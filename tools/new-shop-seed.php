@@ -17,7 +17,7 @@ declare(strict_types=1);
  * - notices and notice_persons: the install's 2024 "Radiance POS: Update Version 3.4.3" notice (owner, 2026-10-25:
  *   "leave it out on new shops.", #63), and their counters, so a new shop's first notice is number 1.
  * - app_config keys nothing reads any more (RPOS_SEED_DROP_CONFIG, #393; migration 0077 removes them from running shops).
- * Changed: super's password is core/Support::NO_PASSWORD, not the install's hash (#124: Radiance support signs in from
+ * Changed: super's password is core/Support::UNUSABLE_HASH, not the install's hash (#124: Radiance support signs in from
  * admin.radianceph.com, never with a password; owner, 2026-10-26: "super seperate account from their db").
  */
 
@@ -80,7 +80,7 @@ function rpos_seed_sql(PDO $db, string $source): string
                 $row['value'] = '';
             }
             if ($table === 'employees' && \Radiance\Support::is_name((string) $row['username'])) {
-                $row['password'] = \Radiance\Support::NO_PASSWORD;
+                $row['password'] = \Radiance\Support::UNUSABLE_HASH;
             } elseif ($table === 'employees' && (int) $row['person_id'] === 2) {
                 // the admin's password is always the one tools/new-shop.php is given: the seed carries no hash anyone could know
                 $row['password'] = RPOS_SEED_ADMIN_LOCKED;
