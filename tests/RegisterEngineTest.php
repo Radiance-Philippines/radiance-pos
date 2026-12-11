@@ -3,6 +3,7 @@ use PHPUnit\Framework\TestCase;
 use Radiance\Pos\MemoryStore;
 use Radiance\Pos\Num;
 use Radiance\Pos\Register;
+use Radiance\Pos\SaveRows;
 use Radiance\Pos\Tax;
 use Radiance\Pos\Shop;
 
@@ -206,6 +207,20 @@ final class RegisterEngineTest extends TestCase
         $this->assertSame([], $this->store->rows('sales_payments'));
     }
 
+    /** Aikido: a deleted customer is not chosen, so its discount and its points are not used */
+    public function test_a_deleted_customer_is_not_chosen(): void
+    {
+        $this->store->update('customers', ['person_id' => 101], ['deleted' => 1]);
+        $register = $this->register();
+        $register->add('1');
+        $page = $register->select_customer('101');
+        $this->assertSame('112', $page['total']->text(), 'no 20% discount');
+        $register->select_customer('102');
+        $this->store->update('customers', ['person_id' => 102], ['points' => 500, 'deleted' => 1]);
+        $page = $register->add_payment('Reward Points', '112');
+        $this->assertSame([], $page['payments'], 'no points from a customer deleted since');
+    }
+
     public function test_a_buyer_withholds_part_of_the_amount_due_and_never_more(): void
     {
         // #84: a 1% creditable withholding tax on 300.00 (RR 6-2026 "Less: Withholding Tax"), the rest in cash
@@ -254,6 +269,21 @@ final class RegisterEngineTest extends TestCase
         $register->unsuspend(1);
         $register->complete();
         $this->assertSame(38800, $this->store->rows('giftcards')[0]['value']);
+    }
+
+    /** Aikido: a suspended sale saved again and refused keeps what it held (its old detail goes in the same transaction) */
+    public function test_a_suspended_sale_saved_again_and_refused_keeps_its_detail(): void
+    {
+        $register = $this->register();
+        $register->add('1');
+        $register->add_payment('Gift Card', '1001');
+        $register->suspend();
+        $register->unsuspend(1);
+        $this->store->delete('giftcards', ['giftcard_number' => '1001']);
+        $this->assertNull($register->complete(), 'the card is gone: the sale is not saved');
+        $this->assertCount(1, $this->store->rows('sales_items', ['sale_id' => 1]));
+        $this->assertCount(1, $this->store->rows('sales_payments', ['sale_id' => 1]));
+        $this->assertSame(SaveRows::SUSPENDED, (int) $this->store->rows('sales', ['sale_id' => 1])[0]['sale_status']);
     }
 
     public function test_tax_group_keys(): void

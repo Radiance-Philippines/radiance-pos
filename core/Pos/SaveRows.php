@@ -70,14 +70,6 @@ final class SaveRows
      */
     public function save(int $sale_id, int $status, array $lines, int $customer_id, int $employee_id, string $comment, ?string $invoice_number, ?string $work_order_number, ?string $quote_number, int $sale_type, array $payments, array $taxes): int
     {
-        if ($sale_id !== -1) {
-            // only a suspended sale (a quote, an open work order) is saved again: a completed or voided one never (#97)
-            $stored = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
-            if ($stored === null || (int) $stored['sale_status'] !== self::SUSPENDED) {
-                return -1;
-            }
-            $this->clear_suspended_sale_detail($sale_id);
-        }
         if (count($lines) === 0) {
             return -1;
         }
@@ -96,6 +88,15 @@ final class SaveRows
         ];
         try {
             return $this->store->transaction(function () use ($sale_id, $sale, $status, $lines, $customer_id, $employee_id, $payments, $taxes, $customer) {
+                if ($sale_id !== -1) {
+                    // only a suspended sale (a quote, an open work order) is saved again: a completed or voided one
+                    // never (#97). Its old detail goes in this same transaction (Aikido): a save that fails keeps it
+                    $stored = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
+                    if ($stored === null || (int) $stored['sale_status'] !== self::SUSPENDED) {
+                        return -1;
+                    }
+                    $this->clear_suspended_sale_detail($sale_id);
+                }
                 if ($sale_id === -1) {
                     $sale_id = $this->store->insert('sales', $sale);
                 } else {
@@ -265,31 +266,41 @@ final class SaveRows
     public function clear_suspended_sale_detail(int $sale_id): void
     {
         $this->store->transaction(function () use ($sale_id) {
-            foreach ($this->store->rows('sales_payments', ['sale_id' => $sale_id]) as $stored) {
-                if (str_contains((string) $stored['payment_type'], Payment::GIFT_CARD)) {
-                    $card = explode(':', (string) $stored['payment_type']);
-                    if (isset($card[1])) {
-                        $row = $this->store->giftcard($card[1]);
-                        $value = $row === null ? Num::zero() : Schema::num('giftcards', 'value', $row['value']);
-                        $this->store->update('giftcards', ['giftcard_number' => $card[1]], ['value' => $value->add(Schema::num('sales_payments', 'payment_amount', $stored['payment_amount']))]);
-                    }
-                }
-            }
-            $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
-            $earned = Num::zero();
-            $used = Num::zero();
-            foreach ($this->store->rows('sales_reward_points', ['sale_id' => $sale_id]) as $row) {
-                $earned = $earned->add($row['earned']);
-                $used = $used->add($row['used']);
-            }
-            if ($sale !== null && !empty($sale['customer_id']) && (!$earned->is_zero() || !$used->is_zero())) {
-                $points = $this->points((int) $sale['customer_id']);
-                $this->store->update('customers', ['person_id' => (int) $sale['customer_id']], ['points' => $points->sub($earned)->add($used)]);
-            }
+            $this->give_back_stored_value($sale_id);
             foreach (['sales_reward_points', 'sales_payments', 'sales_items_taxes', 'sales_items', 'sales_taxes'] as $table) {
                 $this->store->delete($table, ['sale_id' => $sale_id]);
             }
         });
+    }
+
+    /**
+     * What a sale's stored payments took from gift cards, and what its points did to the customer (spent, earned),
+     * given back: a sale saved again (behaviour 18). The sale's own rows stay; the caller runs it once, inside its
+     * transaction.
+     */
+    private function give_back_stored_value(int $sale_id): void
+    {
+        foreach ($this->store->rows('sales_payments', ['sale_id' => $sale_id]) as $stored) {
+            if (str_contains((string) $stored['payment_type'], Payment::GIFT_CARD)) {
+                $card = explode(':', (string) $stored['payment_type']);
+                if (isset($card[1])) {
+                    $row = $this->store->giftcard($card[1]);
+                    $value = $row === null ? Num::zero() : Schema::num('giftcards', 'value', $row['value']);
+                    $this->store->update('giftcards', ['giftcard_number' => $card[1]], ['value' => $value->add(Schema::num('sales_payments', 'payment_amount', $stored['payment_amount']))]);
+                }
+            }
+        }
+        $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
+        $earned = Num::zero();
+        $used = Num::zero();
+        foreach ($this->store->rows('sales_reward_points', ['sale_id' => $sale_id]) as $row) {
+            $earned = $earned->add($row['earned']);
+            $used = $used->add($row['used']);
+        }
+        if ($sale !== null && !empty($sale['customer_id']) && (!$earned->is_zero() || !$used->is_zero())) {
+            $points = $this->points((int) $sale['customer_id']);
+            $this->store->update('customers', ['person_id' => (int) $sale['customer_id']], ['points' => $points->sub($earned)->add($used)]);
+        }
     }
 
     /**

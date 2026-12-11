@@ -128,7 +128,7 @@ final class Register
     public function select_customer(string $customer_id): array
     {
         $this->boot();
-        $customer = $this->store->customer($customer_id);
+        $customer = $this->active_customer($customer_id);
         if ($customer !== null) {
             if ((int) $customer_id !== $this->customer_id) {
                 $this->forget_buyer();
@@ -141,6 +141,14 @@ final class Register
         }
 
         return $this->reload();
+    }
+
+    /** A customer the register may choose or charge points to: one still on the books (Aikido: a deleted one never) */
+    private function active_customer(int|string|null $customer_id): ?array
+    {
+        $customer = $this->store->customer($customer_id);
+
+        return $customer === null || (int) ($customer['deleted'] ?? 0) === 1 ? null : $customer;
     }
 
     public function change_mode(string $mode): array
@@ -528,7 +536,7 @@ final class Register
                 $this->payments->add($type, $due->cmp($value) <= 0 ? $due : $value, 0, $due->cmp($value) > 0 || !$due->is_zero());
             }
         } elseif ($payment_type === Payment::REWARDS) {
-            $customer = $this->store->customer($this->get_customer());
+            $customer = $this->active_customer($this->get_customer());
             if ($customer !== null && !empty($customer['package_id'])) {
                 $points = $customer['points'] === null ? Num::zero() : Num::int((int) $customer['points']);
                 $current = $this->payments->get($payment_type)?->payment_amount ?? Num::zero();
