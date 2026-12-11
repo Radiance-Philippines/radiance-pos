@@ -20,10 +20,10 @@ namespace Radiance\Sync;
  */
 final class Ids
 {
-    /** @var array<int, array{0: bool, 1: int}> per connection: the sync is on, and this file's node */
-    private static array $enabled = [];
-    /** @var array<string, string|null> "<connection>:<table>" => its AUTOINCREMENT key column, null none */
-    private static array $keys = [];
+    /** @var \WeakMap<\PDO, array{0: bool, 1: int}>|null per connection: the sync is on, and this file's node (a WeakMap: a freed PDO's object id is reused, so an id key could answer for another file) */
+    private static ?\WeakMap $enabled = null;
+    /** @var \WeakMap<\PDO, array<string, string|null>>|null per connection, table => its AUTOINCREMENT key column, null none */
+    private static ?\WeakMap $keys = null;
 
     /**
      * The column the server gives an id to in this INSERT, or null (sync off, not a synced AUTOINCREMENT table, or the
@@ -37,11 +37,13 @@ final class Ids
             return null;
         }
         $pdo = $db->pdo();
-        $key = spl_object_id($pdo) . ':' . $table;
-        if (!array_key_exists($key, self::$keys)) {
-            self::$keys[$key] = self::autoincrement_key($pdo, trim(\Db::table($table), '`'));
+        self::$keys ??= new \WeakMap();
+        $known = self::$keys[$pdo] ?? [];
+        if (!array_key_exists($table, $known)) {
+            $known[$table] = self::autoincrement_key($pdo, trim(\Db::table($table), '`'));
+            self::$keys[$pdo] = $known;
         }
-        $column = self::$keys[$key];
+        $column = $known[$table];
         if ($column === null || (array_key_exists($column, $row) && $row[$column] !== null)) {
             return null;
         }
@@ -118,7 +120,8 @@ final class Ids
     private static function self(object $db): array
     {
         $pdo = $db->pdo();
-        $key = spl_object_id($pdo);
+        self::$enabled ??= new \WeakMap();
+        $key = $pdo;
         if (!isset(self::$enabled[$key])) {
             try {
                 $row = $pdo->query('SELECT enabled, node FROM ' . \Db::table('rpos_sync_self') . ' WHERE id = 1')->fetch(\PDO::FETCH_NUM);
@@ -140,8 +143,8 @@ final class Ids
     /** The sync was turned on (the first pairing) or a test changed it: read it again */
     public static function forget(): void
     {
-        self::$enabled = [];
-        self::$keys = [];
+        self::$enabled = null;
+        self::$keys = null;
     }
 
     /** The table's one-column INTEGER PRIMARY KEY AUTOINCREMENT, or null */

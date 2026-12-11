@@ -22,8 +22,8 @@ final class Bir_days
     /** A sale's or void's time as the app writes it (Y-m-d H:i:s) */
     public const TIME_GLOB = '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]';
 
-    /** @var array<int, bool> */
-    private static array $ready = [];
+    /** @var \WeakMap<\PDO, bool>|null per connection (a WeakMap: a freed PDO's object id is reused, so an id key could answer for another file) */
+    private static ?\WeakMap $ready = null;
 
     /** @param object $db modules/db Db */
     public function __construct(private object $db, private Bir_sales $sales, private string $today)
@@ -33,7 +33,8 @@ final class Bir_days
     /** The file has migrations/0020's tables */
     public static function ready(object $db): bool
     {
-        $key = spl_object_id($db->pdo());
+        self::$ready ??= new \WeakMap();
+        $key = $db->pdo();
         if (!isset(self::$ready[$key])) {
             self::$ready[$key] = $db->driver() === 'sqlite'
                 && (int) $db->value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN (:a, :b, :c)",

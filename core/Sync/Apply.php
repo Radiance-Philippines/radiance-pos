@@ -16,8 +16,8 @@ namespace Radiance\Sync;
  */
 final class Apply
 {
-    /** @var array<string, array{columns: list<string>, pk: list<string>}> */
-    private static array $tables = [];
+    /** @var \WeakMap<\PDO, array<string, array{columns: list<string>, pk: list<string>}>>|null per connection, by table (a WeakMap: a freed PDO's object id is reused, so an id key could answer for another file) */
+    private static ?\WeakMap $tables = null;
 
     /** How many of this file's own log entries of a row are read back to find a column's latest change */
     private const HISTORY = 500;
@@ -166,8 +166,9 @@ final class Apply
     public static function shape(object $db, string $table): array
     {
         $real = trim(\Db::table($table), '`');
-        $cache = spl_object_id($db->pdo()) . ':' . $real;
-        if (!isset(self::$tables[$cache])) {
+        self::$tables ??= new \WeakMap();
+        $pdo = $db->pdo();
+        if (!isset(self::$tables[$pdo][$real])) {
             $columns = [];
             $pk = [];
             foreach ($db->select('PRAGMA table_info(`' . $real . '`)') as $c) {
@@ -180,10 +181,12 @@ final class Apply
                 throw new Refused('table', $table);
             }
             ksort($pk);
-            self::$tables[$cache] = ['columns' => $columns, 'pk' => $pk === [] ? $columns : array_values($pk)];
+            $shapes = self::$tables[$pdo] ?? [];
+            $shapes[$real] = ['columns' => $columns, 'pk' => $pk === [] ? $columns : array_values($pk)];
+            self::$tables[$pdo] = $shapes;
         }
 
-        return self::$tables[$cache];
+        return self::$tables[$pdo][$real];
     }
 
     /** @param array<string, mixed> $key */

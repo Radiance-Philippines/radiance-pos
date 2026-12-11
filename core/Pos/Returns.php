@@ -45,13 +45,14 @@ final class Returns
      */
     public const PUSH_KIND = 'sale_voided';
 
-    /** @var array<int, bool> per connection: the shop file has migration 0054 */
-    private static array $ready = [];
+    /** @var \WeakMap<\PDO, bool>|null per connection: the shop file has migration 0054 (a WeakMap: a freed PDO's object id is reused, so an id key could answer for another file) */
+    private static ?\WeakMap $ready = null;
 
     /** Whether this shop file keeps the returns' receipts and reasons (migration 0054) */
     public static function ready(object $db): bool
     {
-        $key = spl_object_id($db->pdo());
+        self::$ready ??= new \WeakMap();
+        $key = $db->pdo();
         if (!isset(self::$ready[$key])) {
             self::$ready[$key] = $db->driver() === 'sqlite'
                 && $db->value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :n", ['n' => trim(\Db::table('rpos_sale_returns'), '`')]) !== null;
