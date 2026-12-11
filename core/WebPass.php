@@ -51,7 +51,11 @@ final class WebPass
             return null;
         }
         $hash = hash('sha256', $token);
-        if ($db->exec('UPDATE {rpos_web_passes} SET used_at = :now WHERE token_hash = :h AND used_at IS NULL AND expires_at >= :now', ['now' => $now, 'h' => $hash]) !== 1) {
+        // only while its device is still paired and its person still signed in on it (Aikido: a pass outlived the unpairing)
+        if ($db->exec('UPDATE {rpos_web_passes} SET used_at = :now WHERE token_hash = :h AND used_at IS NULL AND expires_at >= :now
+                AND EXISTS (SELECT 1 FROM {rpos_devices} d WHERE d.device_id = {rpos_web_passes}.device_id AND d.revoked_at IS NULL)
+                AND EXISTS (SELECT 1 FROM {rpos_device_people} p WHERE p.device_id = {rpos_web_passes}.device_id
+                    AND p.person_id = {rpos_web_passes}.person_id AND p.revoked_at IS NULL)', ['now' => $now, 'h' => $hash]) !== 1) {
             return null;
         }
         $row = $db->row('SELECT person_id, device_id, page FROM {rpos_web_passes} WHERE token_hash = :h', ['h' => $hash]);

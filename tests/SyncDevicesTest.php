@@ -32,6 +32,23 @@ final class SyncDevicesTest extends TestCase
         }
     }
 
+    public function test_a_web_pass_is_taken_only_while_its_device_is_paired(): void
+    {
+        // the pass table as migration 0047 makes it
+        $sql = (string) file_get_contents(__DIR__ . '/../migrations/0047_web_passes.sql');
+        $this->db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', $sql));
+        $now = 1793836800;
+        $this->db->exec("INSERT INTO {rpos_devices} (device_id, public_key, unlock_key, paired_at) VALUES (1, 'k', 'u', '2026-11-08 10:00:00')");
+        Devices::mint_token($this->db, 1, 3, $now);
+        $pass = \Radiance\WebPass::make($this->db, 3, 1, 'home', $now);
+        $this->assertSame(['person_id' => 3, 'device_id' => 1, 'page' => 'home'], \Radiance\WebPass::take($this->db, $pass, $now + 5));
+        $this->assertNull(\Radiance\WebPass::take($this->db, $pass, $now + 6), 'once');
+        // unpaired before it is used: the pass is good for nothing (Aikido: Improper Authentication)
+        $later = \Radiance\WebPass::make($this->db, 3, 1, 'home', $now + 10);
+        Devices::revoke($this->db, 1, 1, new DateTimeImmutable('@' . ($now + 11)));
+        $this->assertNull(\Radiance\WebPass::take($this->db, $later, $now + 12));
+    }
+
     public function test_a_pairing_code_is_typed_easily_and_kept_hashed(): void
     {
         $code = Devices::make_code($this->db, 2, new DateTimeImmutable('2026-11-08 10:00:00'));
