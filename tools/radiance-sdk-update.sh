@@ -7,7 +7,7 @@ tag="${1:?usage: $0 <tag, e.g. v0.2.0>}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-git clone -q --depth 1 --branch "$tag" https://github.com/Radiance-Philippines/radiance-sdk.git "$tmp/sdk"
+git -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" https://github.com/Radiance-Philippines/radiance-sdk.git "$tmp/sdk"
 dest="$root/core/lib/radiance-sdk"
 rm -rf "$dest/src"
 cp -r "$tmp/sdk/php/src" "$dest/src"
