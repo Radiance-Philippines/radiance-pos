@@ -144,7 +144,9 @@ final class SyncReviewTest extends TestCase
 
         // the token must be good now, on the server's clock (the re-review of 2026-11-08), and when the entry was made:
         // an entry made while it was good is taken while it still is; once it ran out, the person signs in online again
-        $this->db->exec('UPDATE {rpos_device_people} SET expires_at = :e WHERE person_id = 3', ['e' => $now + 3600]);
+        $this->db->exec('UPDATE {rpos_device_people} SET issued_at = :i, expires_at = :e WHERE person_id = 3', ['i' => $now - 86400, 'e' => $now + 3600]);
+        // Aikido: never dated before the person signed in here (a token minted now cannot write last year's sales)
+        $this->assertSame('person', $made(['tbl' => 'sales', 'hlc' => ($now - 2 * 86400) * 1000000], [3 => $token]), 'an entry dated before the sign-in');
         $this->assertSame('not refused', $made(['tbl' => 'sales', 'hlc' => ($now - 7200) * 1000000], [3 => $token]));
         $this->assertSame('person', $made(['tbl' => 'sales', 'hlc' => ($now + 7200) * 1000000], [3 => $token]), 'an entry dated after the token ran out');
         $this->db->exec('UPDATE {rpos_device_people} SET expires_at = :e WHERE person_id = 3', ['e' => $now - 3600]);
@@ -156,6 +158,10 @@ final class SyncReviewTest extends TestCase
         $this->assertNotSame($token, $again);
         $this->assertFalse(Devices::token_ok($this->db, 1, 3, $token, $now - 7200), 'the token before is gone');
         $this->assertTrue(Devices::token_ok($this->db, 1, 3, $again, $now));
+        $this->assertTrue(Devices::token_ok($this->db, 1, 3, $again, $now - 7200), 'what the device made offline under the token before is still theirs');
+        $this->db->exec('UPDATE {rpos_device_people} SET revoked_at = :r WHERE person_id = 3', ['r' => $now]);
+        [$again] = Devices::mint_token($this->db, 1, 3, $now);
+        $this->assertFalse(Devices::token_ok($this->db, 1, 3, $again, $now - 7200), 'after a revoked token, from the new sign-in only');
         // an employee deleted, a device unpaired: no more
         $this->db->exec('UPDATE {employees} SET deleted = 1 WHERE person_id = 3');
         $this->assertFalse(Devices::token_ok($this->db, 1, 3, $again, $now));
