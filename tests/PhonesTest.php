@@ -159,6 +159,26 @@ final class PhonesTest extends TestCase
         $this->assertNull(Phones::of($this->db, $this->carla()));
     }
 
+    /** Aikido: a Radiance ID ban ends the phone's API too, while the ban list counts */
+    public function test_a_person_banned_in_radiance_id_is_refused_on_their_phone(): void
+    {
+        [$r, $key] = $this->linked();
+        $now = 1793430000;
+        $h = fn (int $t): array => ['phone' => (string) $r['phone_id'], 'time' => (string) $t, 'sig' => self::sign($key, 'GET', '/pgt/api/v1/me', $t, '')];
+        $this->db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', 'CREATE TABLE "rpos_iam_banned" ("person_id" INTEGER PRIMARY KEY, "since" INTEGER NOT NULL, "how" TEXT NOT NULL)'));
+        $this->db->pdo()->exec("INSERT INTO shop_rpos_iam_banned VALUES (" . $this->carla() . ", 1, 'list')");
+        \Radiance\RadianceIdBans::forget();
+        $env = $GLOBALS['rpos_env'] ?? null;
+        try {
+            $this->assertTrue(Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '', $h($now), $now)['ok'], 'the list does not count while Radiance ID is off');
+            $GLOBALS['rpos_env'] = ['RADIANCE_ID' => 'decide'] + ($env ?? []);
+            $this->assertSame('unlinked', Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '', $h($now + 1), $now)['error']);
+        } finally {
+            $GLOBALS['rpos_env'] = $env;
+            \Radiance\RadianceIdBans::forget();
+        }
+    }
+
     public function test_a_waiting_phone_is_approved_or_rejected_by_someone_else_and_the_approved_one_stays_meanwhile(): void
     {
         [$first] = $this->linked();

@@ -200,7 +200,8 @@ final class Phones
     }
 
     /**
-     * A signed request: the phone's row (not revoked, with its person still an employee), or the reason it is refused
+     * A signed request: the phone's row (not revoked, with its person still an employee and not banned in Radiance ID:
+     * Aikido, a ban ends the phone's API as it ends the person's sign-ins), or the reason it is refused
      * @return array{ok: bool, error?: string, phone?: array<string, mixed>}
      */
     public static function verify(object $db, string $method, string $uri, string $body, array $headers, int $now): array
@@ -215,7 +216,8 @@ final class Phones
             return ['ok' => false, 'error' => 'clock'];
         }
         $phone = $db->row('SELECT p.*, e.deleted FROM {rpos_phones} p JOIN {employees} e ON e.person_id = p.person_id WHERE p.phone_id = :id', ['id' => $phone_id]);
-        if ($phone === null || $phone['revoked_at'] !== null || (int) $phone['deleted'] !== 0 || AccessKey::is($db, (int) $phone['person_id'])) {
+        if ($phone === null || $phone['revoked_at'] !== null || (int) $phone['deleted'] !== 0 || AccessKey::is($db, (int) $phone['person_id'])
+            || RadianceIdBans::has($db, (int) $phone['person_id'])) {
             return ['ok' => false, 'error' => 'unlinked'];
         }
         $key = openssl_pkey_get_public((string) $phone['public_key']);
