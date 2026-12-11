@@ -369,7 +369,8 @@ final class RadianceIdDecideTest extends TestCase
             $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'Carla', 'carla-new'));
         }
         $this->assertCount(RadianceIdDecide::MISMATCH_LIMIT, $this->checks());
-        // the sixth: Radiance ID is not asked, the shop alone decides, in either direction
+        // the sixth: Radiance ID is not asked about the shop's no; the shop's yes is still asked (a pause would stand),
+        // and Radiance ID's no with the shop's yes lets her in on the shop's record, as the table says
         $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'carla', 'carla-new'));
         $this->assertSame('local fallback (throttled)', Auth::how());
         $this->assertCount(RadianceIdDecide::MISMATCH_LIMIT, $this->checks());

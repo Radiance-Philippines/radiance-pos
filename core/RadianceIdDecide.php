@@ -27,9 +27,9 @@ namespace Radiance;
  *   2026-11-16): the shop's answer, so a mismatch goes as `denied` and the admin counts the wrong try.
  *   The shop's own check ALWAYS runs (one bcrypt), so every disagreement is counted. The shop's record lets in everyone it
  *   lets in today at every row but `paused` (the owner's own action) and the owner's mismatch rule.
- * - Throttle: 5 mismatches for one username in 15 minutes and Radiance ID is not asked about that name for 15 minutes
- *   (the shop's record alone decides, so it can never be a lockout): the loop of a wrong copy at Radiance ID costs one
- *   more request, not a flood. Never permanent.
+ * - Throttle: 5 mismatches for one username in 15 minutes and Radiance ID is not asked about that name's shop-no for 15
+ *   minutes (the shop's no stands, so it can never be a lockout): the loop of a wrong copy at Radiance ID costs one more
+ *   request, not a flood. Never permanent. A shop yes is still asked, so a person Radiance ID paused stays out (Aikido).
  * - Never slower than today when Radiance ID is down: a check waits 3 seconds at most (core/RadianceId TIMEOUTS), and 3
  *   failures in a row skip Radiance ID for 60 seconds. Never a password, a hash or a sealed value in a log, a count, a
  *   file or an exception's message: the password is sealed at once, the log lines hold a name and a few words.
@@ -199,8 +199,10 @@ final class RadianceIdDecide
             // IAM Ban (#368, §API (Ban) 7): a person on the shop's list is refused whatever else is true, unless a signed `yes` lifts it
             $listed = RadianceIdBans::has($db, $person_id);
             $refused = [false, self::HOW_BANNED];
-            if (self::throttled($pdo, $prefix, $username, $now)) {
-                return $listed ? $refused : [$local, 'local fallback (throttled)'];
+            // the throttle spares Radiance ID only the shop's no (what the mismatches are); a shop's yes is still asked, so a
+            // person Radiance ID paused is never let in on the shop's password alone (Aikido: Improper Authentication)
+            if (!$local && self::throttled($pdo, $prefix, $username, $now)) {
+                return $listed ? $refused : [false, 'local fallback (throttled)'];
             }
             $got = self::ask($db, $username, $password, $version, $device, $now);
             if ($got === null) {
