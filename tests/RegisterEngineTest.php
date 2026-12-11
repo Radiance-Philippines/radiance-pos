@@ -220,6 +220,33 @@ final class RegisterEngineTest extends TestCase
         $this->assertSame([], $this->store->rows('sales_payments'));
     }
 
+    /** Aikido: a customer's gift card and points pay only that customer's sale, on the register and as it is saved */
+    public function test_a_customers_gift_card_and_points_go_when_the_customer_changes(): void
+    {
+        $this->store->update('giftcards', ['giftcard_number' => '1001'], ['person_id' => 102]);
+        $this->store->update('customers', ['person_id' => 102], ['points' => 100]);
+        $register = $this->register();
+        $register->select_customer('102');
+        $register->add('2');
+        $register->add_payment('Reward Points', '100');
+        $page = $register->add_payment('Gift Card', '1001');
+        $this->assertCount(2, $page['payments']);
+        $page = $register->select_customer('101');
+        $this->assertSame([], $page['payments'], 'not the new customer\'s card, not its points');
+
+        $register->select_customer('102');
+        $register->add_payment('Gift Card', '1001');
+        $page = $register->remove_customer();
+        $this->assertSame([], $page['payments']);
+
+        $register->select_customer('102');
+        $register->add_payment('Gift Card', '1001');
+        $this->store->update('giftcards', ['giftcard_number' => '1001'], ['person_id' => 101]);
+        $this->assertNull($register->complete(), 'the card given to another customer since');
+        $this->assertSame([], $this->store->rows('sales'));
+        $this->assertSame(50000, $this->store->rows('giftcards')[0]['value']);
+    }
+
     /** Aikido: a deleted customer is not chosen, so its discount and its points are not used */
     public function test_a_deleted_customer_is_not_chosen(): void
     {

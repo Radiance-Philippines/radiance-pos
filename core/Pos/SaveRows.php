@@ -113,9 +113,18 @@ final class SaveRows
                         $number = explode(':', $payment->payment_type)[1] ?? '';
                         $card = $this->store->giftcard($number);
                         $value = $card === null ? Num::zero() : Schema::num('giftcards', 'value', $card['value']);
+                        // Aikido: a card bound to a customer pays only that customer's sale, whoever the register chose since
+                        if ($card === null || ($card['person_id'] !== null && (int) $card['person_id'] !== $customer_id)) {
+                            throw new StoreError('radiance-pos: gift card ' . $number . ' is not the sale customer\'s');
+                        }
                         self::check_stored_value($payment->payment_amount, $value, $refund, 'gift card ' . $number);
                         $this->store->update('giftcards', ['giftcard_number' => $number], ['value' => $value->sub($payment->payment_amount)]);
                     } elseif (str_contains($payment->payment_type, Payment::REWARDS)) {
+                        // Aikido: points are the sale customer's own, a customer still on the books with a rewards package
+                        $holder = $this->store->customer($customer_id);
+                        if ($holder === null || (int) ($holder['deleted'] ?? 0) === 1 || empty($holder['package_id'])) {
+                            throw new StoreError('radiance-pos: customer ' . $customer_id . ' has no points to pay with');
+                        }
                         $points = $this->points($customer_id);
                         self::check_stored_value($payment->payment_amount, $points, $refund, 'points of customer ' . $customer_id);
                         $this->store->update('customers', ['person_id' => $customer_id], ['points' => $points->sub($payment->payment_amount)]);

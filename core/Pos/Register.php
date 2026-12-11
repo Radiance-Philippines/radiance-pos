@@ -133,6 +133,7 @@ final class Register
             if ((int) $customer_id !== $this->customer_id) {
                 $this->forget_buyer();
                 $this->forget_rung();
+                $this->forget_customer_payments();
             }
             $this->customer_id = (int) $customer_id;
             // a special-discount customer's discount goes only on the lines its code covers (#99)
@@ -380,9 +381,7 @@ final class Register
     public function remove_customer(): array
     {
         $this->boot();
-        $this->giftcard_remainder = null;
-        $this->rewards_remainder = null;
-        $this->payments->delete(Payment::REWARDS);
+        $this->forget_customer_payments();
         $this->invoice_number = null;
         $this->quote_number = null;
         $this->customer_id = -1;
@@ -393,6 +392,25 @@ final class Register
     }
 
     /** Another customer: the lines brought back from a saved sale no longer keep that sale's coverage (#99) */
+    /**
+     * Another customer, or none: the points paid and the gift cards bound to the customer before are not this one's
+     * (Aikido: customer-bound tender kept after a customer change); a card anyone may use stays
+     */
+    private function forget_customer_payments(): void
+    {
+        $this->giftcard_remainder = null;
+        $this->rewards_remainder = null;
+        $this->payments->delete(Payment::REWARDS);
+        foreach (array_keys($this->payments->copy()) as $type) {
+            if (str_starts_with($type, Payment::GIFT_CARD . ':')) {
+                $card = $this->store->giftcard(substr($type, strlen(Payment::GIFT_CARD) + 1));
+                if ($card === null || $card['person_id'] !== null) {
+                    $this->payments->delete($type);
+                }
+            }
+        }
+    }
+
     private function forget_rung(): void
     {
         foreach ($this->cart->lines as $line) {
