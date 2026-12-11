@@ -172,13 +172,22 @@ final class GoogleLinks
      * A password set again through Google (the owner's answer, his 4th): the password (8 to 72 bytes, the caller
      * checks), its date, the person's device tokens ended (Passkeys::password_changed), their other web sessions ended
      * (sessions_after = $now: every session marked $now or before ends; the caller marks the one it signs in $now + 1),
-     * in the activity log
+     * in the activity log. Only while the link is still the person's open one, read again inside the write (Aikido: a
+     * reset racing the link's removal); else GoogleLinkGone and nothing written.
+     * @throws GoogleLinkGone
      */
     public static function reset_password(object $db, int $person_id, int $link_id, string $password, int $now): void
     {
+        $still_linked = static function (object $db) use ($person_id, $link_id): void {
+            $link = self::by_id($db, $link_id);
+            if ($link === null || $link['person_id'] !== $person_id) {
+                throw new GoogleLinkGone();
+            }
+        };
         $hash = password_hash($password, PASSWORD_DEFAULT);
         $retired = RadianceIdAccount::active($db);
-        $local = static function (object $db) use ($person_id, $link_id, $now, $hash, $retired): void {
+        $local = static function (object $db) use ($person_id, $link_id, $now, $hash, $retired, $still_linked): void {
+            $still_linked($db);
             $mirrored = RadianceIdOutbox::snapshot($db, $person_id);
             // P3a (#366): a retired shop keeps no hash, the marker stands for it (Radiance ID has the password, written first)
             $db->update('employees', $retired ? RadianceIdAccount::marker() : ['password' => $hash, 'hash_version' => 2], 'person_id = :id AND deleted = 0', ['id' => $person_id]);
@@ -191,6 +200,7 @@ final class GoogleLinks
         };
         if ($retired) {
             // Radiance ID is told first (password_set), then the shop writes (core/RadianceIdAccount); RadianceIdAccountRefused: nothing changed
+            $still_linked($db);
             RadianceIdAccount::change($db, $person_id, ['password' => $hash, 'hash_version' => 2], $now, $person_id, 'web', $local);
 
             return;

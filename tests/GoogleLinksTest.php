@@ -158,4 +158,20 @@ final class GoogleLinksTest extends TestCase
         $this->assertSame(['carla · after a Google sign-in (link ' . $link . ')'], $this->activity('google.password_reset'));
         $this->assertSame([3, 2], GoogleLinks::told_of_reset($this->db, 3), 'she and the owner; never Radiance support');
     }
+
+    /** Aikido: a reset whose link was removed while its form was open sets nothing */
+    public function test_a_password_is_not_set_again_through_a_link_removed_meanwhile(): void
+    {
+        $link = GoogleLinks::link($this->db, 3, 'sub-carla', 'carla.cruz@gmail.com', 'web', '2026-11-10 09:00:00')['link_id'];
+        $before = $this->db->value('SELECT password FROM {employees} WHERE person_id = 3');
+        GoogleLinks::unlink($this->db, 3, 2, 'owner', '2026-11-10 09:05:00');
+        try {
+            GoogleLinks::reset_password($this->db, 3, $link, 'a-new-password-1', time());
+            $this->fail('the password was set');
+        } catch (\Radiance\GoogleLinkGone) {
+        }
+        $this->assertSame($before, $this->db->value('SELECT password FROM {employees} WHERE person_id = 3'));
+        $this->assertNull(GoogleLinks::sessions_after($this->db, 3));
+        $this->assertSame([], $this->activity('google.password_reset'));
+    }
 }
