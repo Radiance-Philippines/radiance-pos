@@ -92,6 +92,27 @@ final class PhonesTest extends TestCase
         $this->assertSame('Pixel 9', Phones::of($this->db, $this->carla())['model']);
     }
 
+    /** Aikido: two requests with one QR at once: the code is claimed under the write lock, the second links nothing */
+    public function test_a_code_used_while_a_link_was_checking_it_links_nothing(): void
+    {
+        $now = new DateTimeImmutable('2026-10-31 10:00:00');
+        $code = Phones::make_link($this->db, $this->carla(), 1, $now);
+        [, $mine] = self::phone_key();
+        [, $theirs] = self::phone_key();
+        $first = null;
+        // the other request links between this one's check of the code and its write
+        $race = function () use ($code, $theirs, $now, &$first): bool {
+            $first = Phones::link($this->db, ['code' => $code, 'public_key' => $theirs], [], $now->modify('+1 minute'));
+
+            return false;
+        };
+        $second = Phones::link($this->db, ['code' => $code, 'public_key' => $mine], [], $now->modify('+1 minute'), null, null, [Phones::PACKAGE], $race);
+        $this->assertTrue($first['ok']);
+        $this->assertSame(['ok' => false, 'error' => 'code_used'], $second);
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_phones}'));
+        $this->assertSame($first['phone_id'], (int) $this->db->value('SELECT used_by_phone FROM {rpos_phone_links}'));
+    }
+
     public function test_one_phone_per_person(): void
     {
         [$first] = $this->linked();
