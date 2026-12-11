@@ -1942,8 +1942,10 @@ final class Bir_page
         $machine = $this->machine($in);
         if ($machine !== null) {
             if ($in['z'] !== null) {
-                // the first print of a closed Z is its own; every later one says REPRINT, with when (Annex F)
-                $reprint = $this->store()->printed($in['z'], $this->now());
+                // the first print of a closed Z is its own; every later one says REPRINT, with when (Annex F). Only a
+                // print this site asked for counts as the first: a link from another site (CSRF) shows it as a REPRINT
+                // and records nothing, so it cannot use up the first print
+                $reprint = self::asked_from_another_site() || $this->store()->printed($in['z'], $this->now());
 
                 return '<div class="rpos-bir-tapes">' . $this->stored_z_tape((array) $this->store()->z($in['z']), $reprint) . '</div>';
             }
@@ -1953,6 +1955,12 @@ final class Bir_page
         $data = $this->z_data($in);
 
         return '<div class="rpos-bir-tapes">' . ($data !== null ? $this->z_tape($in, $data) : $this->empty_state('rpos_bir_no_sales_day')) . '</div>';
+    }
+
+    /** The browser says another site sent this request (Sec-Fetch-Site; a browser without it is taken as this site) */
+    private static function asked_from_another_site(): bool
+    {
+        return in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin', ['cross-site', 'same-site'], true);
     }
 
     private function x_print(array $in): string

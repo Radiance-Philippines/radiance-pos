@@ -92,6 +92,27 @@ final class PhonesTest extends TestCase
         $this->assertSame('Pixel 9', Phones::of($this->db, $this->carla())['model']);
     }
 
+    /** Aikido: two requests with one QR at once: the code is claimed under the write lock, the second links nothing */
+    public function test_a_code_used_while_a_link_was_checking_it_links_nothing(): void
+    {
+        $now = new DateTimeImmutable('2026-10-31 10:00:00');
+        $code = Phones::make_link($this->db, $this->carla(), 1, $now);
+        [, $mine] = self::phone_key();
+        [, $theirs] = self::phone_key();
+        $first = null;
+        // the other request links between this one's check of the code and its write
+        $race = function () use ($code, $theirs, $now, &$first): bool {
+            $first = Phones::link($this->db, ['code' => $code, 'public_key' => $theirs], [], $now->modify('+1 minute'));
+
+            return false;
+        };
+        $second = Phones::link($this->db, ['code' => $code, 'public_key' => $mine], [], $now->modify('+1 minute'), null, null, [Phones::PACKAGE], $race);
+        $this->assertTrue($first['ok']);
+        $this->assertSame(['ok' => false, 'error' => 'code_used'], $second);
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_phones}'));
+        $this->assertSame($first['phone_id'], (int) $this->db->value('SELECT used_by_phone FROM {rpos_phone_links}'));
+    }
+
     public function test_one_phone_per_person(): void
     {
         [$first] = $this->linked();
@@ -136,6 +157,26 @@ final class PhonesTest extends TestCase
         $this->assertTrue(Phones::revoke($this->db, $r['phone_id'], 1, new DateTimeImmutable('now')));
         $this->assertSame('unlinked', Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '', $h($now + 2), $now)['error']);
         $this->assertNull(Phones::of($this->db, $this->carla()));
+    }
+
+    /** Aikido: a Radiance ID ban ends the phone's API too, while the ban list counts */
+    public function test_a_person_banned_in_radiance_id_is_refused_on_their_phone(): void
+    {
+        [$r, $key] = $this->linked();
+        $now = 1793430000;
+        $h = fn (int $t): array => ['phone' => (string) $r['phone_id'], 'time' => (string) $t, 'sig' => self::sign($key, 'GET', '/pgt/api/v1/me', $t, '')];
+        $this->db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', 'CREATE TABLE "rpos_iam_banned" ("person_id" INTEGER PRIMARY KEY, "since" INTEGER NOT NULL, "how" TEXT NOT NULL)'));
+        $this->db->pdo()->exec("INSERT INTO shop_rpos_iam_banned VALUES (" . $this->carla() . ", 1, 'list')");
+        \Radiance\RadianceIdBans::forget();
+        $env = $GLOBALS['rpos_env'] ?? null;
+        try {
+            $this->assertTrue(Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '', $h($now), $now)['ok'], 'the list does not count while Radiance ID is off');
+            $GLOBALS['rpos_env'] = ['RADIANCE_ID' => 'decide'] + ($env ?? []);
+            $this->assertSame('unlinked', Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '', $h($now + 1), $now)['error']);
+        } finally {
+            $GLOBALS['rpos_env'] = $env;
+            \Radiance\RadianceIdBans::forget();
+        }
     }
 
     public function test_a_waiting_phone_is_approved_or_rejected_by_someone_else_and_the_approved_one_stays_meanwhile(): void

@@ -144,7 +144,9 @@ final class SyncReviewTest extends TestCase
 
         // the token must be good now, on the server's clock (the re-review of 2026-11-08), and when the entry was made:
         // an entry made while it was good is taken while it still is; once it ran out, the person signs in online again
-        $this->db->exec('UPDATE {rpos_device_people} SET expires_at = :e WHERE person_id = 3', ['e' => $now + 3600]);
+        $this->db->exec('UPDATE {rpos_device_people} SET issued_at = :i, expires_at = :e WHERE person_id = 3', ['i' => $now - 86400, 'e' => $now + 3600]);
+        // Aikido: never dated before the person signed in here (a token minted now cannot write last year's sales)
+        $this->assertSame('person', $made(['tbl' => 'sales', 'hlc' => ($now - 2 * 86400) * 1000000], [3 => $token]), 'an entry dated before the sign-in');
         $this->assertSame('not refused', $made(['tbl' => 'sales', 'hlc' => ($now - 7200) * 1000000], [3 => $token]));
         $this->assertSame('person', $made(['tbl' => 'sales', 'hlc' => ($now + 7200) * 1000000], [3 => $token]), 'an entry dated after the token ran out');
         $this->db->exec('UPDATE {rpos_device_people} SET expires_at = :e WHERE person_id = 3', ['e' => $now - 3600]);
@@ -156,12 +158,43 @@ final class SyncReviewTest extends TestCase
         $this->assertNotSame($token, $again);
         $this->assertFalse(Devices::token_ok($this->db, 1, 3, $token, $now - 7200), 'the token before is gone');
         $this->assertTrue(Devices::token_ok($this->db, 1, 3, $again, $now));
+        $this->assertTrue(Devices::token_ok($this->db, 1, 3, $again, $now - 7200), 'what the device made offline under the token before is still theirs');
+        $this->db->exec('UPDATE {rpos_device_people} SET revoked_at = :r WHERE person_id = 3', ['r' => $now]);
+        [$again] = Devices::mint_token($this->db, 1, 3, $now);
+        $this->assertFalse(Devices::token_ok($this->db, 1, 3, $again, $now - 7200), 'after a revoked token, from the new sign-in only');
         // an employee deleted, a device unpaired: no more
         $this->db->exec('UPDATE {employees} SET deleted = 1 WHERE person_id = 3');
         $this->assertFalse(Devices::token_ok($this->db, 1, 3, $again, $now));
         $this->db->exec('UPDATE {employees} SET deleted = 0 WHERE person_id = 3');
         Devices::revoke($this->db, 1, 1, new DateTimeImmutable('@' . $now));
         $this->assertFalse(Devices::token_ok($this->db, 1, 3, $again, $now), 'an unpaired device\'s tokens go with it');
+    }
+
+    /** Aikido: a device writes notices and the activity log only as a change writes them beside it */
+    public function test_notices_and_the_activity_log_only_as_a_change_writes_them(): void
+    {
+        $now = time();
+        [$carla] = Devices::mint_token($this->db, 1, 3, $now);
+        [$olivia] = Devices::mint_token($this->db, 1, 1, $now);
+        $grants = [];
+        $made = fn (array $op, array $people = []) => $this->refused(function () use ($op, $people, $carla, &$grants): void {
+            Push::made_by($this->db, 1, $this->op($op), $people + [3 => $carla], $grants);
+        });
+        $notice = fn (array $fields): string => json_encode($fields + ['notice_id' => 10000000001, 'title' => 'BIOGESIC', 'message' => 'Received', 'stock_location' => 1]);
+        $this->assertSame('not refused', $made(['tbl' => 'notices', 'op' => 'I', 'data' => $notice(['category' => 'UPDATE'])]), 'a receiving\'s notice');
+        $this->assertSame('not refused', $made(['tbl' => 'notices', 'op' => 'I', 'data' => $notice(['category' => 'UPDATE', 'author_id' => 3])]), 'an item\'s, by its person');
+        $this->assertSame('not refused', $made(['tbl' => 'notice_persons', 'op' => 'I', 'data' => '{"notice_id":10000000001,"person_id":1}']));
+        $this->assertSame('system_only', $made(['tbl' => 'notices', 'op' => 'I', 'data' => $notice(['category' => 'SYSTEM'])]));
+        $this->assertSame('system_only', $made(['tbl' => 'notices', 'op' => 'I', 'data' => $notice(['category' => 'UPDATE', 'author_id' => 1])]), 'under another\'s name');
+        $this->assertSame('system_only', $made(['tbl' => 'notices', 'op' => 'D', 'pk' => '[1]']));
+        $this->assertSame('system_only', $made(['tbl' => 'notices', 'op' => 'U', 'pk' => '[1]', 'cols' => 'title', 'data' => '{"title":"x"}']));
+        $this->assertSame('system_only', $made(['tbl' => 'notices', 'op' => 'U', 'pk' => '[1]', 'cols' => 'isAcknowledged,acknowledged_by', 'data' => '{"isAcknowledged":1,"acknowledged_by":3}']), 'no notices grant');
+        $this->assertSame('system_only', $made(['tbl' => 'notice_persons', 'op' => 'D', 'pk' => '[1,1]']));
+        // the activity log: nobody, the entry's person, or another who signed this push
+        $this->assertSame('not refused', $made(['tbl' => 'rpos_activity', 'op' => 'I', 'data' => '{"person_id":3,"action":"sale.completed"}']));
+        $this->assertSame('not refused', $made(['tbl' => 'rpos_activity', 'op' => 'I', 'data' => '{"person_id":0,"action":"x"}']));
+        $this->assertSame('actor', $made(['tbl' => 'rpos_activity', 'op' => 'I', 'data' => '{"person_id":1,"action":"sale.voided"}']), 'the owner named, not signed');
+        $this->assertSame('not refused', $made(['tbl' => 'rpos_activity', 'op' => 'I', 'data' => '{"person_id":1,"action":"sale.voided"}'], [1 => $olivia]), 'the owner signed the push');
     }
 
     public function test_history_is_never_written_over_and_no_key_changes(): void
@@ -184,6 +217,15 @@ final class SyncReviewTest extends TestCase
         $this->assertSame(650, (int) $this->db->value('SELECT item_unit_price FROM {sales_items} WHERE sale_id = 5'), 'the line as it was');
         // a device's own sale's line is its to add
         $this->assertSame('not refused', $this->refused(fn () => Push::check($this->db, 1, ['pk' => '[10000000001,1,1]'] + $over)));
+        // Aikido: and a completed sale's rows, its own too, are never changed after (a suspended one's are)
+        $this->db->insert('sales', ['sale_id' => 10000000001, 'sale_time' => '2026-11-08 09:00:00', 'employee_id' => 3, 'sale_status' => 0]);
+        foreach ([['sales_items', '[10000000001,1,1]'], ['rpos_sale_kits', '[10000000001,1]'], ['rpos_sale_coverage', '[10000000001,1]']] as [$table, $pk]) {
+            foreach (['U', 'D'] as $op) {
+                $this->assertSame('insert_only', $this->refused(fn () => Push::check($this->db, 1, $this->op(['tbl' => $table, 'op' => $op, 'pk' => $pk, 'data' => '{}', 'cols' => 'x']))), "$table $op");
+            }
+        }
+        rpos_test_unlocked($this->db, fn () => $this->db->exec('UPDATE {sales} SET sale_status = 1 WHERE sale_id = 10000000001'));
+        $this->assertSame('not refused', $this->refused(fn () => Push::check($this->db, 1, $this->op(['tbl' => 'sales_items', 'op' => 'D', 'pk' => '[10000000001,1,1]', 'data' => '{}']))), 'a suspended sale\'s');
         // no change of a key's columns
         $move = $this->op(['tbl' => 'items', 'op' => 'U', 'pk' => '[1]', 'data' => '{"item_id":9}', 'cols' => 'item_id']);
         $this->assertSame('key', $this->refused(fn () => Push::check($this->db, 1, $move)));
@@ -530,6 +572,54 @@ final class SyncReviewTest extends TestCase
     }
 
     /** A delta goes only with the table's balance column (Tables::DELTA); any other value goes as itself (the re-review) */
+    /** Aikido: a column's latest change is found however many changes of the row's other columns came after it */
+    public function test_a_columns_latest_change_is_found_past_any_history_of_the_others(): void
+    {
+        $log = function (int $hlc, string $op, string $cols): void {
+            $this->db->exec('INSERT INTO {rpos_sync_log} (origin, origin_seq, hlc, tbl, op, pk, data, cols, delta, at) VALUES (2, NULL, :h, :t, :op, :pk, :data, :cols, NULL, :at)',
+                ['h' => $hlc, 't' => 'items', 'op' => $op, 'pk' => '[7]', 'data' => '{}', 'cols' => $cols, 'at' => '2026-11-10 09:00:00']);
+        };
+        $log(10, 'I', '');
+        $log(20, 'U', 'unit_price');
+        for ($i = 0; $i < 600; $i++) {
+            $log(30 + $i, 'U', 'name,category');
+        }
+        $log(700, 'U', 'unitXprice');
+        $this->assertSame([20, 2], Apply::latest($this->db, 'items', '[7]', 'unit_price'), 'not unitXprice: _ is no wildcard');
+        $this->assertSame([629, 2], Apply::latest($this->db, 'items', '[7]', 'category'));
+        $this->assertSame([10, 2], Apply::latest($this->db, 'items', '[7]', 'cost_price'), 'the insert changed every column');
+        $this->assertNull(Apply::latest($this->db, 'items', '[8]', 'unit_price'));
+    }
+
+    /** Aikido: an insert writes the row of the key that was checked, never another sale's row named only in its data */
+    public function test_an_insert_writes_the_row_of_its_checked_key(): void
+    {
+        $this->db->pdo()->exec('UPDATE shop_rpos_sync_self SET enabled = 0');
+        Ids::forget();
+        $this->db->insert('items', ['item_id' => 1, 'name' => 'Biogesic', 'category' => 'Medicine', 'cost_price' => 400, 'unit_price' => 650, 'allow_alt_description' => 0, 'is_serialized' => 0]);
+        $this->db->insert('sales', ['sale_id' => 5, 'sale_time' => '2026-11-08 09:00:00', 'employee_id' => 3, 'sale_status' => 1]);
+        $this->db->insert('sales', ['sale_id' => 10000000001, 'sale_time' => '2026-11-08 09:00:00', 'employee_id' => 3, 'sale_status' => 1]);
+        $this->db->exec('INSERT OR REPLACE INTO {rpos_sync_ctx} (id, origin, origin_seq, hlc) VALUES (1, 1, 1, 1)');
+        $line = fn (int $sale): string => '{"sale_id":' . $sale . ',"item_id":1,"line":1,"quantity_purchased":1000,"item_cost_price":400,"item_unit_price":650,"item_location":1}';
+        $other = $this->op(['tbl' => 'sales_items', 'op' => 'I', 'pk' => '[10000000001,1,1]', 'data' => $line(5)]);
+        $this->assertSame('not refused', $this->refused(fn () => Push::check($this->db, 1, $other)), 'the key is the device\'s own sale');
+        $this->assertSame('key', $this->refused(fn () => Apply::entry($this->db, $other, 1)), 'its data names the server\'s sale 5');
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {sales_items}'));
+        // the key's own row, its key in data as text or left out
+        Apply::entry($this->db, ['data' => str_replace('10000000001', '"10000000001"', $line(10000000001))] + $other, 1);
+        $this->assertSame([10000000001], array_map('intval', array_column($this->db->select('SELECT sale_id FROM {sales_items}'), 'sale_id')));
+        Apply::entry($this->db, ['pk' => '[10000000001,1,2]', 'data' => '{"quantity_purchased":1000,"item_cost_price":400,"item_unit_price":650,"item_location":1}'] + $other, 1);
+        $this->assertSame([1, 2], array_map('intval', array_column($this->db->select('SELECT line FROM {sales_items} WHERE sale_id = 10000000001 ORDER BY line'), 'line')), 'the key taken for the columns left out');
+    }
+
+    /** Aikido: a device's time is kept at most AHEAD past the server's */
+    public function test_a_devices_far_future_time_is_kept_no_later_than_ahead_of_the_server(): void
+    {
+        $now = 1793836800;
+        $this->assertSame($now * 1000000, Push::stamp($now * 1000000, $now));
+        $this->assertSame($now * 1000000 + Push::AHEAD, Push::stamp(($now + 86400 * 365) * 1000000, $now));
+    }
+
     public function test_a_delta_only_for_the_balance_column(): void
     {
         $this->db->insert('items', ['item_id' => 7, 'name' => 'Biogesic', 'category' => 'Medicine', 'cost_price' => 400, 'unit_price' => 650, 'allow_alt_description' => 0, 'is_serialized' => 0, 'deleted' => 0]);

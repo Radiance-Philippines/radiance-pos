@@ -226,7 +226,7 @@ const days = {};
 if (!EVERYDAY_ONLY && existsSync(calRef)) {
   const { sinagOn } = await import(pathToFileURL(calRef).href);
   const now = new Date().getUTCFullYear();
-  const years = [...new Set([now, now + 1, ...Object.keys(calendar.years ?? {}).map(Number)])].sort();
+  const years = [...new Set([now, now + 1, ...Object.keys(calendar.years ?? {}).map(Number)])].sort((a, b) => a - b);
   const md = (d) => d.toISOString().slice(5, 10);
   for (const year of years) {
     const runs = [];

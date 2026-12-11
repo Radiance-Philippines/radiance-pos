@@ -747,7 +747,8 @@ class Sales extends Trongate
     {
         $this->act(function (): array {
             $location = (int) $this->post('stock_location');
-            if ($location > 0 && $location !== $this->register->location && isset($this->locations()[$location])) {
+            $fixed = $this->machine_location();
+            if ($location > 0 && $location !== $this->register->location && isset($this->locations()[$location]) && ($fixed === null || $fixed === $location)) {
                 $this->register->location = $location;
                 $_SESSION['rpos_sale_location'] = $location;
                 $this->cash = null; // the other branch's drawer (#165)
@@ -1569,8 +1570,20 @@ class Sales extends Trongate
         }
         $this->machine = Bir_device::machine($this->db);
         $this->register->machine = $this->machine !== null ? new Bir_counter($this->db, (int) $this->machine['machine_id']) : null;
+        // a BIR machine's browser sells from the machine's branch only (Aikido: the machine numbered another branch's sale)
+        $machine_location = $this->machine_location();
+        if ($machine_location !== null && isset($locations[$machine_location])) {
+            $this->register->location = $machine_location;
+        }
         // #350: every return here needs its reason and original receipt, checked, logged and told to the owner
         $this->register->return_rules = true;
+        $this->register->sell_from = array_keys($locations);
+    }
+
+    /** The branch of this browser's BIR machine, or null (no machine, or one with no branch set) */
+    private function machine_location(): ?int
+    {
+        return $this->machine !== null && ($this->machine['location_id'] ?? null) !== null ? (int) $this->machine['location_id'] : null;
     }
 
     /** A register action: the engine's page drawn again (the register partial for HTMX, else back to the page) */

@@ -305,6 +305,7 @@ $lang["rpos_ewallet_void_lead_invoice"] = "Voiding keeps the entry, struck throu
 $lang["rpos_ewallet_void_permission"] = "Voiding needs the Void permission. Ask the owner or an admin.";
 $lang["rpos_ewallet_void_reason"] = "Reason";
 $lang["rpos_ewallet_void_reason_required"] = "Write why it is voided.";
+$lang["rpos_ewallet_void_service_only"] = "Only a cash-in or cash-out is voided here. The owner or an admin corrects a move of money with an adjustment (Move money), with its reason.";
 $lang["rpos_ewallet_void_text"] = "E-wallet %1 voided: %2";
 $lang["rpos_ewallet_void_title"] = "Void a cash-in or cash-out";
 $lang["rpos_ewallet_void_what"] = "%1 · ref %2 · fee %3";

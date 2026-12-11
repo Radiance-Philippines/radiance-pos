@@ -66,11 +66,11 @@ final class Item_rules
             }
         }
 
-        $cost_price = self::amount($text('cost_price'), 2, true);
+        $cost_price = self::measure($text('cost_price'), 2, true);
         if ($cost_price === null) {
             $errors['cost_price'] = trim($text('cost_price')) === '' ? 'items_cost_price_required' : 'items_cost_price_number';
         }
-        $unit_price = self::amount($text('unit_price'), 2, true);
+        $unit_price = self::measure($text('unit_price'), 2, true);
         if ($unit_price === null) {
             $errors['unit_price'] = trim($text('unit_price')) === '' ? 'items_unit_price_required' : 'items_unit_price_number';
         }
@@ -84,7 +84,7 @@ final class Item_rules
         }
         $stock_type = ($post['stock_type'] ?? null) === '1' ? self::HAS_NO_STOCK : self::HAS_STOCK;
 
-        $receiving_quantity = self::amount($text('receiving_quantity'), 3, true);
+        $receiving_quantity = self::measure($text('receiving_quantity'), 3, true);
         if ($receiving_quantity === null) {
             $errors['receiving_quantity'] = trim($text('receiving_quantity')) === '' ? 'items_quantity_required' : 'items_quantity_number';
             $receiving_quantity = 0;
@@ -92,7 +92,7 @@ final class Item_rules
         if ($receiving_quantity === 0 && $item_type !== self::ITEM_TEMP) {
             $receiving_quantity = 1000;
         }
-        $reorder_level = self::amount($text('reorder_level'), 3, true);
+        $reorder_level = self::measure($text('reorder_level'), 3, true);
         if ($reorder_level === null) {
             $errors['reorder_level'] = trim($text('reorder_level')) === '' ? 'items_reorder_level_required' : 'items_reorder_level_number';
             $reorder_level = 0;
@@ -133,7 +133,7 @@ final class Item_rules
         $qty_per_pack = 1000;
         $pack_name = $context['default_pack_name'];
         if ($context['multi_pack']) {
-            $qty_per_pack = self::amount($text('qty_per_pack'), 3, true) ?? 1000;
+            $qty_per_pack = self::measure($text('qty_per_pack'), 3, true) ?: 1000;
             $pack_name = trim($text('pack_name')) !== '' ? mb_substr(trim($text('pack_name')), 0, 8) : $pack_name;
             $low_sell = $text('low_sell_item_id');
             if (ctype_digit($low_sell)) {
@@ -167,7 +167,7 @@ final class Item_rules
                 if ($percent_text === '') {
                     continue;
                 }
-                $percent = self::amount($percent_text, 3, false);
+                $percent = self::measure($percent_text, 3, false);
                 if ($percent === null) {
                     $errors['tax_percent_' . $i] = 'items_tax_percent_number';
                     continue;
@@ -222,7 +222,7 @@ final class Item_rules
             if (trim($text($field)) === '') {
                 continue;
             }
-            $value = self::amount($text($field), $scale, true);
+            $value = self::measure($text($field), $scale, true);
             if ($value === null) {
                 $errors[$field] = $message;
             } else {
@@ -244,7 +244,7 @@ final class Item_rules
                 if ($name === '' || $percent_text === '') {
                     continue;
                 }
-                $percent = self::amount($percent_text, 3, false);
+                $percent = self::measure($percent_text, 3, false);
                 if ($percent === null) {
                     $errors['tax_percent_' . $i] = 'items_tax_percent_number';
                     continue;
@@ -271,6 +271,17 @@ final class Item_rules
         } catch (\InvalidArgumentException $e) {
             return null;
         }
+    }
+
+    /**
+     * A price, a quantity or a tax rate of an item: as amount(), and never below zero (null, so the field's "must be a
+     * number" message shows). A negative price or quantity on an item turned every sale and receiving of it around.
+     */
+    public static function measure(string $text, int $scale, bool $required): ?int
+    {
+        $value = self::amount($text, $scale, $required);
+
+        return $value !== null && $value < 0 ? null : $value;
     }
 
     /**

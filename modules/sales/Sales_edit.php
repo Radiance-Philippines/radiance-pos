@@ -326,19 +326,28 @@ final class Sales_edit
         if ($error !== null) {
             return ['errors' => [[$error, (string) Voids::TEXT_MAX]], 'void' => null];
         }
+        $after_z = fn (array $closed): array => ['errors' => [['rpos_void_after_z', str_pad((string) $closed['number'], 9, '0', STR_PAD_LEFT), (string) $closed['z_counter'], 'POS ' . $sale_id]], 'void' => null];
         $closed = $this->closed_z($sale_id);
         if ($closed !== null) {
-            return ['errors' => [['rpos_void_after_z', str_pad((string) $closed['number'], 9, '0', STR_PAD_LEFT), (string) $closed['z_counter'], 'POS ' . $sale_id]], 'void' => null];
+            return $after_z($closed);
         }
-        $this->store->transaction(function () use ($sale_id, $by, $now, $code, $text): void {
+        $this->store->transaction(function () use ($sale_id, $by, $now, $code, $text, &$closed): void {
             // read again inside the write lock: a second click, or someone else first, voids nothing twice
             $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
             if ($sale === null || (int) $sale['sale_status'] !== SaveRows::COMPLETED) {
                 throw new Sales_locked('radiance-pos: sale ' . $sale_id . ' was voided meanwhile');
             }
+            // and its Z (Aikido: a Z closed between the check above and this lock): after it, nothing is voided
+            $closed = $this->closed_z($sale_id);
+            if ($closed !== null) {
+                return;
+            }
             (new SaveRows($this->shop, $this->store, $now))->delete_sale($sale_id, $by, true, null, ['code' => $code, 'text' => $text]);
             $this->void_alert($sale_id, $by, $now, (string) $code, (string) $text);
         });
+        if ($closed !== null) {
+            return $after_z($closed);
+        }
 
         return ['errors' => [], 'void' => Voids::latest($this->db, $sale_id)];
     }

@@ -391,8 +391,8 @@ final class SqliteStore implements Store
 
     // ---- which goods the special discounts cover (migrations/0015) ----
 
-    /** @var array<int, bool> per connection: the shop file has migration 0015's tables */
-    private static array $coverage_ready = [];
+    /** @var \WeakMap<\PDO, bool>|null per connection: the shop file has migration 0015's tables (a WeakMap: a freed PDO's object id is reused, so an id key could answer for another file) */
+    private static ?\WeakMap $coverage_ready = null;
 
     /**
      * Whether this shop file has the coverage tables (migration 0015). A file without them (the minutes of a release
@@ -400,7 +400,8 @@ final class SqliteStore implements Store
      */
     public static function coverage_ready(object $db): bool
     {
-        $key = spl_object_id($db->pdo());
+        self::$coverage_ready ??= new \WeakMap();
+        $key = $db->pdo();
         if (!isset(self::$coverage_ready[$key])) {
             self::$coverage_ready[$key] = $db->driver() === 'sqlite'
                 && $db->value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :n", ['n' => trim(\Db::table('rpos_sale_coverage'), '`')]) !== null;

@@ -5,19 +5,23 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-permissions:
-  contents: write
+# nothing by default: the build job only reads, and only the publish job (no third-party actions) may push
+permissions: {}
 concurrency:
   group: deploy-radiance-pos
   cancel-in-progress: false
 jobs:
   build:
+    # a manual run builds main only, never another branch or tag
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0
+          persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.5'
@@ -70,10 +74,36 @@ jobs:
           # kept a year by browsers and the CDN (deploy/assets.htaccess in css, js, images, fonts), after the minifying (#330)
           php "$out/tools/asset-hashes.php" "$out/public"
           for f in public/boot.php public/index.php engine/ignition.php modules/guard/Guard.php deploy/activate.sh bin/rpos-report modules/items/data/vat_exempt_index.php public/asset-hashes.php public/css/.htaccess public/js/.htaccess public/images/.htaccess public/fonts/.htaccess; do test -e "$out/$f"; done
+          # a tarball keeps the files' modes (an artifact alone drops them)
+          tar -C "$out" -czf "$RUNNER_TEMP/release.tgz" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release.tgz
+          retention-days: 1
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          # this job pushes the deploy branch, so it keeps the token; it runs no third-party action
+          persist-credentials: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}
       - name: Commit it to the deploy branch
         run: |
           set -euo pipefail
           sha="$(git rev-parse HEAD)"; subject="$(git log -1 --format=%s "$sha")"
+          mkdir "$RUNNER_TEMP/release"
+          tar -C "$RUNNER_TEMP/release" -xzf "$RUNNER_TEMP/release.tgz"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           if git ls-remote --exit-code --heads origin deploy > /dev/null; then

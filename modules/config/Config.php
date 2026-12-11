@@ -889,6 +889,8 @@ class Config extends Trongate
         $file = $dir . '/backup-' . bin2hex(random_bytes(6)) . '.sqlite';
         try {
             $db->pdo()->exec('VACUUM INTO ' . $db->pdo()->quote($file));
+            // Aikido: the download has no password hashes, sign-in tokens nor sealed settings (core/Sync/Copy)
+            \Radiance\Sync\Copy::backup_copy($file, defined('DB_PREFIX') ? DB_PREFIX : '');
         } catch (Throwable $e) {
             @unlink($file);
             http_response_code(500);
@@ -1190,6 +1192,10 @@ class Config extends Trongate
                 $data['mailchimp_list_id'] = Crypt::decrypt($config['mailchimp_list_id'] ?? '', $key) ?? '';
                 // the lists are asked of Mailchimp only when this tab opens (never on every Settings page)
                 $data['mailchimp_lists'] = Mailchimp::lists($data['mailchimp_api_key']);
+                // who may only look sees that a key is set, never the key (Aikido: Insufficiently Protected Credentials)
+                if (!$data['can_edit']) {
+                    $data['mailchimp_api_key'] = Rules::masked_secret($data['mailchimp_api_key']);
+                }
                 // and the shop's Google sign-in switch (core/Google)
                 $data += $this->google_data();
                 break;

@@ -70,14 +70,6 @@ final class SaveRows
      */
     public function save(int $sale_id, int $status, array $lines, int $customer_id, int $employee_id, string $comment, ?string $invoice_number, ?string $work_order_number, ?string $quote_number, int $sale_type, array $payments, array $taxes): int
     {
-        if ($sale_id !== -1) {
-            // only a suspended sale (a quote, an open work order) is saved again: a completed or voided one never (#97)
-            $stored = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
-            if ($stored === null || (int) $stored['sale_status'] !== self::SUSPENDED) {
-                return -1;
-            }
-            $this->clear_suspended_sale_detail($sale_id);
-        }
         if (count($lines) === 0) {
             return -1;
         }
@@ -96,6 +88,15 @@ final class SaveRows
         ];
         try {
             return $this->store->transaction(function () use ($sale_id, $sale, $status, $lines, $customer_id, $employee_id, $payments, $taxes, $customer) {
+                if ($sale_id !== -1) {
+                    // only a suspended sale (a quote, an open work order) is saved again: a completed or voided one
+                    // never (#97). Its old detail goes in this same transaction (Aikido): a save that fails keeps it
+                    $stored = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
+                    if ($stored === null || (int) $stored['sale_status'] !== self::SUSPENDED) {
+                        return -1;
+                    }
+                    $this->clear_suspended_sale_detail($sale_id);
+                }
                 if ($sale_id === -1) {
                     $sale_id = $this->store->insert('sales', $sale);
                 } else {
@@ -106,14 +107,26 @@ final class SaveRows
                 $this->store->save_sale_coverage($sale_id, $this->coverage);
 
                 $used = Num::zero();
+                $refund = self::goods_total($lines, $this->shop->scale)->sign() < 0;
                 foreach ($payments as $payment) {
                     if (str_contains($payment->payment_type, Payment::GIFT_CARD)) {
                         $number = explode(':', $payment->payment_type)[1] ?? '';
                         $card = $this->store->giftcard($number);
                         $value = $card === null ? Num::zero() : Schema::num('giftcards', 'value', $card['value']);
+                        // Aikido: a card bound to a customer pays only that customer's sale, whoever the register chose since
+                        if ($card === null || ($card['person_id'] !== null && (int) $card['person_id'] !== $customer_id)) {
+                            throw new StoreError('radiance-pos: gift card ' . $number . ' is not the sale customer\'s');
+                        }
+                        self::check_stored_value($payment->payment_amount, $value, $refund, 'gift card ' . $number);
                         $this->store->update('giftcards', ['giftcard_number' => $number], ['value' => $value->sub($payment->payment_amount)]);
                     } elseif (str_contains($payment->payment_type, Payment::REWARDS)) {
+                        // Aikido: points are the sale customer's own, a customer still on the books with a rewards package
+                        $holder = $this->store->customer($customer_id);
+                        if ($holder === null || (int) ($holder['deleted'] ?? 0) === 1 || empty($holder['package_id'])) {
+                            throw new StoreError('radiance-pos: customer ' . $customer_id . ' has no points to pay with');
+                        }
                         $points = $this->points($customer_id);
+                        self::check_stored_value($payment->payment_amount, $points, $refund, 'points of customer ' . $customer_id);
                         $this->store->update('customers', ['person_id' => $customer_id], ['points' => $points->sub($payment->payment_amount)]);
                         $used = $used->add($payment->payment_amount);
                     }
@@ -228,6 +241,33 @@ final class SaveRows
         }
     }
 
+    /** What the goods of a sale come to before any discount (below zero: goods coming back) */
+    private static function goods_total(array $lines, int $scale): Num
+    {
+        $total = Num::zero();
+        foreach ($lines as $line) {
+            $total = Num::bc_add($total, Num::bc_mul($line->quantity, $line->price, $scale), $scale);
+        }
+
+        return $total;
+    }
+
+    /**
+     * A gift card's or a customer's points payment as it is saved, read again inside the sale's transaction (Aikido:
+     * stored-value double spending, negative stored-value payments): never more than the balance holds now (another
+     * register may have spent it since the payment was added), and below zero only as the refund of goods coming back.
+     * @throws StoreError nothing of the sale is saved
+     */
+    private static function check_stored_value(Num $amount, Num $balance, bool $refund, string $what): void
+    {
+        if ($amount->sign() < 0 && !$refund) {
+            throw new StoreError('radiance-pos: a payment below zero on the ' . $what . ' without goods coming back');
+        }
+        if ($amount->sign() > 0 && $amount->gt($balance)) {
+            throw new StoreError('radiance-pos: the ' . $what . ' holds less than the payment now');
+        }
+    }
+
     /**
      * A sale saved again starts clean. What its stored payments took from gift cards and what its points did to the
      * customer are given back first (behaviour 18).
@@ -235,31 +275,41 @@ final class SaveRows
     public function clear_suspended_sale_detail(int $sale_id): void
     {
         $this->store->transaction(function () use ($sale_id) {
-            foreach ($this->store->rows('sales_payments', ['sale_id' => $sale_id]) as $stored) {
-                if (str_contains((string) $stored['payment_type'], Payment::GIFT_CARD)) {
-                    $card = explode(':', (string) $stored['payment_type']);
-                    if (isset($card[1])) {
-                        $row = $this->store->giftcard($card[1]);
-                        $value = $row === null ? Num::zero() : Schema::num('giftcards', 'value', $row['value']);
-                        $this->store->update('giftcards', ['giftcard_number' => $card[1]], ['value' => $value->add(Schema::num('sales_payments', 'payment_amount', $stored['payment_amount']))]);
-                    }
-                }
-            }
-            $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
-            $earned = Num::zero();
-            $used = Num::zero();
-            foreach ($this->store->rows('sales_reward_points', ['sale_id' => $sale_id]) as $row) {
-                $earned = $earned->add($row['earned']);
-                $used = $used->add($row['used']);
-            }
-            if ($sale !== null && !empty($sale['customer_id']) && (!$earned->is_zero() || !$used->is_zero())) {
-                $points = $this->points((int) $sale['customer_id']);
-                $this->store->update('customers', ['person_id' => (int) $sale['customer_id']], ['points' => $points->sub($earned)->add($used)]);
-            }
+            $this->give_back_stored_value($sale_id);
             foreach (['sales_reward_points', 'sales_payments', 'sales_items_taxes', 'sales_items', 'sales_taxes'] as $table) {
                 $this->store->delete($table, ['sale_id' => $sale_id]);
             }
         });
+    }
+
+    /**
+     * What a sale's stored payments took from gift cards, and what its points did to the customer (spent, earned),
+     * given back: a sale saved again (behaviour 18), and a sale canceled or voided (Aikido: a void gave none of it
+     * back). The sale's own rows stay; the caller runs it once, inside its transaction.
+     */
+    private function give_back_stored_value(int $sale_id): void
+    {
+        foreach ($this->store->rows('sales_payments', ['sale_id' => $sale_id]) as $stored) {
+            if (str_contains((string) $stored['payment_type'], Payment::GIFT_CARD)) {
+                $card = explode(':', (string) $stored['payment_type']);
+                if (isset($card[1])) {
+                    $row = $this->store->giftcard($card[1]);
+                    $value = $row === null ? Num::zero() : Schema::num('giftcards', 'value', $row['value']);
+                    $this->store->update('giftcards', ['giftcard_number' => $card[1]], ['value' => $value->add(Schema::num('sales_payments', 'payment_amount', $stored['payment_amount']))]);
+                }
+            }
+        }
+        $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
+        $earned = Num::zero();
+        $used = Num::zero();
+        foreach ($this->store->rows('sales_reward_points', ['sale_id' => $sale_id]) as $row) {
+            $earned = $earned->add($row['earned']);
+            $used = $used->add($row['used']);
+        }
+        if ($sale !== null && !empty($sale['customer_id']) && (!$earned->is_zero() || !$used->is_zero())) {
+            $points = $this->points((int) $sale['customer_id']);
+            $this->store->update('customers', ['person_id' => (int) $sale['customer_id']], ['points' => $points->sub($earned)->add($used)]);
+        }
     }
 
     /**
@@ -278,6 +328,7 @@ final class SaveRows
                 return;
             }
             $void = Voids::record($this->store, $sale_id, $voided_by ?? $employee_id, $this->now, $reason);
+            $this->give_back_stored_value($sale_id);
             if ($update_inventory && $sale !== null && (int) $sale['sale_status'] === self::COMPLETED) {
                 foreach ($this->store->rows('sales_items', ['sale_id' => $sale_id]) as $row) {
                     $item = $this->store->item((int) $row['item_id']);
@@ -315,6 +366,28 @@ final class SaveRows
         $this->store->save_discount_buyer($sale_id, $customer_id, $this->buyer, $this->now);
     }
 
+    /**
+     * The register's Cancel of the suspended sale it resumed (a work order keeps its row as canceled), read again inside
+     * the transaction (Aikido: stale register state): a sale completed or canceled since is left as it is.
+     * @return bool whether it was canceled
+     */
+    public function cancel_suspended(int $sale_id, int $by, bool $keep_row): bool
+    {
+        return $this->store->transaction(function () use ($sale_id, $by, $keep_row): bool {
+            $status = $this->store->rows('sales', ['sale_id' => $sale_id])[0]['sale_status'] ?? null;
+            if ($status === null || (int) $status !== self::SUSPENDED) {
+                return false;
+            }
+            if ($keep_row) {
+                $this->update_sale_status($sale_id, self::CANCELED, $by);
+            } else {
+                $this->delete_sale($sale_id, 0, true, $by);
+            }
+
+            return true;
+        });
+    }
+
     /** A work order or quote canceled is a void too (Voids), by $by */
     public function update_sale_status(int $sale_id, int $status, int $by = 0): void
     {
@@ -322,6 +395,9 @@ final class SaveRows
             $was = $this->store->rows('sales', ['sale_id' => $sale_id])[0]['sale_status'] ?? null;
             if ($status === self::CANCELED) {
                 $void = Voids::record($this->store, $sale_id, $by, $this->now);
+                if ($was !== null && (int) $was !== self::CANCELED) {
+                    $this->give_back_stored_value($sale_id);
+                }
             }
             $this->store->update('sales', ['sale_id' => $sale_id], ['sale_status' => $status]);
             \Radiance\Activity::log($this->store, $status === self::CANCELED ? 'sale.canceled' : 'sale.status', 'sales', $sale_id, 'POS ' . $sale_id, ['status' => $was !== null ? (int) $was : null], ['status' => $status, 'void_id' => $void['void_id'] ?? null], $by);

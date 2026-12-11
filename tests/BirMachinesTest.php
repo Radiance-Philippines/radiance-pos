@@ -470,6 +470,32 @@ final class BirMachinesTest extends TestCase
         }
         $this->assertSame([['rpos_void_after_z', '000000002', '1', 'POS ' . $two]], $this->void($two, '2026-07-02 08:30:00')['errors']);
         $this->assertSame(0, (int) $this->db->value('SELECT sale_status FROM {sales} WHERE sale_id = :id', ['id' => $two]), 'still a sale');
+        // Aikido: the Z closed between the void's first check and its write lock (the first look finds it still open)
+        $racing = new class ($this->db) {
+            private bool $first = true;
+
+            public function __construct(private Db $db)
+            {
+            }
+
+            public function row(string $sql, array $params = []): ?array
+            {
+                if ($this->first && str_contains($sql, 'rpos_z_readings')) {
+                    $this->first = false;
+
+                    return null;
+                }
+
+                return $this->db->row($sql, $params);
+            }
+
+            public function __call(string $name, array $args): mixed
+            {
+                return $this->db->{$name}(...$args);
+            }
+        };
+        $this->assertSame([['rpos_void_after_z', '000000002', '1', 'POS ' . $two]], (new Sales_edit($racing, $this->store, new Shop($this->store->config())))->void($two, 1, '2026-07-02 08:31:00', 'wrong_item', '')['errors']);
+        $this->assertSame(0, (int) $this->db->value('SELECT sale_status FROM {sales} WHERE sale_id = :id', ['id' => $two]), 'still a sale, no void recorded');
         $this->machines()->save($m, ['name' => 'Front', 'location_id' => 1, 'min' => 'MIN-001', 'serial_no' => 'SN-Counter 1', 'ptu_no' => 'PTU-MIN-001', 'ptu_date' => '2026-01-15'], '2026-07-02 08:40:00');
         $three = $this->ring('2026-07-02 09:00:00', [['12', '1']], $m);
         $this->assertSame($figures, $this->db->value('SELECT figures FROM {rpos_z_readings} WHERE z_id = :id', ['id' => $z1]));
@@ -494,9 +520,32 @@ final class BirMachinesTest extends TestCase
 
         // printed: the first print is the Z's own, every later one says REPRINT; the Z-counter never moves for it
         $print = fn (): string => $this->page('z_reading', ['now' => '2026-07-03 08:00:00'])->print_html($this->page('z_reading')->inputs(['machine' => (string) $m, 'z' => (string) $z1]));
+        // a link from another site (CSRF, Aikido) neither is nor uses up the first print: it shows REPRINT, records nothing
+        $_SERVER['HTTP_SEC_FETCH_SITE'] = 'cross-site';
+        try {
+            $this->assertStringContainsString('REPRINT', $print());
+        } finally {
+            unset($_SERVER['HTTP_SEC_FETCH_SITE']);
+        }
+        $this->assertNull($this->machines()->z($z1)['printed_at']);
         $this->assertStringNotContainsString('REPRINT', $print());
         $this->assertStringContainsString('REPRINT 07/03/2026 08:00 AM', $print());
         $this->assertSame(2, $this->machines()->get($m)['z_count']);
+    }
+
+    /** Aikido: a machine numbers only its own branch's sales; one from another branch is not saved on it */
+    public function test_a_machine_numbers_only_its_own_branchs_sales(): void
+    {
+        $m = $this->add_machine();
+        $register = $this->register('2026-07-01 10:00:00', $m);
+        $register->location = 2;
+        $register->add('12');
+        $register->add_payment('Cash', $register->index()['total']->text());
+        $this->assertNull($this->store->transaction(fn () => $register->complete()), 'branch 2\'s sale on branch 1\'s machine');
+        $this->assertSame([], $this->entries());
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {sales}'));
+        $this->assertSame(0, (int) $this->db->value('SELECT last_invoice FROM {rpos_machines} WHERE machine_id = :m', ['m' => $m]));
+        $this->assertGreaterThan(0, $this->ring('2026-07-01 10:05:00', [['12', '1']], $m), 'its own branch\'s');
     }
 
     public function test_the_machine_e1_and_x_reading_read_the_stored_counters(): void

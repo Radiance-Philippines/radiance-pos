@@ -201,7 +201,7 @@
         history.replaceState(Object.assign({}, history.state || {}, { rposDialog: address }), '', location.href);
         pushed = false;
         // a request, never a click: a link htmx has not taken over yet would be followed as a page (and come back here)
-        htmx.ajax('GET', '/' + shop() + '/' + address, { source: found, target: '#rpos-dialog-message', swap: 'innerHTML' });
+        void htmx.ajax('GET', '/' + shop() + '/' + address, { source: found, target: '#rpos-dialog-message', swap: 'innerHTML' });
     };
     // after htmx has taken over the page (its own DOMContentLoaded handler runs before this one)
     var whenReady = function () { setTimeout(function () { if (window.htmx) { reopen(); } }, 0); };
@@ -211,16 +211,37 @@
     // over a box, five of them), or what the link names in data-rpos-loading (rows: a table such as Suspended or the
     // stock card; board: the Notice board; tables: My Remittance; "fields+rows" one under the other), drawn by
     // public/js/rpos-motion.js
+    // built as elements: the label is the dialog's data-loading-label, text, never markup
     var skeleton = function (shape: string | null) {
-        var html = '<div class="rpos-dialog-loading" role="status" aria-live="polite"><span class="rpos-sr">' + loadingLabel() + '</span>';
+        var box = document.createElement('div');
+        box.className = 'rpos-dialog-loading';
+        box.setAttribute('role', 'status');
+        box.setAttribute('aria-live', 'polite');
+        var label = document.createElement('span');
+        label.className = 'rpos-sr';
+        label.textContent = loadingLabel();
+        box.appendChild(label);
         // every loading state is Sinag (#241): rpos-motion.js gives him for any shape, a form's fields too
         if (window.rposMotion && (shape || (window as Partial<Window>).rposLoadingSinag)) {
-            return html + '<div aria-hidden="true">' + window.rposMotion.skeleton(shape || 'fields') + '</div></div>';
+            var art = document.createElement('div');
+            art.setAttribute('aria-hidden', 'true');
+            art.insertAdjacentHTML('beforeend', window.rposMotion.skeleton(shape || 'fields'));
+            box.appendChild(art);
+            return box;
         }
         [28, 36, 22, 40, 30].forEach(function (w) {
-            html += '<div class="rpos-skeleton-field" aria-hidden="true"><span class="rpos-skeleton-bar" style="width: ' + w + '%"></span><span class="rpos-skeleton-box"></span></div>';
+            var field = document.createElement('div');
+            field.className = 'rpos-skeleton-field';
+            field.setAttribute('aria-hidden', 'true');
+            var bar = document.createElement('span');
+            bar.className = 'rpos-skeleton-bar';
+            bar.style.width = w + '%';
+            var input = document.createElement('span');
+            input.className = 'rpos-skeleton-box';
+            field.append(bar, input);
+            box.appendChild(field);
         });
-        return html + '</div>';
+        return box;
     };
 
     // a dialog link was pressed: the dialog opens now, the skeleton in it until the form arrives
@@ -233,7 +254,7 @@
         if (!link) { return; }
         opener = link;
         setup(link);
-        target.innerHTML = skeleton(link.getAttribute('data-rpos-loading'));
+        target.replaceChildren(skeleton(link.dataset.rposLoading ?? null));
         show();
         enterHistory(link);
     });

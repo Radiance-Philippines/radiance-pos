@@ -18,6 +18,12 @@ class Language extends Trongate {
      * * @var int
      */
     private int $cookie_lifetime = 2592000;
+
+    /**
+     * The phrases of each language file read in this request, by its real path
+     * @var array<string, array<string, string>>
+     */
+    private static array $read = [];
 
     /**
      * Set the current language
@@ -77,15 +83,31 @@ class Language extends Trongate {
      */
     public function load(string $path): array {
         $lang = self::safe_code($this->get_language()) ?? $this->default_language;
-        $path = str_replace('{lang}', $lang, $path);
+        $wanted = APPPATH . str_replace('{lang}', $lang, $path);
+        // the file required is one the folder lists, never a path made from the cookie (SonarCloud S5335)
+        $full_path = null;
+        foreach (glob(APPPATH . str_replace('{lang}', '*', $path)) ?: [] as $file) {
+            if ($file === $wanted) {
+                $full_path = $file;
+                break;
+            }
+        }
         $base = realpath(APPPATH);
-        $full_path = realpath(APPPATH . $path);
+        $real = $full_path !== null ? realpath($full_path) : false;
 
-        if ($base === false || $full_path === false || !str_starts_with($full_path, $base . DIRECTORY_SEPARATOR) || !is_file($full_path)) {
+        if ($base === false || $real === false || !str_starts_with($real, $base . DIRECTORY_SEPARATOR) || !is_file($real)) {
             return [];
         }
 
-        require $full_path;
+        return self::$read[$real] ??= self::phrases_of($real);
+    }
+
+    /**
+     * A language file's $phrases, read once a request (load() keeps them by file)
+     * @return array<string, string>
+     */
+    private static function phrases_of(string $file): array {
+        require_once $file;
 
         return $phrases ?? [];
     }

@@ -180,8 +180,8 @@ final class RadianceIdCompareTest extends TestCase
         }
         $db->insert('modules', ['name_lang_key' => 'module_home', 'desc_lang_key' => 'module_home_desc', 'sort' => 1, 'module_id' => 'home']);
         $db->insert('permissions', ['permission_id' => 'home', 'module_id' => 'home']);
-        $people = [[1, 'super', \Radiance\Support::NO_PASSWORD, 2], [2, 'olivia', password_hash('olivia-pw', PASSWORD_BCRYPT, ['cost' => 4]), 2],
-            [3, 'carla', password_hash('carla-pw', PASSWORD_BCRYPT, ['cost' => 4]), 2], [4, \Radiance\AccessKey::username('a1a1a1a1a1a1a1a1'), \Radiance\AccessKey::NO_PASSWORD, 2],
+        $people = [[1, 'super', \Radiance\Support::UNUSABLE_HASH, 2], [2, 'olivia', password_hash('olivia-pw', PASSWORD_BCRYPT, ['cost' => 4]), 2],
+            [3, 'carla', password_hash('carla-pw', PASSWORD_BCRYPT, ['cost' => 4]), 2], [4, \Radiance\AccessKey::username('a1a1a1a1a1a1a1a1'), \Radiance\AccessKey::UNUSABLE_HASH, 2],
             [5, 'oldtimer', md5('legacy-pw'), 1]];
         foreach ($people as [$id, $user, $hash, $version]) {
             $db->insert('people', ['person_id' => $id, 'first_name' => ucfirst($user), 'last_name' => 'Test', 'gender' => null, 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);

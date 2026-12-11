@@ -471,10 +471,11 @@ class Home extends Trongate
             $this->refuse(\Radiance\Lang::line('rpos_google_off'));
         }
         $on = ($_POST['on'] ?? '') === '1';
+        $value = $on ? \Radiance\Google::own_value() : '';
         $p = session_get_cookie_params();
-        setcookie(\Radiance\Google::own_cookie(), $on ? '1' : '', ['expires' => $on ? time() + \Radiance\Google::OWN_DAYS * 86400 : time() - 42000, 'path' => $p['path'] ?: '/',
+        setcookie(\Radiance\Google::own_cookie(), $value, ['expires' => $on ? time() + \Radiance\Google::OWN_DAYS * 86400 : time() - 42000, 'path' => $p['path'] ?: '/',
             'secure' => (bool) $p['secure'], 'httponly' => true, 'samesite' => 'Lax']);
-        $_COOKIE[\Radiance\Google::own_cookie()] = $on ? '1' : '';
+        $_COOKIE[\Radiance\Google::own_cookie()] = $value;
         $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line($on ? 'rpos_google_own_on' : 'rpos_google_own_off')]]);
         echo $this->render('profile_google', $this->google_data());
     }
@@ -610,9 +611,8 @@ class Home extends Trongate
         // P3a (#366): at a Retired shop the employees row holds the marker: the current password is asked of Radiance ID (purpose
         // confirm), its cache when it gives no decision (core/Passkeys::password_ok); elsewhere the shop's own hash, as before
         $retired = \Radiance\RadianceIdAccount::active($this->db());
-        $problem = Home_profile::password_problem($_POST, $retired
-            ? fn (string $current): bool => \Radiance\Passkeys::password_ok($this->db(), $this->person_id, $current)
-            : static fn (string $current): bool => $account !== null && password_verify($current, (string) $account['password']));
+        // both ways through Passkeys::password_ok, which also stops endless guessing (Aikido: Missing Rate Limiting)
+        $problem = Home_profile::password_problem($_POST, fn (string $current): bool => $account !== null && \Radiance\Passkeys::password_ok($this->db(), $this->person_id, $current));
         if ($problem !== null) {
             [$field, $key, $args] = $problem;
             if ($key === 'employees_current_password_invalid') {

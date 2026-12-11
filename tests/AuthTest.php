@@ -48,6 +48,26 @@ final class AuthTest extends TestCase
         AppConfig::set_all(['application_status' => '1', 'gcaptcha_enable' => '0']);
     }
 
+    /** Aikido (Improper Authentication): a deleted employee's open session ends; support and access keys have their own rules */
+    public function test_a_session_of_an_employee_deleted_since_is_gone(): void
+    {
+        $db = new class () {
+            /** @var array<int, int> person => deleted */
+            public array $employees = [3 => 0, 9 => 1];
+
+            public function value(string $sql, array $params): mixed
+            {
+                return ($this->employees[$params['p']] ?? 1) === 0 ? 1 : null;
+            }
+        };
+        $this->assertFalse(Auth::session_gone($db, ['rpos_person_id' => 3]));
+        $this->assertTrue(Auth::session_gone($db, ['rpos_person_id' => 9]), 'deleted');
+        $this->assertTrue(Auth::session_gone($db, ['rpos_person_id' => 44]), 'not there at all');
+        $this->assertFalse(Auth::session_gone($db, []), 'nobody signed in');
+        $this->assertFalse(Auth::session_gone($db, ['rpos_person_id' => 9, \Radiance\AccessKey::SESSION => 'k']), 'an access key: its own rules');
+        $this->assertFalse(Auth::session_gone($db, ['rpos_person_id' => 9, \Radiance\Support::SESSION => true]), 'support: its own rules');
+    }
+
     public function test_bcrypt_password(): void
     {
         $this->assertSame([Auth::OK, 3], Auth::attempt($this->db(), 'cashier', 'secret'));
@@ -89,7 +109,17 @@ final class AuthTest extends TestCase
         $this->assertSame('employees', $table);
         $this->assertSame(2, $row['hash_version']);
         $this->assertTrue(password_verify('legacy', $row['password']));
-        $this->assertSame(['id' => 7], $params);
+        $this->assertSame(['id' => 7, 'was' => md5('legacy'), 'version' => 1], $params, 'only over the very hash just checked');
+    }
+
+    /** Aikido (Improper Authentication): bcrypt reads 72 bytes, so a longer legacy password stays as it is, whole */
+    public function test_a_legacy_password_over_72_bytes_is_not_upgraded_to_bcrypt(): void
+    {
+        $long = str_repeat('a', 72) . 'the rest';
+        $db = new FakeEmployeesDb([['person_id' => 7, 'username' => 'old', 'password' => md5($long), 'hash_version' => '1', 'deleted' => 0]]);
+        $this->assertSame([Auth::OK, 7], Auth::attempt($db, 'old', $long));
+        $this->assertSame([], $db->updates);
+        $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'old', str_repeat('a', 72)), 'its first 72 bytes are not the password');
     }
 
     /** The old md5 wrapped in bcrypt (owner, 2026-11-10: "Oo, i-wrap"): it signs in with the old password and is stored as password_hash */
@@ -101,7 +131,7 @@ final class AuthTest extends TestCase
         $this->assertSame([], $db->updates);
         $this->assertSame([Auth::OK, 11], Auth::attempt($db, 'wrapped', 'legacy'));
         [$table, $row, $params] = $db->updates[0];
-        $this->assertSame(['employees', 2, ['id' => 11]], [$table, $row['hash_version'], $params]);
+        $this->assertSame(['employees', 2, ['id' => 11, 'was' => $db->rows[4]['password'], 'version' => 3]], [$table, $row['hash_version'], $params]);
         $this->assertTrue(password_verify('legacy', $row['password']));
     }
 

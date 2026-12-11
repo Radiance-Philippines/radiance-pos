@@ -384,10 +384,10 @@ final class DiscountBuyersTest extends TestCase
             $this->assertStringContainsString('PNSTM ID No.: PNSTM-555', strip_tags($print(1, 'receipt_default', 'invoice')), 'the A4 invoice');
             // the BIR receipt: the buyer's name, TIN and ID in the blanks, the ID named for its code; Address and Signature blank
             $bir = $print(1, 'receipt_bir');
-            preg_match('#<table style="width:100%;" class="rpos-bir-blanks">(.*?)</table>#s', $bir, $m);
+            preg_match('#<table role="presentation" style="width:100%;" class="rpos-bir-blanks">(.*?)</table>#s', $bir, $m);
             $blanks = array_map(static fn (string $row): string => trim((string) preg_replace('/\s+/', ' ', strip_tags($row))), preg_split('#</tr>#', $m[1]));
             $this->assertSame(['Customer: Lydia De Vega', 'Address:', 'TIN: 444-555-666', 'PNSTM ID No: PNSTM-555', 'Signature:', ''], $blanks);
-            preg_match('#<table style="width:100%;" class="rpos-bir-blanks">(.*?)</table>#s', $print(2, 'receipt_bir'), $m);
+            preg_match('#<table role="presentation" style="width:100%;" class="rpos-bir-blanks">(.*?)</table>#s', $print(2, 'receipt_bir'), $m);
             $this->assertStringContainsString('SC ID No', $m[1], 'a sale without a buyer keeps the old blanks');
         } finally {
             SqliteGoldenReplay::remove($file);

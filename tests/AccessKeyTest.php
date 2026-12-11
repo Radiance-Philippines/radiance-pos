@@ -207,7 +207,7 @@ final class AccessKeyTest extends TestCase
         $this->assertTrue(AccessKey::is_name(' ~access-key:x'));
         $this->assertFalse(AccessKey::is_name('access-key'));
         $this->assertFalse(AccessKey::is_name('manager'));
-        $this->assertFalse(password_verify('', AccessKey::NO_PASSWORD), 'no password matches');
-        $this->assertNotSame(AccessKey::NO_PASSWORD, md5(''));
+        $this->assertFalse(password_verify('', AccessKey::UNUSABLE_HASH), 'no password matches');
+        $this->assertNotSame(AccessKey::UNUSABLE_HASH, md5(''));
     }
 }

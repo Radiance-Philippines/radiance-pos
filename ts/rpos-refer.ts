@@ -25,9 +25,9 @@
             setTimeout(function () { words!.nodeValue = was; }, 1800);
             return;
         }
-        var before = button.innerHTML;
+        var before = Array.prototype.slice.call(button.childNodes) as Node[];
         button.textContent = label;
-        setTimeout(function () { button.innerHTML = before; }, 1800);
+        setTimeout(function () { button.replaceChildren.apply(button, before); }, 1800);
     }
 
     function copy(button: HTMLButtonElement, input: HTMLInputElement) {

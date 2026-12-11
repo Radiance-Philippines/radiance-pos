@@ -17,6 +17,7 @@ $lang["rpos_activity_action_auth_confirmed"] = "Password asked again: right";
 $lang["rpos_activity_action_auth_failed"] = "Sign-in refused";
 $lang["rpos_activity_action_auth_new_password"] = "Own password set in place of the one the shop was made with";
 $lang["rpos_activity_action_auth_new_password_declined"] = "Declined the new-password reminder";
+$lang["rpos_activity_action_auth_session_ended"] = "Signed out: the employee was deleted";
 $lang["rpos_activity_action_auth_sign_in"] = "Signed in";
 $lang["rpos_activity_action_auth_sign_out"] = "Signed out";
 $lang["rpos_activity_action_cashup_cash_in"] = "Cash put into the drawer";

@@ -309,12 +309,12 @@ final class SupportSsoTest extends TestCase
             }
             rpos_migrate($pdo, dirname(__DIR__) . '/migrations');
             $rows = $pdo->query('SELECT person_id, password, hash_version FROM employees ORDER BY person_id')->fetchAll(PDO::FETCH_ASSOC);
-            $this->assertSame(Support::NO_PASSWORD, $rows[0]['password']);
+            $this->assertSame(Support::UNUSABLE_HASH, $rows[0]['password']);
             $this->assertFalse(password_verify('the-old-one', $rows[0]['password']));
             $this->assertFalse(password_verify('', $rows[0]['password']));
             $this->assertNotSame(md5(''), $rows[0]['password']);
             $this->assertTrue(password_verify('the-old-one', $rows[1]['password']), 'nobody else\'s password changes');
-            $this->assertSame(Support::NO_PASSWORD, trim(explode("'", (string) preg_replace('/^--.*$/m', '', (string) file_get_contents(dirname(__DIR__) . '/migrations/0021_support_no_password.sql')))[1]), 'the migration writes the constant');
+            $this->assertSame(Support::UNUSABLE_HASH, trim(explode("'", (string) preg_replace('/^--.*$/m', '', (string) file_get_contents(dirname(__DIR__) . '/migrations/0021_support_no_password.sql')))[1]), 'the migration writes the constant');
         } finally {
             @unlink($file);
         }

@@ -109,8 +109,15 @@ final class Phones
         $text = static fn (string $k, int $max): string => mb_substr(trim((string) (is_scalar($body[$k] ?? null) ? $body[$k] : '')), 0, $max);
         $at = $now->format('Y-m-d H:i:s');
         $phone_id = 0;
+        $claimed = false;
         $waiting = $wait !== null && (bool) $wait($person_id);
-        $db->transaction(static function (object $db) use ($person_id, $public, $chain, $attested, $text, $at, $row, $waiting, &$phone_id): void {
+        $db->transaction(static function (object $db) use ($person_id, $public, $chain, $attested, $text, $at, $row, $waiting, &$phone_id, &$claimed): void {
+            // the code is claimed first, under the write lock (Aikido: two requests with one QR at once): the one that
+            // claims it links its phone, the other changes nothing
+            $claimed = $db->exec('UPDATE {rpos_phone_links} SET used_at = :at WHERE code_hash = :h AND used_at IS NULL AND expires_at >= :at', ['at' => $at, 'h' => $row['code_hash']]) === 1;
+            if (!$claimed) {
+                return;
+            }
             // one waiting phone per person: an earlier one still waiting is replaced; an approved one stays until this
             // one is approved (approve()), or goes now when this one needs no approval
             $db->exec('UPDATE {rpos_phones} SET revoked_at = :at, revoked_by = :by WHERE person_id = :p AND revoked_at IS NULL' . ($waiting ? ' AND waiting = 1' : ''), ['at' => $at, 'by' => (int) $row['made_by'], 'p' => $person_id]);
@@ -121,8 +128,11 @@ final class Phones
                     'waiting' => $waiting ? 1 : 0, 'approved_at' => $waiting ? null : $at, 'approved_by' => $waiting ? null : (int) $row['made_by'],
                 ]);
             $phone_id = (int) $db->value('SELECT MAX(phone_id) FROM {rpos_phones} WHERE person_id = :p', ['p' => $person_id]);
-            $db->exec('UPDATE {rpos_phone_links} SET used_at = :at, used_by_phone = :phone WHERE code_hash = :h', ['at' => $at, 'phone' => $phone_id, 'h' => $row['code_hash']]);
+            $db->exec('UPDATE {rpos_phone_links} SET used_by_phone = :phone WHERE code_hash = :h', ['phone' => $phone_id, 'h' => $row['code_hash']]);
         });
+        if (!$claimed) {
+            return ['ok' => false, 'error' => 'code_used'];
+        }
 
         return ['ok' => true, 'phone_id' => $phone_id, 'person_id' => $person_id, 'attested' => $attested, 'reason' => $attested === '' ? $reason : '', 'waiting' => $waiting];
     }
@@ -190,7 +200,8 @@ final class Phones
     }
 
     /**
-     * A signed request: the phone's row (not revoked, with its person still an employee), or the reason it is refused
+     * A signed request: the phone's row (not revoked, with its person still an employee and not banned in Radiance ID:
+     * Aikido, a ban ends the phone's API as it ends the person's sign-ins), or the reason it is refused
      * @return array{ok: bool, error?: string, phone?: array<string, mixed>}
      */
     public static function verify(object $db, string $method, string $uri, string $body, array $headers, int $now): array
@@ -205,7 +216,8 @@ final class Phones
             return ['ok' => false, 'error' => 'clock'];
         }
         $phone = $db->row('SELECT p.*, e.deleted FROM {rpos_phones} p JOIN {employees} e ON e.person_id = p.person_id WHERE p.phone_id = :id', ['id' => $phone_id]);
-        if ($phone === null || $phone['revoked_at'] !== null || (int) $phone['deleted'] !== 0 || AccessKey::is($db, (int) $phone['person_id'])) {
+        if ($phone === null || $phone['revoked_at'] !== null || (int) $phone['deleted'] !== 0 || AccessKey::is($db, (int) $phone['person_id'])
+            || RadianceIdBans::has($db, (int) $phone['person_id'])) {
             return ['ok' => false, 'error' => 'unlinked'];
         }
         $key = openssl_pkey_get_public((string) $phone['public_key']);

@@ -9,4 +9,4 @@ const { chromium } = require(require('path').resolve(process.argv[2]));
   await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {}))));
   await page.screenshot({ path: out, fullPage: true });
   await browser.close();
-})();
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -79,6 +79,44 @@ final class SyncDevicesTest extends TestCase
         $this->assertNull(Push::entries(['nothing' => 1]));
     }
 
+    /** Aikido: the settings' backup download keeps the shop's data, never its password hashes, tokens nor sealed settings */
+    public function test_the_backup_download_has_no_sign_in_secrets(): void
+    {
+        $this->assertSame([], array_values(array_diff(Copy::CREDENTIAL_TABLES, Tables::COPY_EMPTY)), 'a device copy empties them too');
+        $file = sys_get_temp_dir() . '/rpos-backup-' . bin2hex(random_bytes(4)) . '.sqlite';
+        try {
+            $pdo = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $pdo->exec('CREATE TABLE shop_employees (person_id INTEGER PRIMARY KEY, username TEXT, password TEXT, hash_version INTEGER)');
+            $pdo->exec('CREATE TABLE shop_app_config ("key" TEXT PRIMARY KEY, value TEXT)');
+            $pdo->exec('CREATE TABLE shop_sessions (id TEXT PRIMARY KEY)');
+            $pdo->exec('CREATE TABLE shop_rpos_phones (phone_id INTEGER PRIMARY KEY, public_key TEXT)');
+            $pdo->exec('CREATE TABLE shop_rpos_machines (machine_id INTEGER PRIMARY KEY, device_token TEXT)');
+            $pdo->exec('CREATE TABLE shop_items (item_id INTEGER PRIMARY KEY, name TEXT)');
+            $pdo->exec('CREATE TABLE shop_log (what TEXT)');
+            $pdo->exec("CREATE TRIGGER shop_employees_logged AFTER UPDATE ON shop_employees BEGIN INSERT INTO shop_log VALUES ('changed'); END");
+            $pdo->exec("INSERT INTO shop_employees VALUES (1, 'owner', '\$2y\$10\$hash', 2)");
+            $pdo->exec("INSERT INTO shop_app_config VALUES ('company', 'Botika'), ('" . Tables::SECRET_CONFIG_KEYS[0] . "', 'sealed')");
+            $pdo->exec("INSERT INTO shop_sessions VALUES ('abc')");
+            $pdo->exec("INSERT INTO shop_rpos_phones VALUES (1, 'key')");
+            $pdo->exec("INSERT INTO shop_rpos_machines VALUES (1, 'token')");
+            $pdo->exec("INSERT INTO shop_items VALUES (1, 'BIOGESIC')");
+            $pdo = null;
+            Copy::backup_copy($file, 'shop_');
+            $pdo = new PDO('sqlite:' . $file);
+            $this->assertSame(['owner', '', 0], array_values($pdo->query('SELECT username, password, hash_version FROM shop_employees')->fetch(PDO::FETCH_NUM)));
+            $this->assertSame(['company'], $pdo->query('SELECT "key" FROM shop_app_config')->fetchAll(PDO::FETCH_COLUMN));
+            $this->assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM shop_sessions')->fetchColumn());
+            $this->assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM shop_rpos_phones')->fetchColumn());
+            $this->assertNull($pdo->query('SELECT device_token FROM shop_rpos_machines')->fetchColumn());
+            $this->assertSame('BIOGESIC', $pdo->query('SELECT name FROM shop_items')->fetchColumn(), 'the data stays');
+            $this->assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM shop_log')->fetchColumn(), 'the triggers set aside meanwhile');
+            $this->assertSame(1, (int) $pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'")->fetchColumn(), 'and put back');
+            $pdo = null;
+        } finally {
+            @unlink($file);
+        }
+    }
+
     public function test_the_copys_range(): void
     {
         $this->assertSame([200, 0, 999], Copy::range(null, 1000));
@@ -86,6 +124,28 @@ final class SyncDevicesTest extends TestCase
         $this->assertSame([206, 100, 199], Copy::range('bytes=100-199', 1000));
         $this->assertSame([416, 0, -1], Copy::range('bytes=1000-', 1000));
         $this->assertSame([200, 0, 999], Copy::range('bytes=-500', 1000), 'a suffix range is not asked by the apps: the whole file');
+    }
+
+    /** Aikido: a signed change is taken once, whatever Range header comes with it; a download's ranges each once */
+    public function test_a_signed_post_is_taken_once_whatever_range_it_names(): void
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        $this->db->exec("INSERT INTO {rpos_devices} (device_id, public_key, unlock_key, paired_at) VALUES (1, :k, 'u', '2026-11-08 10:00:00')", ['k' => openssl_pkey_get_details($key)['key']]);
+        $now = 1793836800;
+        $signed = static function (string $method, string $uri, string $body) use ($key, $now): array {
+            openssl_sign(Devices::signed_text($method, $uri, $now, $body, ''), $sig, $key, OPENSSL_ALGO_SHA256);
+
+            return ['device' => '1', 'time' => (string) $now, 'sig' => base64_encode($sig), 'person' => ''];
+        };
+        $post = $signed('POST', '/pgt/sync/office/punch', '{"a":1}');
+        $this->assertTrue(Devices::verify($this->db, 'POST', '/pgt/sync/office/punch', '{"a":1}', $post, $now)['ok']);
+        foreach (['', 'bytes=1-', 'bytes=2-'] as $range) {
+            $this->assertSame('replay', Devices::verify($this->db, 'POST', '/pgt/sync/office/punch', '{"a":1}', $post + ['range' => $range], $now)['error'] ?? 'taken', $range);
+        }
+        $get = $signed('GET', '/pgt/sync/copy/1', '');
+        $this->assertTrue(Devices::verify($this->db, 'GET', '/pgt/sync/copy/1', '', $get + ['range' => 'bytes=0-99'], $now)['ok']);
+        $this->assertTrue(Devices::verify($this->db, 'GET', '/pgt/sync/copy/1', '', $get + ['range' => 'bytes=100-'], $now)['ok']);
+        $this->assertSame('replay', Devices::verify($this->db, 'GET', '/pgt/sync/copy/1', '', $get + ['range' => 'bytes=100-'], $now)['error'] ?? 'taken');
     }
 
     public function test_five_wrong_passwords_in_ten_minutes(): void

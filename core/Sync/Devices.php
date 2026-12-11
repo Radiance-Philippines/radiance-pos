@@ -177,7 +177,9 @@ final class Devices
         if ($device['revoked_at'] !== null) {
             return ['ok' => false, 'error' => 'revoked'];
         }
-        $range = trim((string) ($headers['range'] ?? ''));
+        // a download's parts are one signed GET asked by range; the range is not signed, so it never makes a change
+        // (a POST) new again (Aikido: one signed punch added again and again under other ranges)
+        $range = strtoupper($method) === 'GET' ? trim((string) ($headers['range'] ?? '')) : '';
         $text = self::signed_text($method, $uri, (string) $headers['time'], $body, (string) ($headers['person'] ?? ''));
         if (!self::remember_text($db, (int) $device_id, $text . ($range === '' ? '' : "\nrange " . $range), $now)) {
             return ['ok' => false, 'error' => 'replay'];
@@ -252,7 +254,9 @@ final class Devices
 
     /**
      * A person's token on this device, from their online sign-in (it replaces the one before): [token, expires_at]. The
-     * token is 32 random bytes in base64url without padding; only its sha256 is kept
+     * token is 32 random bytes in base64url without padding; only its sha256 is kept. issued_at stays the first sign-in
+     * of the person's tokens here since one was last revoked (a new sign-in keeps it, so what the device made offline
+     * before it is still theirs; a revoked token's next one starts again): the earliest an entry may be dated.
      * @return array{0: string, 1: int}
      */
     public static function mint_token(object $db, int $device_id, int $person_id, int $now): array
@@ -260,7 +264,9 @@ final class Devices
         $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
         $expires = $now + self::TOKEN_DAYS * 86400;
         $db->exec('INSERT INTO {rpos_device_people} (device_id, person_id, token_hash, issued_at, expires_at, revoked_at) VALUES (:d, :p, :h, :at, :until, NULL)'
-            . ' ON CONFLICT (device_id, person_id) DO UPDATE SET token_hash = excluded.token_hash, issued_at = excluded.issued_at, expires_at = excluded.expires_at, revoked_at = NULL', [
+            . ' ON CONFLICT (device_id, person_id) DO UPDATE SET token_hash = excluded.token_hash,'
+            . ' issued_at = CASE WHEN {rpos_device_people}.revoked_at IS NULL THEN min({rpos_device_people}.issued_at, excluded.issued_at) ELSE excluded.issued_at END,'
+            . ' expires_at = excluded.expires_at, revoked_at = NULL', [
                 'd' => $device_id, 'p' => $person_id, 'h' => hash('sha256', $token), 'at' => $now, 'until' => $expires,
             ]);
 
@@ -269,17 +275,19 @@ final class Devices
 
     /**
      * Whether $token is $person_id's on this device, not revoked, good at $at (unix seconds: an entry's own time, or
-     * now), the person still an employee of the shop
+     * now): not before the person's sign-in here (issued_at, Aikido: backdated entries) nor after it runs out, $skew
+     * seconds either way; the person still an employee of the shop
      */
     public static function token_ok(object $db, int $device_id, int $person_id, string $token, int $at, int $skew = 0): bool
     {
         if ($person_id <= 0 || preg_match('/^[A-Za-z0-9_-]{43}$/D', $token) !== 1) {
             return false;
         }
-        $row = $db->row('SELECT t.token_hash, t.expires_at FROM {rpos_device_people} t JOIN {employees} e ON e.person_id = t.person_id'
+        $row = $db->row('SELECT t.token_hash, t.issued_at, t.expires_at FROM {rpos_device_people} t JOIN {employees} e ON e.person_id = t.person_id'
             . ' WHERE t.device_id = :d AND t.person_id = :p AND t.revoked_at IS NULL AND e.deleted = 0', ['d' => $device_id, 'p' => $person_id]);
 
-        return $row !== null && hash_equals((string) $row['token_hash'], hash('sha256', $token)) && $at <= (int) $row['expires_at'] + $skew;
+        return $row !== null && hash_equals((string) $row['token_hash'], hash('sha256', $token)) && $at <= (int) $row['expires_at'] + $skew
+            && $at >= (int) $row['issued_at'] - $skew;
     }
 
     /**

@@ -15,7 +15,7 @@ $rule = '<tr><td style="font-weight: bold;text-align:center;">------------------
 <div id="receipt_wrapper" class="rpos-receipt-tablet" style="font-size:<?php echo (int) $r['font_size']; ?>px">
     <?php require __DIR__ . '/void_mark.php'; /* a voided sale printed again says VOID, on the paper (#97) */ ?>
     <div id="receipt_header">
-        <table style="margin-left: auto; margin-right: auto;">
+        <table role="presentation" style="margin-left: auto; margin-right: auto;">
             <?php if ($r['show_company']) : ?>
                 <?php foreach ([rpos_e($r['company']), nl2br(rpos_e($r['address'])), nl2br(rpos_e($r['phone'])), rpos_t('sales_receipt'), rpos_e($r['time'])] as $head) : ?>
                     <tr>
@@ -28,7 +28,7 @@ $rule = '<tr><td style="font-weight: bold;text-align:center;">------------------
         </table>
     </div>
 
-    <table>
+    <table role="presentation">
         <?php if ($r['customer'] !== null) : ?>
             <tr>
                 <td id="customer"><?php echo rpos_t('customers_customer'); ?>:</td>

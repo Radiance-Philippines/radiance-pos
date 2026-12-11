@@ -69,6 +69,22 @@ final class BackupsTest extends TestCase
         $this->assertSame(14, Backups::KEEP);
     }
 
+    /** Aikido: a backup kept after the window was worked out is not removed: the keep list is read again, under its lock */
+    public function test_the_window_reads_the_keep_list_again_before_it_removes(): void
+    {
+        $this->old('pos-20261020-180000.sqlite');
+        $this->old('pos-20261021-180000.sqlite');
+        $this->old('pos-20261022-180000.sqlite');
+        $dropped = Backups::rolled_off($this->files(), [], 1);
+        $this->assertSame(['pos-20261021-180000.sqlite', 'pos-20261020-180000.sqlite'], $dropped);
+        $this->keep(['pos-20261020-180000.sqlite']);
+        $this->assertSame(['pos-20261021-180000.sqlite'], Backups::roll_off($this->home, 'lr', $dropped));
+        $this->assertSame(['pos-20261022-180000.sqlite', 'pos-20261020-180000.sqlite'], $this->files());
+        $this->assertSame([], Backups::roll_off($this->home, '../lr', ['pos-20261020-180000.sqlite']));
+        $this->assertSame([], Backups::roll_off($this->home, 'lr', ['../pos.sqlite']));
+        $this->assertFileExists($this->home . '/tenants/lr/pos.sqlite');
+    }
+
     public function test_the_admin_keep_list_takes_backups_only(): void
     {
         $this->assertSame([], Backups::kept($this->home, 'lr'));

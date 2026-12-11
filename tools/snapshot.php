@@ -97,10 +97,9 @@ try {
 // the rolling window: the newest --keep copies, not counting the ones the admin keeps (they stay as they are)
 $all = Radiance\Backups::files($folder);
 $kept = Radiance\Backups::kept(dirname($folder, 2), basename($folder));
-$dropped = Radiance\Backups::rolled_off($all, $kept, $keep);
-foreach ($dropped as $old) {
-    unlink($backups . '/' . $old);
-}
+// removed under the shop's keep lock, the keep list read again first: a backup the admin keeps meanwhile stays
+$dropped = Radiance\Backups::roll_off(dirname($folder, 2), basename($folder), Radiance\Backups::rolled_off($all, $kept, $keep));
+$kept = Radiance\Backups::kept(dirname($folder, 2), basename($folder));
 $held = count(array_intersect($all, array_keys($kept)));
 $line = sprintf("snapshot %s: %d tables, %s rows, %.1f MB, %d kept%s", basename($target), count($counts), number_format(array_sum($counts)), filesize($target) / 1048576,
     count($all) - count($dropped) - $held, $held > 0 ? ' + ' . $held . ' kept by the admin' : '');

@@ -246,6 +246,9 @@ final class TimeClock
      */
     public static function on_pc_network(object $db, int $location_id, string $address, int $now): bool
     {
+        if (!self::branch_open($db, $location_id)) {
+            return false;
+        }
         $network = self::network($address);
 
         return $network !== '' && (int) $db->value('SELECT COUNT(*) FROM {rpos_clock_seen} WHERE location_id = :l AND address = :a AND seen_at >= :since',
@@ -255,8 +258,14 @@ final class TimeClock
     /** Whether a PC shows the branch's QR: one the owner set, or one that asked for it within SEEN seconds */
     public static function has_pc(object $db, int $location_id, int $now): bool
     {
-        return (int) $db->value('SELECT COUNT(*) FROM {rpos_clock_devices} WHERE location_id = :l AND revoked_at IS NULL', ['l' => $location_id]) > 0
-            || (int) $db->value('SELECT COUNT(*) FROM {rpos_clock_seen} WHERE location_id = :l AND seen_at >= :since', ['l' => $location_id, 'since' => $now - self::SEEN]) > 0;
+        return self::branch_open($db, $location_id) && ((int) $db->value('SELECT COUNT(*) FROM {rpos_clock_devices} WHERE location_id = :l AND revoked_at IS NULL', ['l' => $location_id]) > 0
+            || (int) $db->value('SELECT COUNT(*) FROM {rpos_clock_seen} WHERE location_id = :l AND seen_at >= :since', ['l' => $location_id, 'since' => $now - self::SEEN]) > 0);
+    }
+
+    /** Whether the branch is still open: there, and not archived (Aikido: an archived branch took punches) */
+    public static function branch_open(object $db, int $location_id): bool
+    {
+        return $db->value('SELECT 1 FROM {stock_locations} WHERE location_id = :l AND deleted = 0', ['l' => $location_id]) !== null;
     }
 
     // ---- the branch's spot ----
@@ -264,6 +273,9 @@ final class TimeClock
     /** @return array{lat: float, lng: float, radius: int}|null */
     public static function spot(object $db, int $location_id): ?array
     {
+        if (!self::branch_open($db, $location_id)) {
+            return null;
+        }
         $row = $db->row('SELECT lat, lng, radius FROM {rpos_clock_spots} WHERE location_id = :l', ['l' => $location_id]);
 
         return $row === null ? null : ['lat' => (float) $row['lat'], 'lng' => (float) $row['lng'], 'radius' => (int) $row['radius']];
@@ -365,6 +377,10 @@ final class TimeClock
         $at = date('Y-m-d H:i:s', $now);
         $punch_id = 0;
         $db->transaction(static function (object $db) use ($person_id, $location_id, $kind, $at, $phone, $lat, $lng, $accuracy, $distance, $qr, $proof, &$punch_id): void {
+            // the branch read again under the write lock: one archived meanwhile takes no punch
+            if (!self::branch_open($db, $location_id)) {
+                return;
+            }
             $prev = (string) ($db->value('SELECT hash FROM {rpos_punches} ORDER BY punch_id DESC LIMIT 1') ?? self::GENESIS);
             $fields = self::punch_fields($person_id, $location_id, $kind, $at, (int) $phone['phone_id'], $lat, $lng, $accuracy, $distance, $qr['window'], $proof);
             $db->exec('INSERT INTO {rpos_punches} (person_id, location_id, kind, at, phone_id, lat, lng, accuracy, distance, "window", prev_hash, hash, proof)'
@@ -374,6 +390,9 @@ final class TimeClock
                 ]);
             $punch_id = (int) $db->value('SELECT MAX(punch_id) FROM {rpos_punches}');
         });
+        if ($punch_id === 0) {
+            return $refuse('qr', $location_id);
+        }
 
         return ['ok' => true, 'punch_id' => $punch_id, 'kind' => $kind, 'at' => $at, 'location_id' => $location_id, 'distance' => $distance, 'proof' => $proof];
     }

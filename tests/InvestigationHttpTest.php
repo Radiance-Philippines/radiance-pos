@@ -12,6 +12,7 @@ use Radiance\SupportPass;
  * against the shop's median.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
+require_once __DIR__ . '/fixtures/support_pass.php';
 
 final class InvestigationHttpTest extends TestCase
 {
@@ -243,7 +244,7 @@ final class InvestigationHttpTest extends TestCase
         $body = SupportPass::b64url_encode((string) json_encode($claims));
         $pass = $body . '.' . SupportPass::b64url_encode(sodium_crypto_sign_detached(SupportPass::CONTEXT . $body, (string) base64_decode(self::$secret)));
         $jar = self::jar();
-        [$status] = self::request($jar, 'GET', 'sso/support?pass=' . $pass);
+        [$status] = rpos_test_support_post('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/', $jar, $pass);
         TestCase::assertSame(302, $status, 'the pass signs in');
         [, , $page] = self::request($jar, 'GET', 'home');
         preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);

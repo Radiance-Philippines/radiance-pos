@@ -85,7 +85,7 @@ final class Dr_parser
                 $header['page'] = (int) $m[1];
                 $header['pages'] = (int) $m[2];
             }
-            if ($header['dr_no'] === '' && preg_match('/\b(?:ORDER|D\.?\s?R\.?|DELIVERY\s+RECEIPT|(?:SALES\s+|CHARGE\s+)?INVOICE|S\.?\s?I\.?)\s*(?:NO\.?|N[O0]\.?|#|NUMBER)\s*[:.#]?\s*([A-Z]{0,3}-?\d{3,}[A-Z0-9-]*)/', $upper, $m) === 1) {
+            if ($header['dr_no'] === '' && preg_match('/\b(?:ORDER|D\.?\s?R\.?|DELIVERY\s+RECEIPT|(?:SALES\s+|CHARGE\s+)?INVOICE|S\.?\s?I\.?)\s*(?:N[O0]\.?|#|NUMBER)\s*[:.#]?\s*([A-Z]{0,3}-?\d{3,}[A-Z0-9-]*)/', $upper, $m) === 1) {
                 $header['dr_no'] = rtrim($m[1], '-');
                 if (self::is_header_only($upper)) {
                     continue;

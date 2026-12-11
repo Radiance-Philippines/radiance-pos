@@ -26,15 +26,16 @@ final class Voids
     /** the longest reason text kept */
     public const TEXT_MAX = 255;
 
-    /** @var array<int, bool> per connection: the shop file has migration 0010 */
-    private static array $ready = [];
-    /** @var array<int, bool> per connection: the shop file has migration 0014's reason columns */
-    private static array $reasons = [];
+    /** @var \WeakMap<\PDO, bool>|null per connection: the shop file has migration 0010 (a WeakMap: a freed PDO's object id is reused, so an id key could answer for another file) */
+    private static ?\WeakMap $ready = null;
+    /** @var \WeakMap<\PDO, bool>|null per connection: the shop file has migration 0014's reason columns (a WeakMap: a freed PDO's object id is reused, so an id key could answer for another file) */
+    private static ?\WeakMap $reasons = null;
 
     /** Whether this shop file has the machines' tables (migration 0010) */
     public static function ready(object $db): bool
     {
-        $key = spl_object_id($db->pdo());
+        self::$ready ??= new \WeakMap();
+        $key = $db->pdo();
         if (!isset(self::$ready[$key])) {
             self::$ready[$key] = $db->driver() === 'sqlite'
                 && $db->value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :n", ['n' => trim(\Db::table('rpos_voids'), '`')]) !== null;
@@ -46,7 +47,8 @@ final class Voids
     /** Whether this shop file keeps the void's reason (migration 0014) */
     public static function has_reasons(object $db): bool
     {
-        $key = spl_object_id($db->pdo());
+        self::$reasons ??= new \WeakMap();
+        $key = $db->pdo();
         if (!isset(self::$reasons[$key])) {
             self::$reasons[$key] = self::ready($db) && in_array('reason_code', array_column($db->select('PRAGMA table_info(' . \Db::table('rpos_voids') . ')'), 'name'), true);
         }

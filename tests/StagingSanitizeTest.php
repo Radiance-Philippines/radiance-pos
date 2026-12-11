@@ -282,6 +282,8 @@ final class StagingSanitizeTest extends TestCase
         }
         $db->pdo()->exec('CREATE TABLE shop_app_config ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL)');
         $db->pdo()->exec("INSERT INTO shop_app_config (\"key\", \"value\") VALUES ('rpos_time_clock', '1')");
+        $db->pdo()->exec('CREATE TABLE shop_stock_locations (location_id INTEGER PRIMARY KEY, location_name TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)');
+        $db->pdo()->exec("INSERT INTO shop_stock_locations (location_id, location_name) VALUES (1, 'Lipa')");
         $key = 'a-test-key-not-the-shops';
         $spot = [13.9411, 121.1631];
         TimeClock::set_spot($db, 1, $spot[0], $spot[1], 100, 2, '2026-10-31 08:00:00');

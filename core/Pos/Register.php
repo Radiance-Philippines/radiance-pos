@@ -58,6 +58,12 @@ final class Register
      * page for each request; off for the engine's own tests and the seeds, which ring returns as before
      */
     public bool $return_rules = false;
+    /**
+     * The branches the employee sells from (Sales::open: their sales grants), every line's branch checked against them
+     * on Complete (Aikido: a shared quote or work order resumed from another branch); null: any, as the engine's tests
+     * @var list<int>|null
+     */
+    public ?array $sell_from = null;
     /** The device's BIR machine (#86), set by the page for each request, never kept with the sale: null = none */
     public ?MachineCounter $machine = null;
     /**
@@ -128,11 +134,12 @@ final class Register
     public function select_customer(string $customer_id): array
     {
         $this->boot();
-        $customer = $this->store->customer($customer_id);
+        $customer = $this->active_customer($customer_id);
         if ($customer !== null) {
             if ((int) $customer_id !== $this->customer_id) {
                 $this->forget_buyer();
                 $this->forget_rung();
+                $this->forget_customer_payments();
             }
             $this->customer_id = (int) $customer_id;
             // a special-discount customer's discount goes only on the lines its code covers (#99)
@@ -141,6 +148,14 @@ final class Register
         }
 
         return $this->reload();
+    }
+
+    /** A customer the register may choose or charge points to: one still on the books (Aikido: a deleted one never) */
+    private function active_customer(int|string|null $customer_id): ?array
+    {
+        $customer = $this->store->customer($customer_id);
+
+        return $customer === null || (int) ($customer['deleted'] ?? 0) === 1 ? null : $customer;
     }
 
     public function change_mode(string $mode): array
@@ -329,6 +344,9 @@ final class Register
                 $valid = false;
             }
         }
+        if ($valid && !$this->discount_in_range($line, $price, $discount, $discount_type)) {
+            $valid = false;
+        }
         if ($valid) {
             $this->cart->edit_item($line, (string) ($post['description'] ?? ''), (string) ($post['serialnumber'] ?? ''), $quantity, $discount, $discount_type, $price, $discounted_total);
             $this->payments->clear();
@@ -339,6 +357,22 @@ final class Register
         $data['warning'] = $this->out_of_stock($item_id, $location);
 
         return $this->reload($data);
+    }
+
+    /**
+     * A line's price and discount as the register takes them (Aikido: discount bounds): the price and the discount are
+     * never below zero and a percent discount is at most 100. A fixed one above the price is taken and counts as the
+     * price (Cart::item_discount caps every line's discount at the line), so a line with the shop's default discount
+     * still takes a new quantity.
+     */
+    private function discount_in_range(int $line, Num $price, Num $discount, ?int $discount_type): bool
+    {
+        $type = $discount_type ?? ($this->cart->lines[$line]->discount_type ?? Line::PERCENT);
+        if (!in_array($type, [Line::PERCENT, Line::FIXED], true) || $price->sign() < 0 || $discount->sign() < 0) {
+            return false;
+        }
+
+        return $type !== Line::PERCENT || !$discount->gt(Num::int(100));
     }
 
     public function delete_item(int $line): array
@@ -353,9 +387,7 @@ final class Register
     public function remove_customer(): array
     {
         $this->boot();
-        $this->giftcard_remainder = null;
-        $this->rewards_remainder = null;
-        $this->payments->delete(Payment::REWARDS);
+        $this->forget_customer_payments();
         $this->invoice_number = null;
         $this->quote_number = null;
         $this->customer_id = -1;
@@ -366,6 +398,25 @@ final class Register
     }
 
     /** Another customer: the lines brought back from a saved sale no longer keep that sale's coverage (#99) */
+    /**
+     * Another customer, or none: the points paid and the gift cards bound to the customer before are not this one's
+     * (Aikido: customer-bound tender kept after a customer change); a card anyone may use stays
+     */
+    private function forget_customer_payments(): void
+    {
+        $this->giftcard_remainder = null;
+        $this->rewards_remainder = null;
+        $this->payments->delete(Payment::REWARDS);
+        foreach (array_keys($this->payments->copy()) as $type) {
+            if (str_starts_with($type, Payment::GIFT_CARD . ':')) {
+                $card = $this->store->giftcard(substr($type, strlen(Payment::GIFT_CARD) + 1));
+                if ($card === null || $card['person_id'] !== null) {
+                    $this->payments->delete($type);
+                }
+            }
+        }
+    }
+
     private function forget_rung(): void
     {
         foreach ($this->cart->lines as $line) {
@@ -467,8 +518,26 @@ final class Register
 
                 return $this->reload($data);
             }
+            // never finer than the shop's money (Aikido: 99.6 in a whole-peso shop is "covered" within half a peso)
+            if (!$parsed->round($this->shop->currency_decimals, Num::HALF_UP)->eq($parsed)) {
+                $data['error'] = ['key' => 'rpos_sales_tender_decimals', 'args' => [(string) $this->shop->currency_decimals]];
+
+                return $this->reload($data);
+            }
         } elseif ($typed === '') {
             $data['error'] = ['key' => 'sales_must_enter_numeric_giftcard'];
+
+            return $this->reload($data);
+        }
+        if (!in_array($payment_type, [Payment::GIFT_CARD, Payment::REWARDS, Payment::WITHHOLDING], true) && !$this->tender_in_range($payment_type, $parsed)) {
+            $data['error'] = ['key' => $this->buyer_is_owed() ? 'rpos_sales_refund_over' : 'rpos_sales_tender_over', 'args' => [$this->display->currency($this->exact_due()->abs())]];
+
+            return $this->reload($data);
+        }
+
+        if (in_array($payment_type, [Payment::GIFT_CARD, Payment::REWARDS], true) && !$this->stored_value_fits()) {
+            // Aikido: a gift card or points pay what is due, or take back a refund of goods; never an overpayment's excess
+            $data['error'] = ['key' => 'rpos_sales_tender_over', 'args' => [$this->display->currency($this->exact_due()->sign() > 0 ? $this->exact_due() : Num::zero())]];
 
             return $this->reload($data);
         }
@@ -497,7 +566,7 @@ final class Register
                 $this->payments->add($type, $due->cmp($value) <= 0 ? $due : $value, 0, $due->cmp($value) > 0 || !$due->is_zero());
             }
         } elseif ($payment_type === Payment::REWARDS) {
-            $customer = $this->store->customer($this->get_customer());
+            $customer = $this->active_customer($this->get_customer());
             if ($customer !== null && !empty($customer['package_id'])) {
                 $points = $customer['points'] === null ? Num::zero() : Num::int((int) $customer['points']);
                 $current = $this->payments->get($payment_type)?->payment_amount ?? Num::zero();
@@ -538,6 +607,60 @@ final class Register
         return $this->reload($data);
     }
 
+    /**
+     * What is still owed to the shop to the centavo (below zero: owed to the buyer), the sale's total without cash
+     * rounding less what is paid: what a non-cash payment may cover exactly
+     */
+    private function exact_due(): Num
+    {
+        return Num::bc_sub($this->get_total(false), $this->payments->total(), $this->shop->scale);
+    }
+
+    /**
+     * Whether a typed tender fits the sale (Aikido: negative tenders, refunds over the goods, non-cash change; the
+     * owner's decision of 2026-12-11 over tests/golden/README #2, #3). While the shop is owed, a payment is above 0 and
+     * only cash may be more than is due (its change); while the buyer is owed (a return, or a sale of returned goods),
+     * the refund is typed below 0 and never more than they are owed (cash: as cash-rounded).
+     */
+    private function tender_in_range(string $payment_type, Num $amount): bool
+    {
+        $exact = $this->exact_due();
+        $is_cash = $payment_type === Payment::CASH;
+        if ($this->buyer_is_owed()) {
+            $limit = $exact->sign() < 0 ? $exact->abs() : Num::zero();
+            if ($is_cash) {
+                $rounded = $this->totals->cash_round($limit);
+                $limit = $rounded->gt($limit) ? $rounded : $limit;
+            }
+
+            return $amount->sign() <= 0 && !$amount->abs()->gt($limit);
+        }
+        if ($amount->sign() < 0) {
+            return false;
+        }
+
+        return $is_cash || !$amount->gt($exact->sign() > 0 ? $exact : Num::zero());
+    }
+
+    /**
+     * Whether a gift card or points may be paid now: something is due, or the goods themselves are coming back (a
+     * refund onto the card or the points); never the excess of a cash overpayment, which is change
+     */
+    private function stored_value_fits(): bool
+    {
+        $due = $this->amount_due();
+
+        return $due->sign() > 0 || ($due->sign() < 0 && $this->get_total(false)->sign() < 0);
+    }
+
+    /** Whether the sale owes the buyer (a return's refund), by what is left to pay or, with nothing left, by its mode */
+    private function buyer_is_owed(): bool
+    {
+        $exact = $this->exact_due();
+
+        return $exact->sign() < 0 || ($exact->sign() === 0 && $this->get_mode() === 'return');
+    }
+
     public function delete_payment(string $payment_id): array
     {
         $this->boot();
@@ -553,6 +676,16 @@ final class Register
     public function complete(): ?array
     {
         $this->boot();
+        // Aikido: what the cart took while a feature was on is not completed after the admin switched it off
+        $off = $this->drop_switched_off();
+        if ($off !== null) {
+            return $this->reload(['error' => ['key' => 'rpos_sales_feature_off', 'args' => [$off]]]);
+        }
+        foreach ($this->cart->lines as $line) {
+            if ($this->sell_from !== null && !in_array($line->item_location, $this->sell_from, true)) {
+                return $this->reload(['error' => ['key' => 'rpos_sales_line_branch', 'args' => []]]);
+            }
+        }
         $vat_exempt = $this->sync_vat_exemption();
         $buyer = $this->buyer();
         if ($buyer !== null && $buyer['required'] && $buyer['id_number'] === '') {
@@ -740,18 +873,42 @@ final class Register
         return $this->reload();
     }
 
+    /**
+     * Gift Card payments while the admin has Gift Cards off, a quote or a work order while Invoices are off: taken off
+     * the sale (a plain sale again, its payments to take again)
+     * @return string|null what was taken off, else null
+     */
+    private function drop_switched_off(): ?string
+    {
+        $off = null;
+        if (!\Radiance\Features::on('giftcards')) {
+            foreach (array_keys($this->payments->copy()) as $type) {
+                if (str_starts_with($type, Payment::GIFT_CARD . ':')) {
+                    $this->payments->delete($type);
+                    $this->giftcard_remainder = null;
+                    $off = Payment::GIFT_CARD;
+                }
+            }
+        }
+        if (in_array($this->get_mode(), ['sale_quote', 'sale_work_order'], true) && !\Radiance\Features::on('invoices')) {
+            $off ??= $this->get_mode() === 'sale_quote' ? 'Quote' : 'Work Order';
+            $this->mode = 'sale';
+            $this->sale_type = SaveRows::SALE_TYPE_POS;
+            $this->payments->clear();
+        }
+
+        return $off;
+    }
+
     /** Sales::cancel(): a resumed suspended sale is canceled (a work order keeps its row as canceled) */
     public function cancel(): array
     {
         $this->boot();
         if ($this->sale_id !== -1) {
-            $saver = new SaveRows($this->shop, $this->store, $this->now->format('Y-m-d H:i:s'));
-            if ($this->sale_type === SaveRows::SALE_TYPE_WORK_ORDER) {
-                $saver->update_sale_status($this->sale_id, SaveRows::CANCELED, $this->person_id);
-            } else {
-                $saver->delete_sale($this->sale_id, 0, true, $this->person_id);
-                $this->sale_id = -1;
-            }
+            // Aikido: only a sale still suspended; one completed since is voided from the sales list (sales_delete)
+            (new SaveRows($this->shop, $this->store, $this->now->format('Y-m-d H:i:s')))
+                ->cancel_suspended($this->sale_id, $this->person_id, $this->sale_type === SaveRows::SALE_TYPE_WORK_ORDER);
+            $this->sale_id = -1;
         }
         $this->clear_all();
 

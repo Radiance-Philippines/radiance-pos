@@ -32,14 +32,14 @@ $rpos_text = static fn (array $row): string => rpos_e($row[0]) . ($row[1] ? '&#8
         <?php endforeach; ?>
     </div>
     <?php endif; ?>
-    <table cellspacing="<?= rpos_e((string) $config['barcode_page_cellspacing']) ?>" width="<?= rpos_e($config['barcode_page_width'] . '%') ?>">
+    <table role="presentation" cellspacing="<?= rpos_e((string) $config['barcode_page_cellspacing']) ?>" width="<?= rpos_e($config['barcode_page_width'] . '%') ?>">
         <tr>
             <?php foreach ($labels as $rpos_i => $rpos_label) : ?>
             <?php if ($rpos_i % $rpos_per_row === 0 && $rpos_i !== 0) : ?>
         </tr>
         <tr>
             <?php endif; ?>
-            <td><table class="rpos-label">
+            <td><table role="presentation" class="rpos-label">
                 <tr><td align="center"><?= $rpos_text($rpos_label['rows'][0]) ?></td></tr>
                 <tr><td align="center"><?php if ($rpos_label['drawing'] !== null) : ?><?= $rpos_label['drawing']->svg((string) $rpos_label['seed']) ?><?php else : ?><span class="rpos-barcode-error"><?= rpos_t('rpos_barcodes_cannot_encode', $rpos_label['error']['value'], $rpos_names[$rpos_label['error']['type']] ?? $rpos_label['error']['type']) ?></span><?php endif; ?></td></tr>
                 <tr><td align="center"><?= $rpos_text($rpos_label['rows'][1]) ?></td></tr>

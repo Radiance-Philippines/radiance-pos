@@ -69,7 +69,7 @@ for (const [slug, lang] of [['proof-en', 'en-US'], ['proof-fil', 'tl-PH']]) {
             let i = 0; while (a[i] === b[i]) i++;
             console.log('DIFF at', i, JSON.stringify(a.slice(Math.max(0, i - 30), i + 40)), 'vs', JSON.stringify(b.slice(Math.max(0, i - 30), i + 40)));
         }
-        console.log(same ? 'ok' : 'BAD', lang, name, got.blocks.length + ' blocks', same ? '' : '');
+        console.log(same ? 'ok' : 'BAD', lang, name, got.blocks.length + ' blocks');
         results.push({ name, lang, kind, url: rel, blocks: got.blocks, wordsEqual: same });
     }
     await ctx.close();

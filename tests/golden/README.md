@@ -178,12 +178,12 @@ Each item names a fixture where it shows.
    `rewards-0004-spend-all`; a card worth less than that is fine (`giftcards-0005`, `edge-0023`). With cash rounding
    on this setup the adjustment is computed on total + VAT (132.44 shown as 132 cash, adjustment +0.37 instead of
    -0.44): `cash_rounding-*-ph-vat`.
-2. **Fixed in the reference app at fb1918e (upstream fixed it in 3.3.9, lost again in the CI4 rewrite).** **Overpaying with no Cash payment fails the sale.** `complete()` adds a Cash row for the change without its
+2. **Changed by the owner, 2026-12-11 (Aikido: non-cash overpayments, see "Changed by the owner" below).** Fixed in the reference app at fb1918e (upstream fixed it in 3.3.9, lost again in the CI4 rewrite). **Overpaying with no Cash payment fails the sale.** `complete()` adds a Cash row for the change without its
    `cash_adjustment` value; the INSERT of NULL into that NOT NULL column fails, the whole sale is rolled back and
    `complete()` shows a blank page with the cart still open (`db_errors` in the fixture). GCash 200 for 157.45:
    `payments-0005-gcash-over`; also 1 above. (`zero_large-0009-max-price` fails the same way, there because the
    amounts no longer fit their columns.)
-3. When a Cash payment exists, the change for a GCash overpayment is refunded from it, even from a Cash payment of
+3. **Changed by the owner, 2026-12-11 (see below).** When a Cash payment exists, the change for a GCash overpayment is refunded from it, even from a Cash payment of
    0.00: the takings then read "Cash -42.55, GCash 200.00". `payments-0016-cash-zero-gcash-over`.
 
 **Tax**
@@ -217,7 +217,7 @@ Each item names a fixture where it shows.
 11. Values typed with more decimals than the currency are used as typed: a 10.555% discount gives 79.50 on the
     receipt, but is stored as 10.56 and the takings recompute 79.49 (`discounts-0015`); a price of 0.125 × 10 gives
     1.25 on the receipt and is stored as 0.13 (takings 1.30, `edge-0004`); a payment of 157.449 is kept and stored
-    as 157.45 (`payments-0010`).
+    as 157.45 (`payments-0010`; changed by the owner, 2026-12-11: refused, see below).
 12. Editing a line re-posts the other fields as displayed: a 10.555 price becomes 10.56 when the quantity is later
     changed (`edge-0003`), and with quantity decimals 0 a quantity of 1.5 becomes 2 when the price is edited
     (`quantity-0009`, `quantity-0010`).
@@ -248,7 +248,7 @@ Each item names a fixture where it shows.
 
 **Discounts, kits, lines**
 
-21. A fixed discount above the price makes the line negative (no limit), except in kits, where each component's
+21. **Changed by the owner, 2026-12-11 (see below).** A fixed discount above the price makes the line negative (no limit), except in kits, where each component's
     fixed discount is capped at its price and the rest moves to the next component. `discounts-0012`,
     `sc_pwd-0010`, `kits-*`.
 22. A customer's discount replaces the default sales discount even when it is 0.00 (`edge-0021`); choosing a
@@ -288,6 +288,30 @@ Each item names a fixture where it shows.
     recordings' reprints were changed to it: the receipt at Complete for the first four; for `edge-0004`, whose price
     0.125 is saved as 0.13, its saved total 1.30 less its saved VAT 0.13. `tests/ReprintTaxesTest.php` changes a rate,
     switches in-price / on-top and deletes the rate after a sale: its reprint stays the same to the centavo.
+
+## Changed by the owner (2026-12-11, Aikido: business logic bypass)
+
+The owner decided four recorded behaviours are refused or capped in radiance-pos, whatever the reference app does
+(`tests/RegisterEngineTest.php` checks each):
+
+- **A non-cash payment is never more than what is due, and no payment is below zero while the shop is owed**
+  (`Register::tender_in_range`, the exact amount due without cash rounding): only cash carries change, so a GCash
+  overpayment is refused with `rpos_sales_tender_over` instead of failing the sale (#2) or being paid back in cash (#3).
+  `payments-0005-gcash-over`, `payments-0016-cash-zero-gcash-over`, `zero_large-0009-max-price`: the payment is refused
+  and Complete is not offered (`ui_blocked`), so no sale is saved.
+- **A refund is typed below zero and is never more than what the buyer is owed** (cash: as cash-rounded),
+  `rpos_sales_refund_over`.
+- **A payment is never finer than the shop's money** (`rpos_sales_tender_decimals`): a payment typed with more
+  decimals than the currency has is refused, so a whole-peso shop is never "covered" by 99.6 within half a peso (#11).
+  `payments-0010-cash-decimals`: the payment is refused and Complete is not offered (`ui_blocked`).
+- **No discount makes a line worth less than nothing** (`Cart::item_discount`): a line's discount amount is between 0
+  and the line's total, as a kit's components already were (#21); a typed discount below zero or a percent above 100 is
+  refused. `discounts-0012-line`, `discounts-0017-default`, `ph_vat-0029-cart`, `-0037`, `-0039`, `-0040`,
+  `sc_pwd-0010-sc-fixed`.
+
+Those eleven recordings were brought to radiance-pos's values with `GoldenReplay::record()` (the scenario played and every
+value that differs written into its fixture, in the recorder's layout); every other recording is still the reference
+app's.
 
 Seen in the code, not exercised by a scenario: `Sale::check_work_order_number_exists` looks in `invoice_number`,
 so duplicate work order numbers are never detected; `Tax::delete` deletes from a `tax_tax_rates` table that does

@@ -273,10 +273,47 @@ final class Google
         return 'rpos_own_' . preg_replace('/[^a-z0-9]/', '', defined('RPOS_TENANT') ? RPOS_TENANT : 'local');
     }
 
-    /** Whether this browser is marked as its person's own device */
-    public static function own_device(array $cookies): bool
+    /**
+     * The own-device cookie's value: a random mark signed with the shop's key (as Bir_device's), so a browser can't
+     * mark itself by writing the cookie (Aikido: Reliance on Cookies Without Integrity); '' when the shop has no key.
+     * $encryption_key: the shop's ENCRYPTION_KEY (null: this shop's)
+     */
+    public static function own_value(?string $encryption_key = null): string
     {
-        return ($cookies[self::own_cookie()] ?? '') === '1';
+        $key = self::own_key($encryption_key);
+
+        return $key === '' ? '' : self::own_sign(bin2hex(random_bytes(16)), $key);
+    }
+
+    /** Whether this browser is marked as its person's own device: the cookie as own_value() signed it for this shop */
+    public static function own_device(array $cookies, ?string $encryption_key = null): bool
+    {
+        $key = self::own_key($encryption_key);
+        $value = $cookies[self::own_cookie()] ?? null;
+        if ($key === '' || !is_string($value) || !preg_match('/^([0-9a-f]{32})\.[A-Za-z0-9_-]{43}$/', $value, $m)) {
+            return false;
+        }
+
+        return hash_equals(self::own_sign($m[1], $key), $value);
+    }
+
+    private static function own_sign(string $mark, string $key): string
+    {
+        $mac = rtrim(strtr(base64_encode(hash_hmac('sha256', self::own_cookie() . '|' . $mark, $key, true)), '+/', '-_'), '=');
+
+        return $mark . '.' . $mac;
+    }
+
+    /** The own-device signing key from the shop's ENCRYPTION_KEY, '' when the shop has none */
+    private static function own_key(?string $encryption_key): string
+    {
+        if ($encryption_key === null) {
+            require_once dirname(__DIR__) . '/modules/config/lib/Crypt.php';
+            $encryption_key = \RposConfig\Crypt::key();
+        }
+        $secret = $encryption_key;
+
+        return $secret === '' ? '' : hash_hkdf('sha256', $secret, 32, 'radiance-pos own device');
     }
 
     /** An email as owners and admins see it: "ma•••@gmail.com" */

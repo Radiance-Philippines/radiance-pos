@@ -88,11 +88,11 @@ final class Chat_files
         if ($error !== UPLOAD_ERR_OK || !is_file($tmp)) {
             return 'rpos_chat_file_failed';
         }
-        $size = (int) filesize($tmp);
-        if ($size <= 0) {
+        $bytes = (int) filesize($tmp); // the file itself, not the size the browser said
+        if ($bytes <= 0) {
             return 'rpos_chat_file_failed';
         }
-        if ($size > self::MAX_BYTES) {
+        if ($bytes > self::MAX_BYTES) {
             return 'rpos_chat_file_too_big';
         }
         $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
@@ -134,7 +134,7 @@ final class Chat_files
         }
         @chmod($this->dir . '/' . $path, 0600);
 
-        return array_merge($kept, ['path' => $path, 'size' => $size]);
+        return array_merge($kept, ['path' => $path, 'size' => $bytes]);
     }
 
     /**

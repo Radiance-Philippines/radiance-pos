@@ -317,7 +317,9 @@
     });
     document.addEventListener('rpos-receivings-deleted', function (event) {
         var url = (event as CustomEvent<DeletedDetail | null>).detail && (event as CustomEvent<DeletedDetail | null>).detail!.url;
-        if (url) { setTimeout(function () { window.location.href = url!; }, 600); }
+        var next = url ? new URL(url, window.location.href) : null;
+        // only ever onward within this site
+        if (next && next.origin === window.location.origin) { setTimeout(function () { window.location.assign(next!.href); }, 600); }
     });
 
     // ---------------------------------------------------------------- receipt

@@ -384,6 +384,11 @@ class Login extends Trongate
                     // P3a (#366): a Retired shop, Radiance ID didn't take it: nothing was changed, the page again with the words
                     \Radiance\Lang::load('rpos_iam');
                     $error = \Radiance\Lang::line('rpos_iam_account_later');
+                } catch (\Radiance\GoogleLinkGone) {
+                    // the link was removed while the form was open: nothing was changed, and no sign-in
+                    unset($_SESSION[self::GOOGLE_RESET]);
+                    $_SESSION[self::FLASH] = \Radiance\Lang::line('rpos_google_reset_expired');
+                    redirect(BASE_URL . 'login');
                 }
             }
             if ($error === '') {

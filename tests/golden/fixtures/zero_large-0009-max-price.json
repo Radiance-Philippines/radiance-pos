@@ -127,12 +127,12 @@
         "total": "9999999999999.9900",
         "non_cash_total": "9999999999999.9900",
         "cash_total": "9999999999999.9900",
-        "amount_due": "-0.0100",
-        "non_cash_amount_due": "-0.0100",
-        "cash_amount_due": "-0.0100",
-        "amount_change": "0.01",
-        "payments_total": "10000000000000.0000",
-        "payments_cover_total": "1",
+        "amount_due": "0",
+        "non_cash_amount_due": "0",
+        "cash_amount_due": "0",
+        "amount_change": "0",
+        "payments_total": "0",
+        "payments_cover_total": "",
         "cash_rounding": "0",
         "cash_mode": "0",
         "item_count": "1",
@@ -145,39 +145,28 @@
         "pos_mode": "1",
         "lines": [{"line": "1", "item_id": "1", "quantity": "1", "price": "9999999999999.99", "discount": "0", "discount_type": "0", "total": "9999999999999.9900", "discounted_total": "9999999999999.9900", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}],
         "taxes": [{"key": "X12-VAT", "tax_group": "VAT", "name": "VAT", "tax_type": "0", "tax_rate": "12.0000", "sale_tax_basis": "10000000000000", "sale_tax_amount": "1071428571428.6", "print_sequence": "20", "rounding_code": "1", "sales_tax_code_id": "1", "jurisdiction_id": "1", "tax_category_id": "1"}],
-        "payments": [{"key": "GCash", "payment_type": "GCash", "payment_amount": "10000000000000", "cash_refund": "0", "cash_adjustment": "0"}],
+        "payments": [],
         "display": {
           "subtotal": "₱8,928,571,428,571.39",
           "total": "₱9,999,999,999,999.99",
           "non_cash_total": "₱9,999,999,999,999.99",
           "cash_total": "₱9,999,999,999,999.99",
           "prediscount_subtotal": "₱9,999,999,999,999.99",
-          "payments_total": "₱10,000,000,000,000.00",
-          "amount_due": "-₱0.01",
-          "cash_amount_due": "-₱0.01",
-          "amount_change": "₱0.01",
+          "payments_total": "₱0.00",
+          "amount_due": "₱0.00",
+          "cash_amount_due": "₱0.00",
+          "amount_change": "₱0.00",
           "discount_negated": "₱0.00",
           "taxes": ["12% VAT ₱1,071,428,571,428.60"],
           "lines": [{"price": "₱9,999,999,999,999.99", "quantity": "1", "total": "₱9,999,999,999,999.99", "discounted_total": "₱9,999,999,999,999.99"}],
-          "payments": ["GCash -₱10,000,000,000,000.00"]
+          "payments": []
         },
         "item_taxes": [{"line": "1", "item_id": "1", "name": "VAT", "percent": "12.0000", "tax_type": "0", "rounding_code": "1", "cascade_sequence": "1", "item_tax_amount": "1071428571428.5704", "sales_tax_code_id": "1", "jurisdiction_id": "1", "tax_category_id": "1"}],
-        "ui": {"amount_tendered": "-0.01", "amount_tendered_cash_mode": "-0.01", "complete_offered": true}
+        "ui": {"amount_tendered": "0.00", "amount_tendered_cash_mode": "0.00", "complete_offered": ""}
       },
       "session": {"cart_types": {"1": "quantity integer, price string, discount string, total string, discounted_total string"}, "payment_types": {"GCash": "payment_amount double, cash_refund integer"}}
     },
-    {
-      "op": "complete",
-      "input": {"op": "complete"},
-      "request": {"route": "sales/complete", "post": {}},
-      "page": null,
-      "session": {"cart_types": {"1": "quantity integer, price string, discount string, total string, discounted_total string"}, "payment_types": {"GCash": "payment_amount double, cash_refund integer"}},
-      "db_errors": [
-        "Query error: Out of range value for column 'payment_amount' at row 1 - Invalid query: INSERT INTO `sales_payments` (`sale_id`, `payment_type`, `payment_amount`, `cash_refund`, `cash_adjustment`, `employee_id`) VALUES (1, 'GCash', 10000000000000, 0, 0, '1')",
-        "Query error: Out of range value for column 'sale_tax_basis' at row 1 - Invalid query: INSERT INTO `sales_taxes` (`sale_id`, `tax_type`, `tax_group`, `sale_tax_basis`, `sale_tax_amount`, `print_sequence`, `name`, `tax_rate`, `sales_tax_code_id`, `jurisdiction_id`, `tax_category_id`, `rounding_code`) VALUES (1, '0', 'VAT', 10000000000000, 1071428571428.6, '20', 'VAT', '12.0000', '1', '1', '1', '1')",
-        "Query error: Out of range value for column 'item_tax_amount' at row 1 - Invalid query: INSERT INTO `sales_items_taxes` (`sale_id`, `item_id`, `line`, `name`, `percent`, `tax_type`, `rounding_code`, `cascade_sequence`, `item_tax_amount`, `sales_tax_code_id`, `tax_category_id`, `jurisdiction_id`) VALUES (1, '1', 1, 'VAT', '12.0000', '0', '1', '1', '1071428571428.5704', '1', '1', '1')"
-      ]
-    }
+    {"op": "complete", "input": {"op": "complete"}, "ui_blocked": "the register does not offer Complete here (payments do not cover the total); add \"force\": true to post it anyway"}
   ],
   "db": {
     "item_quantities": [{"item_id": "1", "location_id": "1", "quantity": "100.000"}],

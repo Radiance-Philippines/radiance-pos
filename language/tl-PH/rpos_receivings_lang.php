@@ -6,6 +6,7 @@
 
 $lang["rpos_receivings_stock_in"] = "[%1 sa %2]";
 $lang["rpos_receivings_too_long"] = "Masyadong mahaba ang %1 (hanggang %2 na character lang).";
+$lang["rpos_receivings_line_branch"] = "May linya na nasa lokasyong hindi mo hawak sa pagtanggap (resibo ng ibang lokasyon). Alisin ito, o ipatapos sa may hawak doon.";
 $lang["rpos_receivings_line_too_long"] = "Masyadong mahaba ang paglalarawan ng %1 (hanggang %2 na character lang). Paikliin muna, saka tapusin ulit.";
 $lang["rpos_receivings_needs_sqlite"] = "Gumagana ang receiving sa sariling SQLite file ng shop. Sa MySQL pa binabasa ang shop na ito.";
 $lang["rpos_receivings_no_location"] = "Wala kang lokasyon na pwedeng pag-receive-an ng stock.";

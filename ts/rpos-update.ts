@@ -214,7 +214,7 @@ type UpdateShown = '' | 'updating' | 'done';
     var check = function () {
         if (reading || document.visibilityState === 'hidden') { return; }
         reading = true;
-        fetch(cfg.url + '?t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' }).then(function (r) {
+        void fetch(cfg.url + '?t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' }).then(function (r) {
             if (!r.ok) { return null; }
             var date = Date.parse(r.headers.get('Date') || '');
             return r.json().then(function (json: UpdateState) { return { state: json, now: isNaN(date) ? null : Math.floor(date / 1000) }; });

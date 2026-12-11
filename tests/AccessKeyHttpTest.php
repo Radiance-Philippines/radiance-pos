@@ -312,7 +312,7 @@ final class AccessKeyHttpTest extends TestCase
         $person = self::person_of('a1a1a1a1a1a1a1a1');
         $this->assertGreaterThan(0, $person);
         $row = self::$db->query('SELECT p.first_name, p.last_name, e.password, e.deleted FROM employees e JOIN people p ON p.person_id = e.person_id WHERE e.person_id = ' . $person)->fetch(PDO::FETCH_ASSOC);
-        $this->assertSame(['first_name' => 'Maria Santos (Demo)', 'last_name' => '', 'password' => AccessKey::NO_PASSWORD, 'deleted' => 0], $row);
+        $this->assertSame(['first_name' => 'Maria Santos (Demo)', 'last_name' => '', 'password' => AccessKey::UNUSABLE_HASH, 'deleted' => 0], $row);
         $all = self::$db->query('SELECT permission_id FROM permissions ORDER BY permission_id')->fetchAll(PDO::FETCH_COLUMN);
         $has = self::$db->query('SELECT permission_id FROM grants WHERE person_id = ' . $person . ' ORDER BY permission_id')->fetchAll(PDO::FETCH_COLUMN);
         $this->assertSame($all, $has, 'every permission: the owner\'s');
@@ -338,7 +338,7 @@ final class AccessKeyHttpTest extends TestCase
         // its username is no one's at the sign-in page (answered as any wrong sign-in)
         self::mode(null);
         $wrong = self::jar();
-        self::request($wrong, 'POST', 'login/submit', ['username' => AccessKey::username('a1a1a1a1a1a1a1a1'), 'password' => AccessKey::NO_PASSWORD, 'csrf_token' => self::csrf($wrong)]);
+        self::request($wrong, 'POST', 'login/submit', ['username' => AccessKey::username('a1a1a1a1a1a1a1a1'), 'password' => AccessKey::UNUSABLE_HASH, 'csrf_token' => self::csrf($wrong)]);
         [, , $page] = self::request($wrong, 'GET', 'login');
         self::see('The username or the password is wrong.', $page);
         self::mode(['mode' => 'ban']);

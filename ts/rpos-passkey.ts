@@ -139,7 +139,9 @@ type Attestation = PublicKeyCredential & { response: AuthenticatorAttestationRes
             } });
         }).then(function (answer) {
             if (answer && answer.ok) {
-                window.location.href = answer.redirect;
+                // only ever onward within this site: a redirect elsewhere (or a javascript: one) is not followed
+                var next = new URL(String(answer.redirect || ''), window.location.href);
+                window.location.assign(next.origin === window.location.origin ? next.href : window.location.origin + '/');
                 return;
             }
             throw new Error(answer && answer.message ? answer.message : '');

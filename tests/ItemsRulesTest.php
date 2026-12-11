@@ -42,6 +42,27 @@ final class ItemsRulesTest extends TestCase
         ];
     }
 
+    /** Aikido (Improper Input Validation): a negative price, quantity or tax rate turned every sale of the item around */
+    public function test_an_item_takes_no_negative_price_quantity_or_tax_rate(): void
+    {
+        $r = Item_rules::parse_item($this->post(['cost_price' => '-1', 'unit_price' => '-6.50', 'receiving_quantity' => '-2', 'reorder_level' => '-1']), $this->context());
+        $this->assertSame('items_cost_price_number', $r['errors']['cost_price']);
+        $this->assertSame('items_unit_price_number', $r['errors']['unit_price']);
+        $this->assertSame('items_quantity_number', $r['errors']['receiving_quantity']);
+        $this->assertSame('items_reorder_level_number', $r['errors']['reorder_level']);
+
+        $r = Item_rules::parse_item($this->post(['tax_names' => ['VAT'], 'tax_percents' => ['-12']]), $this->context(['destination_tax' => false]));
+        $this->assertSame('items_tax_percent_number', $r['errors']['tax_percent_0']);
+
+        $r = Item_rules::parse_item($this->post(['qty_per_pack' => '-6']), $this->context(['multi_pack' => true]));
+        $this->assertSame(1000, $r['item']['qty_per_pack'], 'a pack of less than nothing is a pack of one');
+
+        $r = Item_rules::parse_bulk(['cost_price' => '-5', 'unit_price' => '-0.01', 'tax_names' => ['VAT'], 'tax_percents' => ['-1']], ['supplier_ids' => [], 'destination_tax' => false]);
+        $this->assertSame(['cost_price' => 'items_cost_price_number', 'unit_price' => 'items_unit_price_number', 'tax_percent_0' => 'items_tax_percent_number'], $r['errors']);
+
+        $this->assertSame(0, Item_rules::measure('0', 2, true), 'zero is a price (a free item)');
+    }
+
     public function test_a_new_item_is_saved_in_whole_centavos_and_thousandths(): void
     {
         $r = Item_rules::parse_item($this->post(['cost_price' => '1,234.5', 'quantity_1' => '2.75', 'reorder_level' => '0.5']), $this->context());

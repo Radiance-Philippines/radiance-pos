@@ -460,6 +460,15 @@ final class Rules
         return $r->result();
     }
 
+    /**
+     * A stored secret as someone who may only look at its tab sees it: that one is set (its last 4), never the value
+     * (Aikido: Insufficiently Protected Credentials; the Mailchimp key on Integrations)
+     */
+    public static function masked_secret(string $value): string
+    {
+        return $value === '' ? '' : str_repeat('•', 12) . mb_substr($value, -4);
+    }
+
     /** Settings > Setup at settings > Mga integration (save_mailchimp): both values stored encrypted, even empty */
     public static function mailchimp(array $post, string $key): array
     {

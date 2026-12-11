@@ -15,7 +15,7 @@ declare(strict_types=1);
  *    (person 2) sign-in name and password. The password arrives as a bcrypt hash; the plain password never reaches this
  *    tool or a file. Radiance chose it, so the admin sets their own at the first sign-in (core/NewPassword).
  *    The owner's rulings for every shop apply too: Tagalog (C-099) and 10 rows a page.
- *    super (person 1, Radiance support) has no password (#124, core/Support::NO_PASSWORD, in the seed and migrations/
+ *    super (person 1, Radiance support) has no password (#124, core/Support::UNUSABLE_HASH, in the seed and migrations/
  *    0021): it signs in from admin.radianceph.com with a pass (modules/sso), never on the sign-in page.
  * 3. tenants/<slug>/.env (0600): BASE_URL, ENV=live, DB_DRIVER=sqlite, a new ENCRYPTION_KEY, LIVE_HUB=on.
  * 4. The shop's folder on the website: deploy/tenant.sh new <site>/<slug>.

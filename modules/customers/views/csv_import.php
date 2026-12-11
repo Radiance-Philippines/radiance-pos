@@ -21,7 +21,7 @@
             <div class="tw-col-12">
                 <div class="fileinput fileinput-new input-group tw-input-group rpos-csv-file" data-provides="fileinput">
                     <div class="tw-input" data-trigger="fileinput"><i class="glyphicon glyphicon-file fileinput-exists"></i> <span class="fileinput-filename" data-rpos-filename></span></div>
-                    <span class="tw-input-group-addon tw-input-group-addon-sm tw-btn btn-file"><span class="fileinput-new"><?= rpos_icon('file-up') ?><?= rpos_t('common_import_select_file') ?></span><span class="fileinput-exists"><?= rpos_icon('file-up') ?><?= rpos_t('common_import_change_file') ?></span><input type="file" id="file_path" name="file_path" accept=".csv,text/csv"></span>
+                    <span class="tw-input-group-addon tw-input-group-addon-sm tw-btn btn-file"><span class="fileinput-new"><?= rpos_icon('file-up') ?><?= rpos_t('common_import_select_file') ?></span><span class="fileinput-exists"><?= rpos_icon('file-up') ?><?= rpos_t('common_import_change_file') ?></span><input type="file" id="file_path" name="file_path" aria-label="<?= rpos_t('common_import_select_file') ?>" accept=".csv,text/csv"></span>
                     <a href="#" class="tw-input-group-addon tw-input-group-addon-sm tw-btn fileinput-exists" data-dismiss="fileinput"><?= rpos_icon('remove') ?><?= rpos_t('common_import_remove_file') ?></a>
                 </div>
             </div>

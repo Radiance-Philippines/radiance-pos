@@ -62,7 +62,7 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
             <?php if ((int) $cashup['deleted'] !== 0) : ?><div class="rpos-cashup-slip-deleted"><?php echo rpos_t('cashups_is_deleted'); ?></div><?php endif; ?>
         </header>
 
-        <table class="rpos-cashup-slip-table">
+        <table role="presentation" class="rpos-cashup-slip-table">
             <tbody>
                 <?php echo $rpos_line(rpos_t('cashups_open_date'), $opened); ?>
                 <?php echo $rpos_line(rpos_t('cashups_open_employee'), $rpos_name('open')); ?>
@@ -76,7 +76,7 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
         </table>
 
         <h2 class="rpos-cashup-slip-sub"><?php echo rpos_t('rpos_cashups_reconcile_title'); ?></h2>
-        <table class="rpos-cashup-slip-table">
+        <table role="presentation" class="rpos-cashup-slip-table">
             <tbody>
                 <?php echo $rpos_line(rpos_t('cashups_open_amount_cash'), $money($figures['opening'])); ?>
                 <?php echo $rpos_line('+ ' . rpos_t('rpos_cashups_cash_sales'), $money($figures['cash_sales'])); ?>
@@ -125,7 +125,7 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
 <?php echo $wallets_html ?? ''; ?>
         <?php if ($count !== null && $count['denominations'] !== []) : ?>
             <h2 class="rpos-cashup-slip-sub"><?php echo rpos_t('rpos_cashups_denominations_slip'); ?></h2>
-            <table class="rpos-cashup-slip-table">
+            <table role="presentation" class="rpos-cashup-slip-table">
                 <tbody>
                     <?php foreach (Cashup_rules::DENOMINATIONS as $rpos_value) : ?>
                         <?php if (!isset($count['denominations'][$rpos_value])) { continue; } ?>
@@ -137,7 +137,7 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
         <?php endif; ?>
 
         <h2 class="rpos-cashup-slip-sub"><?php echo rpos_t('rpos_cashups_other_payments'); ?></h2>
-        <table class="rpos-cashup-slip-table">
+        <table role="presentation" class="rpos-cashup-slip-table">
             <tbody>
                 <?php if ($figures['other'] === []) : ?>
                     <tr><td colspan="2" class="rpos-cashup-slip-note"><?php echo rpos_t('rpos_cashups_other_none'); ?></td></tr>

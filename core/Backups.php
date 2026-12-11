@@ -25,6 +25,8 @@ namespace Radiance;
  * - run/backups/index.json: {"at", "shops": [{"slug", "count", "kept", "newest_at", "newest_bytes", "newest_check",
  *   "last_run_ok", "at"}]};
  * - run/backups/keep/<slug>.json (written by the admin): {"slug", "keep": {"<file>": {"by", "at"}}, "by", "at"}.
+ * - run/backups/keep/<slug>.lock: the shop's keep lock (flock, exclusive): roll_off() and hold() take it, and a writer
+ *   of the keep list takes it too, so a backup is never removed between its keeping and its holding.
  */
 final class Backups
 {
@@ -92,6 +94,56 @@ final class Backups
         if (preg_match(self::SLUG, $slug) !== 1) {
             return $out;
         }
+
+        return self::locked($home, $slug, fn (): array => self::hold_now($home, $slug, $out));
+    }
+
+    /**
+     * The rolling window's files removed, each only after the keep list is read again under the shop's keep lock (Aikido:
+     * a backup kept by the admin after the window was worked out was removed all the same). Returns the files removed.
+     * @param list<string> $dropped what rolled_off() said
+     * @return list<string>
+     */
+    public static function roll_off(string $home, string $slug, array $dropped): array
+    {
+        if (preg_match(self::SLUG, $slug) !== 1) {
+            return [];
+        }
+
+        return self::locked($home, $slug, static function () use ($home, $slug, $dropped): array {
+            $removed = [];
+            $kept = self::kept($home, $slug);
+            foreach ($dropped as $file) {
+                $path = $home . '/tenants/' . $slug . '/backups/' . $file;
+                if (preg_match(self::NAME, $file) === 1 && !isset($kept[$file]) && is_file($path) && @unlink($path)) {
+                    $removed[] = $file;
+                }
+            }
+
+            return $removed;
+        });
+    }
+
+    /** $work run holding the shop's keep lock (run/backups/keep/<slug>.lock; without the folder, as it is) */
+    private static function locked(string $home, string $slug, \Closure $work): array
+    {
+        $lock = is_dir($home . '/run/backups/keep') ? @fopen($home . '/run/backups/keep/' . $slug . '.lock', 'c') : false;
+        if ($lock !== false) {
+            flock($lock, LOCK_EX);
+        }
+        try {
+            return $work();
+        } finally {
+            if ($lock !== false) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
+    }
+
+    /** @param array{held: list<string>, released: list<string>} $out */
+    private static function hold_now(string $home, string $slug, array $out): array
+    {
         $dir = $home . '/tenants/' . $slug . '/backups';
         $kept = self::kept($home, $slug);
         if ($kept !== [] && !is_dir($dir . '/' . self::HELD) && !@mkdir($dir . '/' . self::HELD, 0700) && !is_dir($dir . '/' . self::HELD)) {

@@ -262,6 +262,11 @@ final class RadianceIdRetired
             if ($banned) {
                 return [self::BANNED, 0, 'banned (cache)', 0];
             }
+            // MFA on (IAM 4.9, 4.18 "MFA on, not yet checkable"): the shop can't check a second step, so the cache never
+            // lets that account in on the password alone; Radiance ID decides for it, or it waits (Aikido: MFA bypass)
+            if ((int) ($row['mfa'] ?? 0) === 1) {
+                return [self::REFUSED, 0, 'mfa on (cache)', 0];
+            }
             if (!self::may($db, $person)) {
                 return [self::REFUSED, 0, null, 0];
             }

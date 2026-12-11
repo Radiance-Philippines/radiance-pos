@@ -51,8 +51,10 @@ final class Item_scan_photos
     /** Whether the shop file has the table (migration 0051) */
     public static function ready(object $db): bool
     {
-        static $ready = [];
-        $key = spl_object_id($db->pdo());
+        /** @var \WeakMap<\PDO, bool>|null $ready per connection (a WeakMap: a freed PDO's object id is reused, so an id key could answer for another file) */
+        static $ready = null;
+        $ready ??= new \WeakMap();
+        $key = $db->pdo();
 
         return $ready[$key] ??= $db->driver() === 'sqlite'
             && $db->value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :n", ['n' => trim(\Db::table('rpos_item_scan_photos'), '`')]) !== null;

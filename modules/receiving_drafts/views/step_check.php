@@ -101,7 +101,7 @@ $rpos_blocking = array_values(array_filter($checks['problems'], static fn (array
                             <option value="<?php echo (int) $rpos_s['item_id']; ?>"><?php echo rpos_e($rpos_s['name']); ?> · <?php echo rpos_t($rpos_s['price_off'] ? 'rpos_drafts_suggest_price_off' : ($rpos_s['first'] ? 'rpos_drafts_suggest_best' : 'rpos_drafts_suggest'), (string) $rpos_s['score']); ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <input type="search" class="tw-input tw-input-sm rpos-drafts-item-search" name="term" placeholder="<?php echo rpos_t('rpos_drafts_item_search'); ?>" autocomplete="off"
+                        <input type="search" class="tw-input tw-input-sm rpos-drafts-item-search" name="term" placeholder="<?php echo rpos_t('rpos_drafts_item_search'); ?>" aria-label="<?php echo rpos_t('rpos_drafts_item_search'); ?>" autocomplete="off"
                                hx-get="<?php echo rpos_e(rpos_url('receiving_drafts/items')); ?>" hx-trigger="input changed delay:300ms, search" hx-target="#rpos-item-<?php echo $rpos_lid; ?>" hx-swap="innerHTML" hx-sync="this:replace" hx-params="term" data-rpos-drafts-term>
                         <?php if (($suggestions[$rpos_lid] ?? []) !== [] && (int) $rpos_l['item_id'] === 0) : ?>
                         <small><?php echo rpos_t('rpos_drafts_suggest_help'); ?></small>

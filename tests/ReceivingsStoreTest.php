@@ -106,6 +106,22 @@ final class ReceivingsStoreTest extends TestCase
         return array_map('intval', array_column($this->db->select('SELECT location_id, quantity FROM {item_quantities} WHERE item_id = :id ORDER BY location_id', ['id' => $item_id]), 'quantity', 'location_id'));
     }
 
+    /** Aikido (Improper Input Validation): a cost or SRP below zero was written onto the item when the receiving saved */
+    public function test_a_line_takes_no_negative_cost_srp_or_discount_nor_an_empty_pack(): void
+    {
+        $r = $this->engine();
+        $r->select_supplier('3');
+        $r->add('1');
+        $line = ['cost' => '5.00', 'srp' => '8.00', 'quantity' => '2', 'receiving_quantity' => '10', 'description' => '', 'serialnumber' => '', 'exp_date' => ''];
+        foreach ([['cost' => '-5.00'], ['srp' => '-0.01'], ['receiving_quantity' => '0'], ['discount' => '-1']] as $bad) {
+            $page = $r->edit_item(1, $bad + $line);
+            $this->assertSame('receivings_error_editing_item', $page['error']['key'] ?? null, json_encode($bad));
+        }
+        $page = $r->edit_item(1, $line);
+        $this->assertArrayNotHasKey('error', $page);
+        $this->assertSame('₱160.00', $page['display']['total'], 'the line as last typed right: 2 x 10 x 8');
+    }
+
     public function test_finish_saves_the_lines_the_stock_the_new_srp_the_links_and_the_notices(): void
     {
         $r = $this->engine();
@@ -175,6 +191,32 @@ final class ReceivingsStoreTest extends TestCase
         $this->assertSame(['key' => 'receivings_error_requisition'], $page['error']);
         $this->assertCount(1, $r->cart);
         $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {receivings}'));
+    }
+
+    /** Aikido: a return of another location's receipt, or a requisition there, is not finished by someone who does not receive there */
+    public function test_finish_moves_no_stock_at_a_location_the_person_does_not_receive_at(): void
+    {
+        $r = $this->engine();
+        $r->location = 2;
+        $r->add('1');
+        $this->finish($r);
+        $clerk = $this->engine(2);
+        $clerk->receive_at = [1];
+        $clerk->change_mode('return');
+        $clerk->add('RECV 1');
+        $this->assertSame(2, $clerk->cart[array_key_first($clerk->cart)]['item_location'], 'the receipt\'s own location');
+        $page = $this->finish($clerk);
+        $this->assertSame(['key' => 'rpos_receivings_line_branch'], $page['error']);
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {receivings}'));
+
+        $clerk->cart = [];
+        $clerk->change_mode('requisition');
+        $clerk->location = 1;
+        $clerk->destination = 2;
+        $clerk->add('1');
+        $page = $this->finish($clerk, true);
+        $this->assertSame(['key' => 'rpos_receivings_line_branch'], $page['error']);
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {receivings}'));
     }
 
     public function test_the_reprint_shows_the_saved_prices_not_the_items_current_ones(): void
@@ -247,6 +289,19 @@ final class ReceivingsStoreTest extends TestCase
         $this->db->insert('receivings', ['receiving_id' => 9, 'receiving_time' => '2026-10-20 07:00:00', 'supplier_id' => null, 'employee_id' => 1, 'comment' => '', 'payment_type' => 'Cash', 'reference' => null]);
         $this->assertSame('2026-10-20 07:00:00', $this->data->made_at(9));
         $this->assertNull($this->data->made_at(77));
+    }
+
+    /** Aikido IDOR: a receiving made only at another location is not the person's */
+    public function test_a_receiving_belongs_to_whoever_may_receive_at_one_of_its_locations(): void
+    {
+        $r = $this->engine();
+        $r->add('1');
+        $this->finish($r);
+        $this->db->exec('UPDATE {receivings_items} SET item_location = 2 WHERE receiving_id = 1');
+        $this->assertTrue($this->data->at_locations(1, $this->data->locations(1)), 'the manager receives at branch');
+        $this->assertFalse($this->data->at_locations(1, $this->data->locations(2)), 'the clerk only at stock');
+        $this->db->exec('DELETE FROM {receivings_items} WHERE receiving_id = 1');
+        $this->assertTrue($this->data->at_locations(1, $this->data->locations(2)), 'no lines: no location to keep anyone out of');
     }
 
     public function test_who_may_receive_where_and_who_is_listed(): void

@@ -187,7 +187,15 @@ final class GoogleTest extends TestCase
             unlink($f);
         }
         $this->assertSame('rpos_own_local', Google::own_cookie());
-        $this->assertTrue(Google::own_device(['rpos_own_local' => '1']));
-        $this->assertFalse(Google::own_device(['rpos_own_local' => 'yes']));
+        // the cookie is signed with the shop's key: a browser can't mark itself by writing it (Aikido)
+        $key = 'the shop ENCRYPTION_KEY';
+        $value = Google::own_value($key);
+        $this->assertTrue(Google::own_device(['rpos_own_local' => $value], $key));
+        $this->assertFalse(Google::own_device(['rpos_own_local' => '1'], $key), 'the old plain mark no longer counts');
+        $this->assertFalse(Google::own_device(['rpos_own_local' => 'yes'], $key));
+        $this->assertFalse(Google::own_device(['rpos_own_local' => substr($value, 0, -1) . (substr($value, -1) === 'A' ? 'B' : 'A')], $key), 'a changed signature');
+        $this->assertFalse(Google::own_device(['rpos_own_local' => $value], str_repeat('x', 32)), 'another shop key');
+        $this->assertFalse(Google::own_device(['rpos_own_local' => $value], ''), 'no key: no own device');
+        $this->assertSame('', Google::own_value(''));
     }
 }

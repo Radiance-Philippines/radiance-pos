@@ -458,6 +458,10 @@ class Sync extends Trongate
         date_default_timezone_set(AppConfig::get('timezone', 'Asia/Manila') ?: 'Asia/Manila');
         Lang::use(Lang::code() ?: 'en-US');
         Lang::load('rpos_sync');
+        if (!\Radiance\SecureUrl::request($_SERVER)) {
+            // Aikido (plaintext transport): passwords and tokens never cross a network in the clear
+            $this->refuse(403, 'https_required');
+        }
         $stop = \Radiance\ShopMode::stop(\Radiance\ShopMode::current());
         if ($stop !== null) {
             $this->refuse($stop === 'ban' ? 403 : 503, 'shop_' . $stop);

@@ -27,6 +27,13 @@ final class Receiving
     /** the stock destination of a requisition */
     public int $destination = 1;
     /**
+     * The locations the person receives at (Receivings::open: their receivings grants), every line's location checked
+     * against them on Finish (Aikido: a return of a receipt from another location copies that location's lines); null:
+     * any, as the engine's tests
+     * @var list<int>|null
+     */
+    public ?array $receive_at = null;
+    /**
      * What the last save did, per line in cart order: item_id, location, name, received (Num: packs x pack size),
      * cost_before, srp_before, cost, srp (Num), prices_changed (bool)
      * @var list<array<string, mixed>>
@@ -148,6 +155,12 @@ final class Receiving
                 $valid = false;
             }
         }
+        // a cost or SRP below zero would be written onto the item (save()), and a pack of no units or fewer is no pack;
+        // a discount below zero would raise the line instead (Aikido: Improper Input Validation)
+        if (($cost !== null && $cost->sign() < 0) || ($srp !== null && $srp->sign() < 0) || $receiving_quantity->sign() <= 0
+            || ($discount !== null && $discount->sign() < 0)) {
+            $valid = false;
+        }
         if ($valid && isset($this->cart[$line])) {
             $item = &$this->cart[$line];
             $item['description'] = (string) ($post['description'] ?? '');
@@ -182,6 +195,9 @@ final class Receiving
     public function complete(?string $payment_type, ?string $amount_tendered): array
     {
         $this->boot();
+        if ($this->outside_locations([])) {
+            return $this->reload(['error' => ['key' => 'rpos_receivings_line_branch']]);
+        }
         $data = ['mode' => $this->get_mode(), 'total' => $this->total(), 'reference' => $this->reference, 'payment_type' => $payment_type, 'stock_location' => $this->location];
         if ($amount_tendered !== null && $amount_tendered !== '') {
             $data['amount_tendered'] = $amount_tendered;
@@ -213,6 +229,9 @@ final class Receiving
         $this->boot();
         if ($this->location === $this->destination) {
             return $this->reload(['error' => ['key' => 'receivings_error_requisition']]);
+        }
+        if ($this->outside_locations([$this->location, $this->destination])) {
+            return $this->reload(['error' => ['key' => 'rpos_receivings_line_branch']]);
         }
         foreach ($this->cart as $item) {
             unset($this->cart[$item['line']]);
@@ -381,6 +400,24 @@ final class Receiving
         }
         $receiving = $this->store->rows('receivings', ['receiving_id' => $receiving_id])[0] ?? null;
         $this->supplier_id = $receiving !== null && $receiving['supplier_id'] !== null ? (int) $receiving['supplier_id'] : -1;
+    }
+
+    /**
+     * Whether a cart line, or one of $more, is at a location the person does not receive at
+     * @param list<int> $more
+     */
+    private function outside_locations(array $more): bool
+    {
+        if ($this->receive_at === null) {
+            return false;
+        }
+        foreach (array_merge($more, array_map(static fn (array $line): int => (int) $line['item_location'], $this->cart)) as $location) {
+            if (!in_array($location, $this->receive_at, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Saves the receiving: its rows, the stock and the inventory lines; returns the receiving id */

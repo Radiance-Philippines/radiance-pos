@@ -133,6 +133,7 @@ final class Push
                     if ($e['hlc'] > $now * 1000000 + self::AHEAD) {
                         $ahead = true;
                     }
+                    $e['hlc'] = self::stamp($e['hlc'], $now);
                     $db->exec('INSERT OR REPLACE INTO {rpos_sync_ctx} (id, origin, origin_seq, hlc) VALUES (1, :o, :s, :h)', ['o' => $device_id, 's' => $e['seq'], 'h' => $e['hlc']]);
                     try {
                         foreach (Apply::entry($db, $e, $device_id) as $lost) {
@@ -238,6 +239,15 @@ final class Push
         if ($e['op'] === 'I' && $insert_only && !Tables::in_block($device_id, $first)) {
             throw new Refused('insert_only', $table . ' ' . json_encode($first));
         }
+        // a sale's own rows (its lines, payments, taxes, kits, coverage) change only while it is suspended, the device's
+        // own sale too (Aikido: a completed sale's rows were changed through the sync); the sale row itself keeps its
+        // own trigger (a completed sale is only ever voided)
+        if ($e['op'] !== 'I' && $table !== 'sales' && in_array($table, Tables::SALES_FAMILY, true)) {
+            $status = $db->value('SELECT sale_status FROM {sales} WHERE sale_id = :id', ['id' => $first]);
+            if ($status !== null && (int) $status !== \Radiance\Pos\SaveRows::SUSPENDED) {
+                throw new Refused('insert_only', $table . ' ' . json_encode($first));
+            }
+        }
         if ($e['op'] !== 'I' && in_array($table, Tables::INSERT_ONLY, true) && !Tables::in_block($device_id, $first)) {
             $suspended = in_array($table, Tables::SALES_FAMILY, true)
                 && (int) ($db->value('SELECT sale_status FROM {sales} WHERE sale_id = :id', ['id' => $first]) ?? -1) === \Radiance\Pos\SaveRows::SUSPENDED;
@@ -270,6 +280,49 @@ final class Push
         if (!$grants[$key]) {
             throw new Refused('grant', $table . ' · person ' . $person);
         }
+        self::beside($db, $device_id, $e, $person, $people, $now ?? time());
+    }
+
+    /** What a device's acknowledgement of a receiving notice changes (Notice_store::acknowledge) */
+    public const ACKNOWLEDGE_COLUMNS = ['isAcknowledged', 'acknowledged_by', 'acknowledged_at', 'message', 'updated_at'];
+
+    /**
+     * The tables any grant writes (Tables::ANY_GRANT), only as a change writes them beside it (Aikido: a device wrote
+     * the system's notices and put another employee's name on the activity log): a notice added is an Update notice
+     * with no author or its own person as the author, its people added with it, never one deleted; a notice changed
+     * only as its person's own acknowledgement (the notices grant); an activity row's person is nobody (0) or someone
+     * who signed this push, their token good now
+     * @param array<int, string> $people
+     */
+    private static function beside(object $db, int $device_id, array $e, int $person, array $people, int $now): void
+    {
+        $table = (string) $e['tbl'];
+        if (!in_array($table, ['notices', 'notice_persons', 'rpos_activity'], true)) {
+            return;
+        }
+        $data = ($e['data'] ?? '') === '' ? [] : json_decode((string) $e['data'], true);
+        $data = is_array($data) ? $data : [];
+        $op = (string) ($e['op'] ?? '');
+        if ($table === 'notice_persons' && $op !== 'I') {
+            throw new Refused('system_only', $table . ' ' . $op);
+        }
+        if ($table === 'notices') {
+            $author = $data['author_id'] ?? null;
+            $added = $op === 'I' && ($data['category'] ?? null) === 'UPDATE' && ($author === null || (int) $author === 0 || (int) $author === $person);
+            $columns = array_values(array_filter(explode(',', (string) ($e['cols'] ?? '')), static fn (string $c): bool => $c !== ''));
+            $acknowledged = $op === 'U' && $columns !== [] && array_diff($columns, self::ACKNOWLEDGE_COLUMNS) === []
+                && (int) ($data['acknowledged_by'] ?? 0) === $person && \Radiance\Grants::has_module($db, $person, 'notices');
+            if (!$added && !$acknowledged) {
+                throw new Refused('system_only', $table . ' ' . $op);
+            }
+        }
+        if ($table === 'rpos_activity') {
+            $actor = (int) ($data['person_id'] ?? 0);
+            if ($actor !== 0 && $actor !== $person
+                && (!is_string($people[$actor] ?? null) || !Devices::token_ok($db, $device_id, $actor, $people[$actor], $now))) {
+                throw new Refused('actor', 'person ' . $actor);
+            }
+        }
     }
 
     /** Whether a person's grants let them write a table from a device (Tables::WRITE_MODULES) */
@@ -293,6 +346,16 @@ final class Push
     }
 
     /** The first value of a key's JSON array */
+    /**
+     * The time an entry's change is kept and ordered by: the device's own, but never more than AHEAD past the server's
+     * clock (Aikido: a device's far-future time would make every later change from the other devices lose to it). The
+     * entry's hash still covers the time the device sent.
+     */
+    public static function stamp(int $hlc, int $now): int
+    {
+        return min($hlc, $now * 1000000 + self::AHEAD);
+    }
+
     public static function first_key(string $pk): int|string
     {
         $key = json_decode($pk, true);

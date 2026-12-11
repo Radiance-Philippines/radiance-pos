@@ -304,6 +304,7 @@ $lang["rpos_ewallet_void_lead_invoice"] = "Mananatili ang entry kapag na-void, n
 $lang["rpos_ewallet_void_permission"] = "Kailangan ng pahintulot na Void para mag-void. Hilingin sa may-ari o admin.";
 $lang["rpos_ewallet_void_reason"] = "Dahilan";
 $lang["rpos_ewallet_void_reason_required"] = "Isulat kung bakit ito na-void.";
+$lang["rpos_ewallet_void_service_only"] = "Cash-in o cash-out lang ang nava-void dito. Ang may-ari o admin ang mag-aayos ng paglipat ng pera sa pamamagitan ng adjustment (Ilipat ang pera), may dahilan.";
 $lang["rpos_ewallet_void_text"] = "Na-void ang e-wallet %1: %2";
 $lang["rpos_ewallet_void_title"] = "I-void ang cash-in o cash-out";
 $lang["rpos_ewallet_void_what"] = "%1 · ref %2 · singil %3";

@@ -17,6 +17,7 @@ $lang["rpos_activity_action_auth_confirmed"] = "Tinanong ulit ang password: tama
 $lang["rpos_activity_action_auth_failed"] = "Tinanggihang pag-sign in";
 $lang["rpos_activity_action_auth_new_password"] = "Pinalitan ng sariling password ang password noong ginawa ang shop";
 $lang["rpos_activity_action_auth_new_password_declined"] = "Tumanggi sa paalala ng bagong password";
+$lang["rpos_activity_action_auth_session_ended"] = "Na-sign out: tinanggal ang empleyado";
 $lang["rpos_activity_action_auth_sign_in"] = "Nag-sign in";
 $lang["rpos_activity_action_auth_sign_out"] = "Nag-sign out";
 $lang["rpos_activity_action_cashup_cash_in"] = "Perang ipinasok sa drawer";

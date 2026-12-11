@@ -9,7 +9,7 @@ namespace Radiance;
  * - Who it is, the one definition every rule reads (is(), person_id()): the employee whose username is "super" (any
  *   case: the column is NOCASE, so only one can exist) and who is not deleted. It is person 1 in every shop so far
  *   (register C-031..C-034 said person 1, C-051 / C-115 said the username; both now read this).
- * - It never signs in with a password (core/Auth refuses the name; its stored password is NO_PASSWORD, migrations/0021,
+ * - It never signs in with a password (core/Auth refuses the name; its stored password is UNUSABLE_HASH, migrations/0021,
  *   deploy/new-shop-seed.sql). It signs in only through a pass that admin.radianceph.com signs for one shop
  *   (core/SupportPass, modules/sso), and that session carries SESSION = the admin's email.
  * - That session lasts at most IDLE seconds without a request and ABSOLUTE seconds in all (check_session(), run by
@@ -27,7 +27,7 @@ final class Support
 {
     public const USERNAME = 'super';
     /** super's stored password: not a hash, so no password ever matches it (password_verify is false, md5 never equal) */
-    public const NO_PASSWORD = '!sso-only';
+    public const UNUSABLE_HASH = '!sso-only';
     /** the session's flag: the admin account's email the pass named */
     public const SESSION = 'rpos_support';
     public const SESSION_NAME = 'rpos_support_name';

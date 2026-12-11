@@ -646,6 +646,10 @@ final class Wallet_store
         $store = $ctx['store'];
 
         return $store->transaction(function () use ($wallet, $e, $ctx, $store): array {
+            if ((int) $ctx['cashup_id'] > 0 && !self::shift_open($this->db, (int) $ctx['cashup_id'])) {
+                // closed while the dialog was open: the entry would move a drawer already counted
+                throw new Wallet_refusal('rpos_ewallet_open_first');
+            }
             $kind = (string) $e['kind'];
             $amount = (int) $e['amount'];
             $reference = self::reference((string) $e['reference']);
@@ -774,6 +778,14 @@ final class Wallet_store
             if ($entry === null || $entry['voided_at'] !== null) {
                 throw new Wallet_refusal('rpos_ewallet_void_already');
             }
+            if (!in_array((string) $entry['kind'], self::SERVICES, true)) {
+                // Aikido: the Void permission voids a customer's cash-in or cash-out, never the owner's moves of money
+                throw new Wallet_refusal('rpos_ewallet_void_service_only');
+            }
+            if ($entry['cashup_id'] === null || !self::shift_open($db, (int) $entry['cashup_id'])) {
+                // read again under the write lock: a shift closed since the caller looked keeps its entries
+                throw new Wallet_refusal('rpos_ewallet_void_closed');
+            }
             $reason = mb_substr(trim($reason), 0, self::TEXT_MAX);
             if ($entry['sale_id'] !== null) {
                 $void_sale((int) $entry['sale_id'], $reason);
@@ -784,6 +796,25 @@ final class Wallet_store
             \Radiance\Activity::log($db, 'wallet.voided', 'rpos_wallet_entries', $entry_id, $wallet . ' · ' . (string) $entry['kind'] . ' ' . \Radiance\Money::format((int) $entry['amount']) . ' · ' . $reason,
                 ['voided_at' => null], ['voided_at' => $now, 'void_reason' => $reason, 'sale_id' => $entry['sale_id'] !== null ? (int) $entry['sale_id'] : null], $by);
         });
+    }
+
+    /**
+     * Whether a cash count is still open, read now inside the caller's transaction (BEGIN IMMEDIATE), never from a
+     * cache: not deleted, no closing figures, its shift (migrations/0018) not closed
+     */
+    private static function shift_open(object $db, int $cashup_id): bool
+    {
+        $cashup = $db->row('SELECT * FROM {cash_up} WHERE cashup_id = :id', ['id' => $cashup_id]);
+        if ($cashup === null || (int) $cashup['deleted'] !== 0 || !Cashup_store::is_open($cashup)) {
+            return false;
+        }
+        try {
+            $closed = $db->value('SELECT closed_at FROM {rpos_cash_shifts} WHERE cashup_id = :id', ['id' => $cashup_id]);
+        } catch (\PDOException $e) {
+            $closed = null; // a shop file the release's migrations have not reached yet: it has no shifts
+        }
+
+        return (string) ($closed ?? '') === '';
     }
 
     // ------------------------------------------------------------------ the E-wallet services report

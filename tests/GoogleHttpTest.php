@@ -151,7 +151,15 @@ final class GoogleHttpTest extends TestCase
     private static function own_jar(): string
     {
         $jar = self::jar();
-        file_put_contents($jar, "127.0.0.1\tFALSE\t/" . self::$slug . "/\tFALSE\t0\trpos_own_" . preg_replace('/[^a-z0-9]/', '', self::$slug) . "\t1\n");
+        // the mark signed with the shop's ENCRYPTION_KEY, as Profile sets it (Google::own_value)
+        preg_match('/^ENCRYPTION_KEY=(.*)$/m', (string) file_get_contents(self::$dir . '/.env'), $m);
+        $value = (function (string $key): string {
+            $own = 'rpos_own_' . preg_replace('/[^a-z0-9]/', '', self::$slug);
+            $mark = bin2hex(random_bytes(16));
+
+            return $mark . '.' . rtrim(strtr(base64_encode(hash_hmac('sha256', $own . '|' . $mark, hash_hkdf('sha256', $key, 32, 'radiance-pos own device'), true)), '+/', '-_'), '=');
+        })(trim($m[1] ?? ''));
+        file_put_contents($jar, "127.0.0.1\tFALSE\t/" . self::$slug . "/\tFALSE\t0\trpos_own_" . preg_replace('/[^a-z0-9]/', '', self::$slug) . "\t" . $value . "\n");
 
         return $jar;
     }
@@ -259,7 +267,7 @@ final class GoogleHttpTest extends TestCase
         // this browser marked as his own device: a cookie for this shop, a year
         [$status, $headers, $block] = self::request($owner, 'POST', 'home/own_device', ['on' => '1'], ['HX-Request: true', 'X-CSRF-Token: ' . $token]);
         $this->assertSame(200, $status);
-        $this->assertStringContainsString('rpos_own_' . preg_replace('/[^a-z0-9]/', '', self::$slug) . '=1', $headers['set-cookie'] ?? '');
+        $this->assertMatchesRegularExpression('/rpos_own_' . preg_replace('/[^a-z0-9]/', '', self::$slug) . '=[0-9a-f]{32}\.[A-Za-z0-9_-]{43}/', $headers['set-cookie'] ?? '', 'a signed mark, not "1"');
         $this->assertStringContainsString('path=/' . self::$slug . '/', strtolower($headers['set-cookie'] ?? ''));
         $this->assertMatchesRegularExpression('/data-rpos-google-own checked|checked[^>]*data-rpos-google-own/', $block);
         // the password again first
@@ -436,7 +444,7 @@ final class GoogleHttpTest extends TestCase
         $this->assertSame(403, self::request($owner, 'POST', 'config/save_google', ['google_signin' => ''], ['HX-Request: true', 'X-CSRF-Token: ' . $token])[0]);
         // Radiance support turns it off: Google's session ends, the button goes, a round is refused
         $support = self::jar();
-        $this->assertSame(302, self::request($support, 'GET', rpos_test_support_path(self::$secret, self::$slug))[0]);
+        $this->assertSame(302, rpos_test_support_sign_in(self::$port, self::$slug, $support, self::$secret));
         $support_token = self::token($support);
         [$status] = self::request($support, 'POST', 'config/save_google', ['google_signin' => ''], ['HX-Request: true', 'X-CSRF-Token: ' . $support_token]);
         $this->assertSame(200, $status);

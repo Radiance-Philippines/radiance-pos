@@ -62,6 +62,16 @@ final class SalesManageTest extends TestCase
         return (int) $page['sale_id_num'];
     }
 
+    /**
+     * A GCash sale of 300.00 paid with 400.00, as older sales hold it: a Cash row of 0.00 refunding the 100.00 change.
+     * The register takes no such payment any more (only cash is paid above what is due, owner 2026-12-11); the lists
+     * still show the sales saved before.
+     */
+    private function gcash_with_change(): int
+    {
+        return $this->sale_rows([[2, 1000, 30000, 0, 0]], [['Cash', 0, 10000, 0], ['GCash', 40000, 0, 0]], [], '2026-10-22 09:00:00');
+    }
+
     /** A sale written row by row (for exact rounding cases) */
     private function sale_rows(array $lines, array $payments, array $taxes = [], string $when = '2026-10-22 10:00:00', int $status = 0): int
     {
@@ -109,7 +119,7 @@ final class SalesManageTest extends TestCase
     public function test_the_list_shows_what_the_register_saved(): void
     {
         $cash = $this->ring(['1'], [['Cash', '150']]);
-        $gcash = $this->ring(['2'], [['GCash', '400']]);
+        $gcash = $this->gcash_with_change();
         $rows = $this->rows();
         $this->assertSame([1120000, 15000, 380000, 'Cash 112.00'], [$rows[$cash]['amount_due_e4'], $rows[$cash]['paid'], $rows[$cash]['change_due_e4'], $rows[$cash]['payment_type']]);
         // the change of a GCash payment is a Cash row of 0.00 refunding 100.00, listed first (the payment_type index)
@@ -153,7 +163,7 @@ final class SalesManageTest extends TestCase
     public function test_filters_search_and_receipt_number(): void
     {
         $cash = $this->ring(['1'], [['Cash', '150']], '101');
-        $gcash = $this->ring(['2'], [['GCash', '400']]);
+        $gcash = $this->gcash_with_change();
         $due = $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
         $old = $this->ring(['1'], [['Cash', '112']], null, '2026-10-20 09:00:00');
         $this->assertSame([$cash, $gcash, $due], array_keys($this->rows()), 'today, by sale id');
@@ -172,7 +182,7 @@ final class SalesManageTest extends TestCase
     public function test_the_light_count_counts_the_rows_the_list_shows(): void
     {
         $this->ring(['1'], [['Cash', '150']], '101');
-        $this->ring(['2'], [['GCash', '400']]);
+        $this->gcash_with_change();
         $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
         $this->sale_rows([], [['Cash', 5000, 0, 0]]);                                   // no line: never listed
         $this->sale_rows([[2, 2000, 30000, 0, 0]], [], [], '2026-10-22 13:00:00');      // no payment
@@ -206,7 +216,7 @@ final class SalesManageTest extends TestCase
             'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
         $this->db->insert('employees', ['username' => 'second', 'password' => 'x', 'person_id' => 2, 'deleted' => 0, 'hash_version' => 2]);
         $this->ring(['1'], [['Cash', '150']], '101');
-        $this->ring(['2'], [['GCash', '400']]);
+        $this->gcash_with_change();
         $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
         $this->sale_rows([], [['Cash', 5000, 0, 0]]);
         $this->sale_rows([[2, 2000, 30000, 0, 0]], [], [], '2026-10-22 13:00:00');
@@ -250,7 +260,7 @@ final class SalesManageTest extends TestCase
     public function test_the_payments_summary(): void
     {
         $this->ring(['1'], [['Cash', '150']]);
-        $this->ring(['2'], [['GCash', '400']]);
+        $this->gcash_with_change();
         $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Gift Card:A1', 5000, 0, 0], ['Gift Card:B2', 6200, 0, 0]]);
         $summary = $this->summary();
         $this->assertSame([['Cash', 11200 - 10000], ['GCash', 40000], ['Gift Card', 11200]], $summary['rows'], 'gift cards as one, last');
@@ -265,7 +275,7 @@ final class SalesManageTest extends TestCase
             'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
         $this->db->insert('employees', ['username' => 'second', 'password' => 'x', 'person_id' => 2, 'deleted' => 0, 'hash_version' => 2]);
         $cash = $this->ring(['1'], [['Cash', '150']]);
-        $gcash = $this->ring(['2'], [['GCash', '400']]);
+        $gcash = $this->gcash_with_change();
         $due = $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
         rpos_test_unlocked($this->db, fn () => $this->db->exec('UPDATE {sales} SET employee_id = 2 WHERE sale_id = :id', ['id' => $gcash]));
         $everyone = $this->rows();
@@ -343,7 +353,7 @@ final class SalesManageTest extends TestCase
     public function test_a_completed_sale_is_never_changed(): void
     {
         // #97 (owner, 2026-10-25: "Void with reason" = no edits after completion): every edit path refuses it
-        $id = $this->ring(['2'], [['GCash', '400']], '101');
+        $id = $this->ring(['2'], [['Cash', '400']], '101');
         $form = $this->edit()->form($id);
         $this->assertTrue($form['locked']);
         $this->assertSame([['rpos_void_locked']], $this->plan($id, $this->post($id, ['comment' => 'checked', 'date' => '10/21/2026 08:30:00 AM']))['errors']);
@@ -545,14 +555,17 @@ final class SalesManageTest extends TestCase
             $this->db->select("SELECT action, summary FROM {rpos_activity} WHERE action = 'sale.voided'")));
     }
 
-    public function test_a_gift_card_stays_charged_through_a_void(): void
+    /** Aikido (2026-12-11): a voided sale gives its gift card payment back (it used to keep it, as CI3 did), once */
+    public function test_a_void_gives_the_gift_card_payment_back(): void
     {
         $this->db->insert('giftcards', ['record_time' => '2026-10-01 00:00:00', 'giftcard_number' => 'GC1', 'value' => 50000, 'deleted' => 0, 'person_id' => null]);
         $id = $this->ring(['1'], [['Gift Card', 'GC1']]);
         $value = fn (): int => (int) $this->db->value("SELECT value FROM {giftcards} WHERE giftcard_number = 'GC1'");
         $this->assertSame(50000 - 11200, $value());
         $this->edit()->void($id, 1, '2026-10-22 12:00:00', 'customer_cancelled', '');
-        $this->assertSame(50000 - 11200, $value(), 'a voided (deleted) sale keeps its gift card payment');
+        $this->assertSame(50000, $value(), 'a voided sale gives its gift card payment back');
+        $this->edit()->void($id, 1, '2026-10-22 12:00:00', 'customer_cancelled', '');
+        $this->assertSame(50000, $value(), 'once');
     }
 
     // ------------------------------------------------------------------------------------------------ BIR

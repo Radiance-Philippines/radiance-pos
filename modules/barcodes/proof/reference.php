@@ -95,7 +95,7 @@ mt_srand(20261022);
 $digits = static function (int $n): string {
     $s = '';
     for ($i = 0; $i < $n; $i++) {
-        $s .= (string) mt_rand(0, 9);
+        $s .= (string) random_int(0, 9);
     }
 
     return $s;

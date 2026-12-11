@@ -196,7 +196,7 @@ final class TutorialsHttpTest extends TestCase
     public function test_radiance_support_has_the_settings_and_notices_ones(): void
     {
         $jar = sys_get_temp_dir() . '/rpos-tutorials-jar-' . bin2hex(random_bytes(4));
-        [$status] = self::request($jar, 'GET', rpos_test_support_path(self::$secret, self::$slug));
+        $status = rpos_test_support_sign_in(self::$port, self::$slug, $jar, self::$secret);
         $this->assertSame(302, $status, 'Radiance support signed in');
         [$status, , $page] = self::request($jar, 'GET', 'tutorials');
         $this->assertSame(200, $status);

@@ -28,7 +28,7 @@ const SKIP = /logout|delete|remove|cancel|void|\/file\/|\.csv|export|download|ss
 // one visit per kind of address: digits in the path are one id
 const shape = (url) => {
     const u = new URL(url);
-    return u.pathname.replace(/\/\d+(?=\/|$)/g, '/:id').replace(/\/\d{4}-\d{2}-\d{2}/g, '/:day') + (u.search ? '?' + [...new URLSearchParams(u.search).keys()].sort().join('&') : '');
+    return u.pathname.replace(/\/\d+(?=\/|$)/g, '/:id').replace(/\/\d{4}-\d{2}-\d{2}/g, '/:day') + (u.search ? '?' + [...new URLSearchParams(u.search).keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join('&') : '');
 };
 
 (async () => {

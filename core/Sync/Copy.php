@@ -53,6 +53,15 @@ final class Copy
     public const STALE = 900;
     /** How long an app waits before it asks again while its copy is made (seconds) */
     public const RETRY_AFTER = 5;
+    /**
+     * The tables that hold sign-in secrets (tokens, links, signatures, cached Radiance ID hashes, sessions), emptied in
+     * any copy of the shop that leaves the server (all of them in Tables::COPY_EMPTY too)
+     */
+    public const CREDENTIAL_TABLES = [
+        'radiance_nonces', 'rpos_clock_devices', 'rpos_device_links', 'rpos_device_sigs', 'rpos_devices', 'rpos_google_challenges',
+        'rpos_iam_cache', 'rpos_iam_cache_tries', 'rpos_iam_cache_undo', 'rpos_iam_outbox', 'rpos_person_google', 'rpos_phone_links',
+        'rpos_phone_sigs', 'rpos_phones', 'rpos_push_queue', 'sessions',
+    ];
 
     /** The shop's own folder for the devices' copies (outside public_html) */
     public static function folder(): string
@@ -338,6 +347,60 @@ final class Copy
     }
 
     /**
+     * The settings' "Back up the shop's data" download (Config::backup_db), a VACUUM INTO copy, without its sign-in
+     * secrets (Aikido: the whole file, password hashes and sealed settings, to anyone with Settings): what
+     * credentials_out() takes, its triggers set aside meanwhile. The shop's restorable backups are the nightly
+     * snapshots on the server, never this file.
+     */
+    public static function backup_copy(string $file, string $prefix): void
+    {
+        $pdo = new \PDO('sqlite:' . $file, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+        $pdo->exec('PRAGMA journal_mode = DELETE');
+        $tables = [];
+        foreach ($pdo->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(\PDO::FETCH_COLUMN) as $name) {
+            if (str_starts_with((string) $name, $prefix)) {
+                $tables[substr((string) $name, strlen($prefix))] = true;
+            }
+        }
+        $triggers = $pdo->query("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql IS NOT NULL ORDER BY rowid")->fetchAll(\PDO::FETCH_KEY_PAIR);
+        $pdo->exec('BEGIN IMMEDIATE');
+        foreach (array_keys($triggers) as $name) {
+            $pdo->exec('DROP TRIGGER "' . str_replace('"', '""', (string) $name) . '"');
+        }
+        self::credentials_out($pdo, $tables, $prefix);
+        foreach ($triggers as $sql) {
+            $pdo->exec((string) $sql);
+        }
+        $pdo->exec('COMMIT');
+        $pdo->exec('VACUUM');
+    }
+
+    /**
+     * In a copy of the shop (its triggers set aside): the password hashes and the credentials blanked (employees.password
+     * and hash_version, Tables::SECRET_CONFIG_KEYS, a browser PC's BIR machine token) and CREDENTIAL_TABLES emptied
+     * @param array<string, mixed> $tables the copy's tables (without $prefix) as keys
+     */
+    private static function credentials_out(\PDO $pdo, array $tables, string $prefix): void
+    {
+        $name = static fn (string $table): string => '"' . $prefix . $table . '"';
+        foreach (self::CREDENTIAL_TABLES as $table) {
+            if (isset($tables[$table])) {
+                $pdo->exec('DELETE FROM ' . $name($table));
+            }
+        }
+        if (isset($tables['employees'])) {
+            $pdo->exec('UPDATE ' . $name('employees') . " SET password = '', hash_version = 0");
+        }
+        if (isset($tables['app_config'])) {
+            $in = implode(', ', array_map(static fn (string $k): string => "'" . $k . "'", Tables::SECRET_CONFIG_KEYS));
+            $pdo->exec('DELETE FROM ' . $name('app_config') . ' WHERE "key" IN (' . $in . ')');
+        }
+        if (isset($tables['rpos_machines'])) {
+            $pdo->exec('UPDATE ' . $name('rpos_machines') . ' SET device_token = NULL');
+        }
+    }
+
+    /**
      * The plain copy trimmed in place; [cursor, schema]
      */
     public static function trim(string $file, string $cutoff): array
@@ -358,16 +421,7 @@ final class Copy
                 $pdo->exec('DELETE FROM "' . $table . '"');
             }
         }
-        if (isset($tables['employees'])) {
-            $pdo->exec("UPDATE employees SET password = '', hash_version = 0");
-        }
-        if (isset($tables['app_config'])) {
-            $in = implode(', ', array_map(static fn (string $k): string => "'" . $k . "'", Tables::SECRET_CONFIG_KEYS));
-            $pdo->exec('DELETE FROM app_config WHERE "key" IN (' . $in . ')');
-        }
-        if (isset($tables['rpos_machines'])) {
-            $pdo->exec('UPDATE rpos_machines SET device_token = NULL');
-        }
+        self::credentials_out($pdo, $tables, '');
         // the sales older than 90 days (not one still suspended) with their rows
         if (isset($tables['sales'])) {
             $pdo->exec('CREATE TEMP TABLE old_sales (sale_id INTEGER PRIMARY KEY)');

@@ -151,8 +151,15 @@ final class Employee_form
      */
     public function undeletable(array $ids): bool
     {
-        $shown = \Radiance\Demo::on() ? array_map('intval', array_column($this->db->select('SELECT person_id, username FROM {employees}'), 'person_id', 'username')) : [];
-        $shown = array_intersect_key($shown, array_flip(array_column(\Radiance\Demo::on() ? \Radiance\Demo::signins() : [], 'username')));
+        // the shown sign-ins by name as sign-in reads it (Demo::is_signin: any case, trimmed), so "Maria" is "maria" (Aikido)
+        $shown = [];
+        if (\Radiance\Demo::on()) {
+            foreach ($this->db->select('SELECT person_id, username FROM {employees}') as $row) {
+                if (\Radiance\Demo::is_signin((string) $row['username'])) {
+                    $shown[] = (int) $row['person_id'];
+                }
+            }
+        }
 
         return in_array($this->editor, $ids, true) || in_array(\Radiance\Support::person_id($this->db), $ids, true) || array_intersect($ids, $shown) !== []
             || array_intersect($ids, array_keys(\Radiance\AccessKey::people($this->db))) !== [];

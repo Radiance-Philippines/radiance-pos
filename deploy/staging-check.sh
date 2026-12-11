@@ -55,7 +55,8 @@ else
 	if [ -z "$user" ] || [ -z "$token" ]; then
 		line signin "$slug" fail "no user ($user) or no CSRF field on the sign-in page"
 	else
-		headers=$(curl -s -o /dev/null -D - -c "$jar" -b "$jar" --max-time 20 --data-urlencode "csrf_token=$token" --data-urlencode "username=$user" --data-urlencode "password=$password" "$BASE/$slug/login/submit")
+		# the password goes in on stdin (password@-), never in curl's arguments where ps would show it
+		headers=$(printf '%s' "$password" | curl -s -o /dev/null -D - -c "$jar" -b "$jar" --max-time 20 --data-urlencode "csrf_token=$token" --data-urlencode "username=$user" --data-urlencode "password@-" "$BASE/$slug/login/submit")
 		loc=$(printf '%s\n' "$headers" | tr -d '\r' | grep -i '^location:' | tail -n 1 | sed -E 's/^[^:]*:[[:space:]]*//')
 		status=$(printf '%s\n' "$headers" | head -n 1 | tr -dc '0-9' | head -c 3)
 		# the home may send an employee with no module on to another page: signed in is a 200 that is not the sign-in page

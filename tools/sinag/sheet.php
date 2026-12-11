@@ -14,7 +14,7 @@ $only = array_slice($argv, 1);
 $list = $only === [] ? $all : array_values(array_intersect($all, $only));
 $faces = ['', 'success', 'info', 'warning', 'danger'];
 ?><!doctype html>
-<html id="rpos"><head><meta charset="utf-8">
+<html id="rpos" lang="en"><head><meta charset="utf-8"><title>Sinag</title>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sinag.css'); ?>">
 <style>
 body { margin: 0; font: 12px/1.2 system-ui, sans-serif; background: #fff; }

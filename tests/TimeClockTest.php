@@ -28,6 +28,9 @@ final class TimeClockTest extends TestCase
         // the shop's settings, its time clock on (#210, Settings > Time clock)
         $this->db->pdo()->exec('CREATE TABLE shop_app_config ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL)');
         $this->db->pdo()->exec("INSERT INTO shop_app_config (\"key\", \"value\") VALUES ('rpos_time_clock', '1')");
+        // the branches: a punch is taken at an open one only
+        $this->db->pdo()->exec('CREATE TABLE shop_stock_locations (location_id INTEGER PRIMARY KEY, location_name TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)');
+        $this->db->pdo()->exec("INSERT INTO shop_stock_locations (location_id, location_name) VALUES (1, 'Lipa'), (2, 'Batangas'), (3, 'Tanauan')");
         TimeClock::set_spot($this->db, 1, self::SPOT[0], self::SPOT[1], 100, 2, '2026-10-31 08:00:00');
         TimeClock::set_device($this->db, 1, 'Front counter PC', 2, '2026-10-31 08:00:00');
     }
@@ -91,6 +94,23 @@ final class TimeClockTest extends TestCase
         $this->assertSame('out', $r2['kind'], 'after an in today, out');
         $this->assertNull(TimeClock::broken($this->db));
         $this->assertSame('in', TimeClock::next_kind($this->db, 3, $now + 86400), 'the next day starts with in');
+    }
+
+    /** Aikido: an archived branch takes no punch, its QR and its PC's network notwithstanding */
+    public function test_an_archived_branch_takes_no_punch(): void
+    {
+        $now = strtotime('2026-10-31 08:58:10');
+        TimeClock::seen($this->db, 1, '203.0.113.7', $now - 40);
+        $this->db->exec('UPDATE {stock_locations} SET deleted = 1 WHERE location_id = 1');
+        $r = TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now), $now, self::KEY);
+        $this->assertFalse($r['ok']);
+        $this->assertSame('qr', $r['error']);
+        $this->assertFalse(TimeClock::has_pc($this->db, 1, $now));
+        $this->assertFalse(TimeClock::on_pc_network($this->db, 1, '203.0.113.7', $now));
+        $this->assertNull(TimeClock::spot($this->db, 1));
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_punches}'));
+        $this->db->exec('UPDATE {stock_locations} SET deleted = 0 WHERE location_id = 1');
+        $this->assertTrue(TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now), $now, self::KEY)['ok'], 'open again');
     }
 
     public function test_each_way_of_cheating_is_refused_and_kept(): void

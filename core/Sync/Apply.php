@@ -16,11 +16,8 @@ namespace Radiance\Sync;
  */
 final class Apply
 {
-    /** @var array<string, array{columns: list<string>, pk: list<string>}> */
-    private static array $tables = [];
-
-    /** How many of this file's own log entries of a row are read back to find a column's latest change */
-    private const HISTORY = 500;
+    /** @var \WeakMap<\PDO, array<string, array{columns: list<string>, pk: list<string>}>>|null per connection, by table (a WeakMap: a freed PDO's object id is reused, so an id key could answer for another file) */
+    private static ?\WeakMap $tables = null;
 
     /**
      * @param array{tbl: string, op: string, pk: string, data: string, cols: string, delta: string, hlc: int} $entry
@@ -46,6 +43,13 @@ final class Apply
                 throw new Refused('column', (string) $column);
             }
         }
+        // Aikido: the row written is the key Push::check let through (the device's block, a sale it may change): a key
+        // column in data is that key's value, else the entry is refused; an insert without it takes the key's
+        foreach ($key as $column => $value) {
+            if (array_key_exists($column, $data) && !self::same($data[$column], $value)) {
+                throw new Refused('key', $table . ' ' . $column);
+            }
+        }
         // a delta only for the table's balance column (Tables::DELTA): any other value goes as itself, never added to
         foreach (array_keys($delta) as $column) {
             if ($column !== (Tables::DELTA[$table] ?? null)) {
@@ -66,7 +70,7 @@ final class Apply
             throw new Refused('body');
         }
         if ($row === null) {
-            self::insert($db, $table, $data);
+            self::insert($db, $table, $key + $data);
 
             return $lost;
         }
@@ -153,21 +157,32 @@ final class Apply
      */
     public static function latest(object $db, string $table, string $pk, string $column): ?array
     {
-        foreach ($db->select('SELECT hlc, origin, op, cols FROM {rpos_sync_log} WHERE tbl = :t AND pk = :pk ORDER BY seq DESC LIMIT ' . self::HISTORY, ['t' => $table, 'pk' => $pk]) as $e) {
-            if ($e['op'] !== 'U' || in_array($column, explode(',', (string) $e['cols']), true)) {
-                return [(int) $e['hlc'], (int) $e['origin']];
-            }
+        // the newest entry that changed it, however many changes of the row's other columns came after (Aikido: a
+        // history cut at 500 entries let an older change win); the column's name is [a-z0-9_], its _ escaped for LIKE
+        $e = $db->row("SELECT hlc, origin FROM {rpos_sync_log} WHERE tbl = :t AND pk = :pk
+            AND (op <> 'U' OR (',' || coalesce(cols, '') || ',') LIKE :col ESCAPE '!') ORDER BY seq DESC LIMIT 1",
+            ['t' => $table, 'pk' => $pk, 'col' => '%,' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $column) . ',%']);
+
+        return $e === null ? null : [(int) $e['hlc'], (int) $e['origin']];
+    }
+
+    /** A key's value in the entry's data and in its key, as JSON gave them: the same text (5 and "5" are one key) */
+    private static function same(mixed $a, mixed $b): bool
+    {
+        if ($a === null || $b === null || is_array($a) || is_array($b)) {
+            return $a === $b;
         }
 
-        return null;
+        return (string) $a === (string) $b;
     }
 
     /** @return array{columns: list<string>, pk: list<string>} the table's columns and its key's (every column without one) */
     public static function shape(object $db, string $table): array
     {
         $real = trim(\Db::table($table), '`');
-        $cache = spl_object_id($db->pdo()) . ':' . $real;
-        if (!isset(self::$tables[$cache])) {
+        self::$tables ??= new \WeakMap();
+        $pdo = $db->pdo();
+        if (!isset(self::$tables[$pdo][$real])) {
             $columns = [];
             $pk = [];
             foreach ($db->select('PRAGMA table_info(`' . $real . '`)') as $c) {
@@ -180,10 +195,12 @@ final class Apply
                 throw new Refused('table', $table);
             }
             ksort($pk);
-            self::$tables[$cache] = ['columns' => $columns, 'pk' => $pk === [] ? $columns : array_values($pk)];
+            $shapes = self::$tables[$pdo] ?? [];
+            $shapes[$real] = ['columns' => $columns, 'pk' => $pk === [] ? $columns : array_values($pk)];
+            self::$tables[$pdo] = $shapes;
         }
 
-        return self::$tables[$cache];
+        return self::$tables[$pdo][$real];
     }
 
     /** @param array<string, mixed> $key */

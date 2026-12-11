@@ -49,7 +49,12 @@ final class Cart
         return $total;
     }
 
-    /** A line's discount amount: rounded half up to currency decimals (as a float rounds it) */
+    /**
+     * A line's discount amount: rounded half up to currency decimals (as a float rounds it), never more than the line
+     * itself nor turned into a mark-up (Aikido, discount bounds; the owner's decision of 2026-12-11 over
+     * tests/golden/README #21): between 0 and the line's total, whatever discount the shop, the customer or the
+     * cashier gave it, as a kit's components already were
+     */
     public static function item_discount(Shop $shop, Num $quantity, Num $price, Num $discount, int $discount_type): Num
     {
         $w = $shop->scale;
@@ -58,6 +63,11 @@ final class Cart
             $amount = Num::bc_mul($total, Num::bc_div($discount, 100, $w), $w);
         } else {
             $amount = Num::bc_mul($quantity, $discount, $w);
+        }
+        if ($amount->sign() !== 0 && $amount->sign() !== $total->sign()) {
+            $amount = Num::zero();
+        } elseif ($amount->abs()->gt($total->abs())) {
+            $amount = $total;
         }
 
         return $amount->round($shop->currency_decimals, Num::HALF_UP)->float14();

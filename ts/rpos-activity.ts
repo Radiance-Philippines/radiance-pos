@@ -15,11 +15,14 @@
         params.delete('daterangepicker');
         params.delete('limit');
         params.delete('offset');
-        var url = button.getAttribute('data-rpos-activity-open') + '?' + params.toString();
+        var url = new URL(button.getAttribute('data-rpos-activity-open') || '', window.location.href);
+        // the page's own links only
+        if (url.origin !== window.location.origin) { return; }
+        url.search = params.toString();
         if (button.hasAttribute('data-rpos-activity-download')) {
-            window.location.href = url;
+            window.location.assign(url.href);
         } else {
-            window.open(url, '_blank', 'noopener');
+            window.open(url.href, '_blank', 'noopener');
         }
     });
 })();
