@@ -201,7 +201,7 @@
         history.replaceState(Object.assign({}, history.state || {}, { rposDialog: address }), '', location.href);
         pushed = false;
         // a request, never a click: a link htmx has not taken over yet would be followed as a page (and come back here)
-        htmx.ajax('GET', '/' + shop() + '/' + address, { source: found, target: '#rpos-dialog-message', swap: 'innerHTML' });
+        void htmx.ajax('GET', '/' + shop() + '/' + address, { source: found, target: '#rpos-dialog-message', swap: 'innerHTML' });
     };
     // after htmx has taken over the page (its own DOMContentLoaded handler runs before this one)
     var whenReady = function () { setTimeout(function () { if (window.htmx) { reopen(); } }, 0); };

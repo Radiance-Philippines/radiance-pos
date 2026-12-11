@@ -149,7 +149,7 @@ $money = static fn ($n): string => rpos_e($d->currency($n));
         <?php // the lines marked [SC] are the ones the special discount and its VAT exemption were on (#99) ?>
         <p id="rpos-receipt-special" class="rpos-receipt-special" style="font-size:90%;"><?php echo rpos_sales_t('rpos_sales_receipt_special_note', $r['special']['code']); ?></p>
     <?php endif; ?>
-    <table id="receipt_vats" style="width:70%;">
+    <table role="presentation" id="receipt_vats" style="width:70%;">
         <?php foreach ([
             ['VATable Sales', $b['vat_sales'], 'rpos-bir-vat-sales'],
             ['VAT-Exempt Sales', $b['non_vat'], 'rpos-bir-non-vat'],
@@ -183,7 +183,7 @@ $money = static fn ($n): string => rpos_e($d->currency($n));
         ? [['Customer', ''], ['Address', ''], ['TIN', ''], ['SC ID No', ''], ['Signature', '']]
         : [['Customer', (string) $buyer['name']], ['Address', ''], ['TIN', (string) $buyer['tin']], [rtrim((string) $buyer['id_label'], '.'), (string) $buyer['id_number']], ['Signature', '']];
     ?>
-    <table style="width:100%;" class="rpos-bir-blanks">
+    <table role="presentation" style="width:100%;" class="rpos-bir-blanks">
         <?php foreach ($blanks as [$blank, $filled]) : ?>
             <tr>
                 <td style="width:10%;"><?php echo $blank; ?>: </td>

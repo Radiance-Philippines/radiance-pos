@@ -15,7 +15,7 @@ $rpos_wrow = static fn (string $op, string $label, string $value, string $class 
 $rpos_wcount = $rpos_wl['count'];
 $rpos_wfrom = $rpos_wcount === null ? '' : (isset($time) ? $time((string) $rpos_wcount['counted_at']) : '');
 ?>
-<table class="rpos-cashup-sum rpos-ew-lines-table">
+<table role="presentation" class="rpos-cashup-sum rpos-ew-lines-table">
     <tbody>
         <?php echo $rpos_wrow('', rpos_t('rpos_ewallet_line_opening', $rpos_wfrom), $money($rpos_wl['opening'])); ?>
         <?php if ((int) $rpos_ww['takes_sales'] === 1) : ?>

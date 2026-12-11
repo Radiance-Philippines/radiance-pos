@@ -144,7 +144,7 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
     const sync = async () => {
         await page.evaluate(([st, layer]) => { window.__rposTut = st; (0, eval)(layer); }, [s, LAYER]).catch(() => {});
     };
-    page.on('load', () => { sync(); });
+    page.on('load', () => { void sync(); });
     // a new page: what was boxed on the last one is gone
     page.on('framenavigated', (f) => { if (f === page.mainFrame()) { s.box = null; } });
     const started = Date.now();

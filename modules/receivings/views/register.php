@@ -243,25 +243,25 @@ $tabindex = 0;
         <?php if ($supplier !== null) : ?>
             <table class="sales_table_100">
                 <tr>
-                    <th style="width: 55%;"><?php echo rpos_t('receivings_supplier'); ?></th>
-                    <th style="width: 45%; text-align: right;"><?php echo rpos_e($supplier['name']); ?></th>
+                    <th scope="row" style="width: 55%;"><?php echo rpos_t('receivings_supplier'); ?></th>
+                    <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($supplier['name']); ?></th>
                 </tr>
                 <?php if ($supplier['email'] !== '') : ?>
                     <tr>
-                        <th style="width: 55%;"><?php echo rpos_t('receivings_supplier_email'); ?></th>
-                        <th style="width: 45%; text-align: right;"><?php echo rpos_e($supplier['email']); ?></th>
+                        <th scope="row" style="width: 55%;"><?php echo rpos_t('receivings_supplier_email'); ?></th>
+                        <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($supplier['email']); ?></th>
                     </tr>
                 <?php endif; ?>
                 <?php if ($supplier['address'] !== '') : ?>
                     <tr>
-                        <th style="width: 55%;"><?php echo rpos_t('receivings_supplier_address'); ?></th>
-                        <th style="width: 45%; text-align: right;"><?php echo rpos_e($supplier['address']); ?></th>
+                        <th scope="row" style="width: 55%;"><?php echo rpos_t('receivings_supplier_address'); ?></th>
+                        <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($supplier['address']); ?></th>
                     </tr>
                 <?php endif; ?>
                 <?php if ($supplier['location'] !== '') : ?>
                     <tr>
-                        <th style="width: 55%;"><?php echo rpos_t('receivings_supplier_location'); ?></th>
-                        <th style="width: 45%; text-align: right;"><?php echo rpos_e($supplier['location']); ?></th>
+                        <th scope="row" style="width: 55%;"><?php echo rpos_t('receivings_supplier_location'); ?></th>
+                        <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($supplier['location']); ?></th>
                     </tr>
                 <?php endif; ?>
             </table>
@@ -302,11 +302,11 @@ $tabindex = 0;
         <table class="sales_table_100" id="sale_totals">
             <tr>
                 <?php if (!$requisition && !($order_mode && !$show_prices)) : ?>
-                    <th style="width: 55%; font-size: 150%;"><?php echo rpos_t($order_mode ? 'rpos_orders_total' : 'sales_total'); ?></th>
-                    <th style="width: 45%; font-size: 150%; text-align: right;"><span id="sale_total"><?php echo rpos_e($total); ?></span></th>
+                    <th scope="row" style="width: 55%; font-size: 150%;"><?php echo rpos_t($order_mode ? 'rpos_orders_total' : 'sales_total'); ?></th>
+                    <th scope="row" style="width: 45%; font-size: 150%; text-align: right;"><span id="sale_total"><?php echo rpos_e($total); ?></span></th>
                 <?php else : ?>
-                    <th style="width: 55%;"></th>
-                    <th style="width: 45%; text-align: right;"></th>
+                    <th scope="row" style="width: 55%;"></th>
+                    <th scope="row" style="width: 45%; text-align: right;"></th>
                 <?php endif; ?>
             </tr>
         </table>
@@ -338,7 +338,7 @@ $tabindex = 0;
 
                         <?php if (!$requisition) : ?>
                             <div id="payment_details">
-                                <table class="sales_table_100">
+                                <table role="presentation" class="sales_table_100">
                                     <tr>
                                         <td><label for="recv_print_after_sale"><?php echo rpos_t('receivings_print_after_sale'); ?></label></td>
                                         <td>

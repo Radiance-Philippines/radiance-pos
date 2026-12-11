@@ -72,7 +72,7 @@ $lines = $r['lines'];
     $rpos_vat = $r['print_price_info'] ? ($r['vat_breakdown'] ?? null) : null;
     $rpos_first = true; // the rule under the header sits on the first item's name
     ?>
-    <table id="receipt_items" class="rpos-receipt-c1">
+    <table role="presentation" id="receipt_items" class="rpos-receipt-c1">
         <?php foreach ($lines as $item) : ?>
             <?php if ((int) $item['print_option'] !== Line::PRINT_YES) {
                 continue;

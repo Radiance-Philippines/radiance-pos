@@ -72,7 +72,7 @@ final class Display
     /** ICU DECIMAL / CURRENCY formatting with min = max fraction digits */
     private function format(Num $value, int $decimals, string $symbol): string
     {
-        $rounded = $decimals >= 0 ? $value->round($decimals, Num::HALF_EVEN) : $value->round($decimals, Num::HALF_EVEN);
+        $rounded = $value->round($decimals, Num::HALF_EVEN);
         $text = $rounded->abs()->text(max(0, $decimals));
         $grouping = $this->shop->get('thousands_separator') !== '' && $this->shop->get('thousands_separator') !== '0';
         if ($grouping) {

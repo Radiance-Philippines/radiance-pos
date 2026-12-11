@@ -195,7 +195,7 @@ final class BarcodeSheetTest extends TestCase
         require __DIR__ . '/../modules/barcodes/views/sheet.php';
         $html = (string) ob_get_clean();
         $this->assertStringContainsString('<body class="font_SansationLight" style="font-size:12px">', $html);
-        $this->assertStringContainsString('<table cellspacing="20" width="100%">', $html);
+        $this->assertStringContainsString('<table role="presentation" cellspacing="20" width="100%">', $html);
         $dom = new DOMDocument();
         @$dom->loadHTML($html);
         $rows = (new DOMXPath($dom))->query('/html/body/table/tr');

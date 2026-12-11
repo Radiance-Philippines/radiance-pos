@@ -287,7 +287,7 @@ $return_refused = $cart_count > 0 && !empty($page['return']) && $page['return'][
                         <td class="cart-total mobile:tw-col-span-3 mobile:tw-col-start-1 mobile:tw-row-start-4 mobile:tw-flex mobile:tw-min-h-touch mobile:tw-items-center mobile:tw-justify-between mobile:tw-gap-2 mobile:tw-border-0 mobile:tw-border-t mobile:tw-border-dashed mobile:tw-border-slate-200 mobile:!tw-pt-1.5 mobile:tw-text-[17px] mobile:tw-font-bold">
                             <span class="tw-hidden mobile:tw-block mobile:tw-text-[11px] mobile:tw-font-bold mobile:tw-uppercase mobile:tw-tracking-wide mobile:tw-text-slate-500"><?php echo rpos_t('sales_total'); ?></span>
                             <?php if ((int) $item['item_type'] === Cart::ITEM_AMOUNT_ENTRY) : ?>
-                                <input type="text" name="discounted_total" autocomplete="off" value="<?php echo rpos_e($display->currency_no_money($item['discounted_total'])); ?>" class="<?php echo $cart_input; ?> mobile:tw-max-w-[60%]" inputmode="<?php echo $signed_inputmode; ?>" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();">
+                                <input type="text" name="discounted_total" aria-label="<?php echo rpos_t('sales_total'); ?>" autocomplete="off" value="<?php echo rpos_e($display->currency_no_money($item['discounted_total'])); ?>" class="<?php echo $cart_input; ?> mobile:tw-max-w-[60%]" inputmode="<?php echo $signed_inputmode; ?>" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();">
                             <?php else : ?>
                                 <?php echo rpos_e($item_shown['discounted_total']); ?>
                             <?php endif; ?>
@@ -326,44 +326,44 @@ $return_refused = $cart_count > 0 && !empty($page['return']) && $page['return'][
         <?php if ($customer !== null) : ?>
             <table class="sales_table_100">
                 <tr>
-                    <th style="width: 55%;"><?php echo rpos_t('sales_customer'); ?></th>
-                    <th style="width: 45%; text-align: right;"><?php echo rpos_e($customer['name']); ?></th>
+                    <th scope="row" style="width: 55%;"><?php echo rpos_t('sales_customer'); ?></th>
+                    <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($customer['name']); ?></th>
                 </tr>
                 <?php if ($customer['email'] !== '') : ?>
                     <tr>
-                        <th style="width: 55%;"><?php echo rpos_t('sales_customer_email'); ?></th>
-                        <th style="width: 45%; text-align: right;"><?php echo rpos_e($customer['email']); ?></th>
+                        <th scope="row" style="width: 55%;"><?php echo rpos_t('sales_customer_email'); ?></th>
+                        <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($customer['email']); ?></th>
                     </tr>
                 <?php endif; ?>
                 <?php if ($customer['address'] !== '') : ?>
                     <tr>
-                        <th style="width: 55%;"><?php echo rpos_t('sales_customer_address'); ?></th>
-                        <th style="width: 45%; text-align: right;"><?php echo rpos_e($customer['address']); ?></th>
+                        <th scope="row" style="width: 55%;"><?php echo rpos_t('sales_customer_address'); ?></th>
+                        <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($customer['address']); ?></th>
                     </tr>
                 <?php endif; ?>
                 <?php if ($customer['location'] !== '') : ?>
                     <tr>
-                        <th style="width: 55%;"><?php echo rpos_t('sales_customer_location'); ?></th>
-                        <th style="width: 45%; text-align: right;"><?php echo nl2br(rpos_e($customer['location'])); ?></th>
+                        <th scope="row" style="width: 55%;"><?php echo rpos_t('sales_customer_location'); ?></th>
+                        <th scope="row" style="width: 45%; text-align: right;"><?php echo nl2br(rpos_e($customer['location'])); ?></th>
                     </tr>
                 <?php endif; ?>
                 <tr>
-                    <th style="width: 55%;"><?php echo rpos_e(trim($customer['discount_code'] . ' ' . \Radiance\Lang::line('sales_customer_discount'))); ?></th>
-                    <th style="width: 45%; text-align: right;"><?php echo rpos_e($customer['discount']); ?></th>
+                    <th scope="row" style="width: 55%;"><?php echo rpos_e(trim($customer['discount_code'] . ' ' . \Radiance\Lang::line('sales_customer_discount'))); ?></th>
+                    <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($customer['discount']); ?></th>
                 </tr>
                 <?php if (!empty($customer['rewards'])) : ?>
                     <tr>
-                        <th style="width: 55%;"><?php echo rpos_t('rewards_package'); ?></th>
-                        <th style="width: 45%; text-align: right;"><?php echo rpos_e((string) $customer['rewards']['package_name']); ?></th>
+                        <th scope="row" style="width: 55%;"><?php echo rpos_t('rewards_package'); ?></th>
+                        <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e((string) $customer['rewards']['package_name']); ?></th>
                     </tr>
                     <tr>
-                        <th style="width: 55%;"><?php echo rpos_t('customers_available_points'); ?></th>
-                        <th style="width: 45%; text-align: right;"><?php echo rpos_e((string) $customer['rewards']['points']); ?></th>
+                        <th scope="row" style="width: 55%;"><?php echo rpos_t('customers_available_points'); ?></th>
+                        <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e((string) $customer['rewards']['points']); ?></th>
                     </tr>
                 <?php endif; ?>
                 <tr>
-                    <th style="width: 55%;"><?php echo rpos_t('sales_customer_total'); ?></th>
-                    <th style="width: 45%; text-align: right;"><?php echo rpos_e($customer['total']); ?></th>
+                    <th scope="row" style="width: 55%;"><?php echo rpos_t('sales_customer_total'); ?></th>
+                    <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($customer['total']); ?></th>
                 </tr>
             </table>
 
@@ -455,12 +455,12 @@ $return_refused = $cart_count > 0 && !empty($page['return']) && $page['return'][
 
         <table class="sales_table_100 phone:tw-scroll-mt-2" id="sale_totals">
             <tr>
-                <th style="width: 55%;"><?php echo rpos_e(str_replace('%1', (string) $page['item_count'], \Radiance\Lang::line('sales_quantity_of_items'))); ?></th>
-                <th style="width: 45%; text-align: right;"><?php echo rpos_e($page['total_units']->text()); ?></th>
+                <th scope="row" style="width: 55%;"><?php echo rpos_e(str_replace('%1', (string) $page['item_count'], \Radiance\Lang::line('sales_quantity_of_items'))); ?></th>
+                <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($page['total_units']->text()); ?></th>
             </tr>
             <tr>
-                <th style="width: 55%;"><?php echo rpos_t('sales_sub_total'); ?></th>
-                <th style="width: 45%; text-align: right;"><?php echo rpos_e($shown['subtotal']); ?></th>
+                <th scope="row" style="width: 55%;"><?php echo rpos_t('sales_sub_total'); ?></th>
+                <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($shown['subtotal']); ?></th>
             </tr>
 
             <?php if (!empty($page['vat_exempt'])) : ?>
@@ -472,26 +472,26 @@ $return_refused = $cart_count > 0 && !empty($page['return']) && $page['return'][
             <?php endif; ?>
             <?php foreach ($page['taxes'] as $tax) : ?>
                 <tr>
-                    <th style="width: 55%;"><?php echo rpos_e($tax['tax_rate']->float14()->text() . '% ' . $tax['tax_group']); ?></th>
-                    <th style="width: 45%; text-align: right;"><?php echo rpos_e($display->currency_tax($tax['sale_tax_amount'])); ?></th>
+                    <th scope="row" style="width: 55%;"><?php echo rpos_e($tax['tax_rate']->float14()->text() . '% ' . $tax['tax_group']); ?></th>
+                    <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($display->currency_tax($tax['sale_tax_amount'])); ?></th>
                 </tr>
             <?php endforeach; ?>
 
             <tr>
-                <th style="width: 55%; font-size: 150%"><?php echo rpos_t('sales_total_amount'); ?></th>
-                <th style="width: 45%; font-size: 150%; text-align: right;"><span id="sale_total"><?php echo rpos_e($shown['total']); ?></span></th>
+                <th scope="row" style="width: 55%; font-size: 150%"><?php echo rpos_t('sales_total_amount'); ?></th>
+                <th scope="row" style="width: 45%; font-size: 150%; text-align: right;"><span id="sale_total"><?php echo rpos_e($shown['total']); ?></span></th>
             </tr>
         </table>
 
         <?php if ($cart_count > 0) : ?>
             <table class="sales_table_100" id="payment_totals">
                 <tr>
-                    <th style="width: 55%;"><?php echo rpos_t('sales_payments_received'); ?></th>
-                    <th style="width: 45%; text-align: right;"><?php echo rpos_e($shown['payments_total']); ?></th>
+                    <th scope="row" style="width: 55%;"><?php echo rpos_t('sales_payments_received'); ?></th>
+                    <th scope="row" style="width: 45%; text-align: right;"><?php echo rpos_e($shown['payments_total']); ?></th>
                 </tr>
                 <tr>
-                    <th style="width: 55%; font-size: 150%; color: red;"><?php echo rpos_t('sales_change_amount'); ?></th>
-                    <th style="width: 45%; font-size: 150%; text-align: right; color: red;"><span id="sale_amount_due"><?php echo rpos_e($shown['amount_due']); ?></span></th>
+                    <th scope="row" style="width: 55%; font-size: 150%; color: red;"><?php echo rpos_t('sales_change_amount'); ?></th>
+                    <th scope="row" style="width: 45%; font-size: 150%; text-align: right; color: red;"><span id="sale_amount_due"><?php echo rpos_e($shown['amount_due']); ?></span></th>
                 </tr>
             </table>
 
@@ -514,7 +514,7 @@ $return_refused = $cart_count > 0 && !empty($page['return']) && $page['return'][
             ?>
             <div id="payment_details" class="phone:tw-float-none phone:tw-rounded-xl phone:tw-p-2.5 phone:[&_td]:tw-py-1 phone:[&_td]:tw-pl-0 phone:[&_td]:tw-pr-1 phone:[&_td]:tw-align-middle" data-payment="<?php echo rpos_e(json_encode($payment_state, JSON_UNESCAPED_UNICODE)); ?>">
                 <form id="add_payment_form" hx-post="<?php echo rpos_url('sales/add_payment'); ?>" autocomplete="off">
-                    <table class="sales_table_100">
+                    <table role="presentation" class="sales_table_100">
                         <tr>
                             <td><label for="payment_types"><?php echo rpos_t('sales_payment'); ?></label></td>
                             <td>

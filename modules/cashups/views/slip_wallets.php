@@ -9,7 +9,7 @@ $rpos_sline = static fn (string $label, string $value, string $class = ''): stri
 <?php foreach ($rows as $rpos_row) : ?>
         <?php $rpos_ww = $rpos_row['wallet']; $rpos_wl = $rpos_row['lines']; $rpos_cl = $rpos_row['closing']; ?>
         <h2 class="rpos-cashup-slip-sub"><?php echo rpos_e((string) $rpos_ww['name']); ?></h2>
-        <table class="rpos-cashup-slip-table">
+        <table role="presentation" class="rpos-cashup-slip-table">
             <tbody>
                 <?php if ($rpos_row['opening'] !== null) : ?>
                     <?php echo $rpos_sline(rpos_t('rpos_ewallet_slip_opening', $time((string) $rpos_row['opening']['counted_at'])), $money((int) $rpos_row['opening']['counted'])); ?>

@@ -12,7 +12,7 @@
     font-family: 'SansationLight';
     src: local('SansationLight'), url('../fonts/SansationLight.ttf') format('truetype');
 }
-.font_SansationLight { font-family: 'SansationLight' !important; }
+.font_SansationLight { font-family: 'SansationLight', sans-serif !important; }
 
 @font-face {
     font-family: 'Arial';
@@ -24,13 +24,13 @@
     font-family: 'JUNEBUG';
     src: local('JUNEBUG');
 }
-.font_JUNEBUG { font-family: 'JUNEBUG' !important; }
+.font_JUNEBUG { font-family: 'JUNEBUG', sans-serif !important; }
 
 @font-face {
     font-family: 'b-de-bonita-shadow';
     src: local('B de bonita'), url('../fonts/b-de-bonita-shadow.ttf') format('truetype');
 }
-.font_b-de-bonita-shadow { font-family: 'b-de-bonita-shadow' !important; }
+.font_b-de-bonita-shadow { font-family: 'b-de-bonita-shadow', sans-serif !important; }
 
 /* a sheet of labels: white paper, black ink, also when the device is in dark mode */
 html { color-scheme: light; background: #fff; color: #000; }

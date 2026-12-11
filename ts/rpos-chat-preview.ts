@@ -217,7 +217,7 @@ declare var DOMPurify: {
                 };
                 prepare = function () { return Promise.all(Array.prototype.map.call(pages.children, draw)); };
                 var near: IntersectionObserver | null = 'IntersectionObserver' in window ? new IntersectionObserver(function (seen) {
-                    seen.forEach(function (s) { if (s.isIntersecting) { near!.unobserve(s.target); draw(s.target as PdfBox); } });
+                    seen.forEach(function (s) { if (s.isIntersecting) { near!.unobserve(s.target); void draw(s.target as PdfBox); } });
                 }, { rootMargin: '800px 0px' }) : null;
                 for (var i = 1; i <= count; i++) {
                     var box = el('div', 'rpos-page');
@@ -225,7 +225,7 @@ declare var DOMPurify: {
                     box.style.width = Math.floor(width()) + 'px';
                     box.style.height = Math.floor(width() * base.height / base.width) + 'px';
                     pages.appendChild(box);
-                    if (near) { near.observe(box); } else if (i <= 3) { draw(box); }
+                    if (near) { near.observe(box); } else if (i <= 3) { void draw(box); }
                 }
             });
         });
@@ -294,7 +294,7 @@ declare var DOMPurify: {
     var printNow = function () {
         if (!drawn || printing) { return; }
         printing = true;
-        prepare().then(function () { window.print(); }, function () { window.print(); }).then(function () { printing = false; });
+        void prepare().then(function () { window.print(); }, function () { window.print(); }).then(function () { printing = false; });
     };
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { parent.postMessage({ rpos: 'preview-esc', token: token }, conf.origin); }

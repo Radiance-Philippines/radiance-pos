@@ -158,7 +158,6 @@ $lang["reports_sale_price"] = "Sales in all";
 $lang["reports_dashboards_branch"] = "Branch";
 $lang["reports_dashboards_base_price"] = "Cost";
 $lang["reports_dashboards_sale_price"] = "Sales";
-$lang["reports_remittances"] = "My Employee Remittance";
 // CUSTOM CODE END 2022.06.02
 $lang["reports_rating"] = "Rating";
 $lang["reports_rating_last_30_days"] = "Bought in the last 30 days";

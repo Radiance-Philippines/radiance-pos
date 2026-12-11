@@ -34,7 +34,7 @@ class Investigation extends Trongate
         'dr_lines' => [['dr_date', 'dr_date', 'day'], ['dr_number', 'dr_no', 'text'], ['supplier', 'supplier', 'text'], ['item', 'item', 'text'], ['due', 'due', 'qty'], ['received', 'received', 'qty'],
             ['added_back', 'added_back', 'qty'], ['value_missing', 'value_missing', 'money'], ['dr_class', 'class', 'dr_class'], ['receiving', 'receivings', 'receivings'], ['keyed_by', 'who', 'text']],
         'selling_gaps' => [['item', 'item', 'text'], ['gap_from', 'from', 'day'], ['gap_to', 'to', 'day'], ['gap_days', 'days', 'int'], ['per_week', 'per_week', 'text'], ['stock_start', 'stock', 'qty'],
-            ['received_in_gap', 'receiving_id', 'receivings'], ['receiver', 'receiver', 'text'], ['expected', 'value', 'money']],
+            ['received_in_gap', 'receiving_id', 'receivings'], ['receiver', 'receiver', 'text'], ['missed_sales', 'value', 'money']],
         'voids' => [['when', 'at', 'date'], ['sale', 'sale_id', 'sale'], ['person', 'who', 'text'], ['voided_by', 'by', 'text'], ['minutes', 'minutes', 'int'], ['amount', 'amount', 'money'], ['reason', 'reason', 'text']],
         'returns' => [['when', 'sale_time', 'date'], ['sale', 'sale_id', 'sale'], ['person', 'who', 'text'], ['items', 'items', 'text'], ['amount', 'amount', 'money'], ['paid_back', 'payments', 'text']],
         'scpwd_ids' => [['id', 'id', 'text'], ['names', 'shown_names', 'text'], ['sales', 'uses', 'int'], ['first', 'first_at', 'date'], ['last', 'last_at', 'date']],

@@ -51,7 +51,7 @@ $change = $r['amount_change'];
 
     <div id="block2">
         <div id="company-title"><?php echo nl2br(rpos_e($r['company_info'])); ?></div>
-        <table id="meta">
+        <table role="presentation" id="meta">
             <tr>
                 <td class="meta-head"><?php echo rpos_t($number_label); ?></td>
                 <td id="rpos-document-number"><?php echo rpos_e($number); ?></td>
