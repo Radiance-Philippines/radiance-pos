@@ -52,6 +52,7 @@ $lang["rpos_sales_email_preview_subject"] = "Subject: %1";
 $lang["rpos_sales_withholding_over"] = "Withholding Tax is part of what is due: more than 0 and at most %1.";
 $lang["rpos_sales_tender_over"] = "Payments are more than 0 and, apart from cash, at most %1 (what is due).";
 $lang["rpos_sales_tender_decimals"] = "A payment has at most %1 decimals, as the shop's money does.";
+$lang["rpos_sales_feature_off"] = "%1 is off in this shop now, so it was taken off this sale. Check the sale and complete it again.";
 $lang["rpos_sales_refund_over"] = "A refund is typed below 0 and is at most %1, what the goods coming back are worth.";
 
 // the BIR machine this device is (#86, Configuration > Tax > Machines)

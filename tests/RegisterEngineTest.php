@@ -345,6 +345,32 @@ final class RegisterEngineTest extends TestCase
         $this->assertSame(SaveRows::SUSPENDED, (int) $this->store->rows('sales', ['sale_id' => 1])[0]['sale_status']);
     }
 
+    /** Aikido: a gift card paid, or a quote begun, before the admin switched the feature off is not completed after */
+    public function test_a_feature_switched_off_after_the_cart_took_it_is_not_completed(): void
+    {
+        try {
+            $register = $this->register();
+            $register->add('1');
+            $register->add_payment('Gift Card', '1001');
+            \Radiance\Features::given(['giftcards']);
+            $page = $register->complete();
+            $this->assertSame('rpos_sales_feature_off', $page['error']['key']);
+            $this->assertSame([], $page['payments']);
+            $this->assertSame([], $this->store->rows('sales'));
+            $this->assertSame(50000, $this->store->rows('giftcards')[0]['value']);
+
+            \Radiance\Features::given(null);
+            $register->change_mode('sale_quote');
+            \Radiance\Features::given(['invoices']);
+            $page = $register->complete();
+            $this->assertSame('rpos_sales_feature_off', $page['error']['key']);
+            $this->assertSame('sale', $page['mode']);
+            $this->assertSame([], $this->store->rows('sales'), 'no quote saved');
+        } finally {
+            \Radiance\Features::given(null);
+        }
+    }
+
     /** Aikido: the register's Cancel never voids a sale completed since it was resumed (that is the sales list's void) */
     public function test_cancel_leaves_a_sale_completed_since_it_was_resumed(): void
     {

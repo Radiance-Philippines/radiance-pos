@@ -670,6 +670,11 @@ final class Register
     public function complete(): ?array
     {
         $this->boot();
+        // Aikido: what the cart took while a feature was on is not completed after the admin switched it off
+        $off = $this->drop_switched_off();
+        if ($off !== null) {
+            return $this->reload(['error' => ['key' => 'rpos_sales_feature_off', 'args' => [$off]]]);
+        }
         $vat_exempt = $this->sync_vat_exemption();
         $buyer = $this->buyer();
         if ($buyer !== null && $buyer['required'] && $buyer['id_number'] === '') {
@@ -855,6 +860,33 @@ final class Register
         };
 
         return $this->reload();
+    }
+
+    /**
+     * Gift Card payments while the admin has Gift Cards off, a quote or a work order while Invoices are off: taken off
+     * the sale (a plain sale again, its payments to take again)
+     * @return string|null what was taken off, else null
+     */
+    private function drop_switched_off(): ?string
+    {
+        $off = null;
+        if (!\Radiance\Features::on('giftcards')) {
+            foreach (array_keys($this->payments->copy()) as $type) {
+                if (str_starts_with($type, Payment::GIFT_CARD . ':')) {
+                    $this->payments->delete($type);
+                    $this->giftcard_remainder = null;
+                    $off = Payment::GIFT_CARD;
+                }
+            }
+        }
+        if (in_array($this->get_mode(), ['sale_quote', 'sale_work_order'], true) && !\Radiance\Features::on('invoices')) {
+            $off ??= $this->get_mode() === 'sale_quote' ? 'Quote' : 'Work Order';
+            $this->mode = 'sale';
+            $this->sale_type = SaveRows::SALE_TYPE_POS;
+            $this->payments->clear();
+        }
+
+        return $off;
     }
 
     /** Sales::cancel(): a resumed suspended sale is canceled (a work order keeps its row as canceled) */

@@ -52,6 +52,7 @@ $lang["rpos_sales_email_preview_subject"] = "Paksa: %1";
 $lang["rpos_sales_withholding_over"] = "Bahagi ng babayaran ang Withholding Tax: higit sa 0 at hanggang %1 lang.";
 $lang["rpos_sales_tender_over"] = "Higit sa 0 ang bayad, at maliban sa cash, hanggang %1 lang (ang babayaran).";
 $lang["rpos_sales_tender_decimals"] = "Hanggang %1 na decimal lang po ang bayad, gaya ng pera ng shop.";
+$lang["rpos_sales_feature_off"] = "Naka-off na po ang %1 sa shop na ito, kaya tinanggal ito sa benta. Tingnan ang benta at i-complete ulit.";
 $lang["rpos_sales_refund_over"] = "Isinusulat ang refund na mas mababa sa 0, at hanggang %1 lang, ang halaga ng ibinabalik.";
 
 // the BIR machine this device is (#86, Configuration > Tax > Machines)
