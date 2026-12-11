@@ -195,6 +195,30 @@ pub fn location(p: &Params) -> Result<Option<i64>, String> {
     s.trim().parse::<i64>().map(Some).map_err(|_| format!("location_id must be 'all' or a location id, not {}", s))
 }
 
+/// `locations`: the locations the person may read, ids separated by commas, sent for someone who holds only some of
+/// the shop's locations of the report's module (their "All" is all of theirs); absent: every location; empty: none
+pub fn locations(p: &Params) -> Result<Option<Vec<i64>>, String> {
+    let Some(s) = p.str("locations") else {
+        return Ok(None);
+    };
+    if s.trim().is_empty() {
+        return Ok(Some(Vec::new()));
+    }
+    s.split(',')
+        .map(|id| id.trim().parse::<i64>().map_err(|_| format!("locations must be location ids separated by commas, not {}", s)))
+        .collect::<Result<Vec<i64>, String>>()
+        .map(Some)
+}
+
+/// `locations` as SQL: " AND <column> IN (..)", " AND 0" for none, "" for every location
+pub fn locations_sql(column: &str, ids: &Option<Vec<i64>>) -> String {
+    match ids {
+        None => String::new(),
+        Some(ids) if ids.is_empty() => " AND 0".to_string(),
+        Some(ids) => format!(" AND {} IN ({})", column, ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",")),
+    }
+}
+
 fn valid_date(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 10

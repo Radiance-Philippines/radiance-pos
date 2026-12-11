@@ -2,7 +2,7 @@
 
 use super::Ctx;
 use crate::collate;
-use crate::db::{add_days, location};
+use crate::db::{add_days, location, locations, locations_sql};
 use crate::dec::Dec;
 use crate::out::{Report, Row};
 use crate::php;
@@ -18,13 +18,15 @@ fn name_sql(ctx: &Ctx) -> &'static str {
     }
 }
 
-/// Items (stock items, not deleted) at or below their reorder level, per location that is not deleted, by name
+/// Items (stock items, not deleted) at or below their reorder level, per location that is not deleted (of the person's
+/// `locations` when sent), by name
 pub fn low(ctx: &Ctx) -> Result<Report, String> {
     let sql = format!(
         "SELECT {}, i.item_number, q.quantity, i.reorder_level, l.location_name, i.name, i.item_id, l.location_id
          FROM items i JOIN item_quantities q ON i.item_id = q.item_id JOIN stock_locations l ON q.location_id = l.location_id
-         WHERE i.deleted = 0 AND i.stock_type = 0 AND q.quantity <= i.reorder_level AND l.deleted = 0",
-        name_sql(ctx)
+         WHERE i.deleted = 0 AND i.stock_type = 0 AND q.quantity <= i.reorder_level AND l.deleted = 0{}",
+        name_sql(ctx),
+        locations_sql("l.location_id", &locations(&ctx.p)?)
     );
     struct R {
         name: Option<String>,
@@ -79,6 +81,7 @@ pub fn summary(ctx: &Ctx) -> Result<Report, String> {
     if let Some(loc) = location(&ctx.p)? {
         cond.push_str(&format!(" AND l.location_id = {}", loc));
     }
+    cond.push_str(&locations_sql("l.location_id", &locations(&ctx.p)?));
     let sql = format!(
         "SELECT {}, i.item_number, i.category, q.quantity, i.reorder_level, l.location_name, i.cost_price, i.unit_price,
                 i.name, i.qty_per_pack, i.item_id, l.location_id
@@ -217,7 +220,8 @@ fn parse_plain(t: &str, scale: u32) -> Option<i64> {
 /// Item ratings: units sold per location and in the 7 days before today (completed sales), units sold in the 30
 /// days before today (any sale), rating = 7-day / 30-day x 100. "Today" is the "now" parameter's date; a window
 /// is [day 00:00:00, today 00:00:00]. An item with sales but none in the 7 days is not listed at all; an item
-/// never sold is listed with zeros (a RIGHT JOIN). Location and item count inputs are ignored.
+/// never sold is listed with zeros (a RIGHT JOIN). Location and item count inputs are ignored; the person's
+/// `locations`, when sent, keep the columns and the units to the sale lines of those locations.
 pub fn rating(ctx: &Ctx) -> Result<Report, String> {
     let now = ctx.p.req("now")?;
     if !(crate::db::valid_datetime_text(&now) || crate::db::valid_date_text(&now)) {
@@ -227,8 +231,10 @@ pub fn rating(ctx: &Ctx) -> Result<Report, String> {
     let today0 = format!("{} 00:00:00", today);
     let week0 = format!("{} 00:00:00", add_days(today, -7));
     let month0 = format!("{} 00:00:00", add_days(today, -30));
+    let only = locations(&ctx.p)?;
+    let held = |loc: Option<i64>| only.as_ref().map(|ids| loc.is_some_and(|l| ids.contains(&l))).unwrap_or(true);
     let mut locations: Vec<(i64, Option<String>)> = Vec::new();
-    ctx.each("SELECT location_id, location_name FROM stock_locations WHERE deleted = 0 ORDER BY location_id", |r| {
+    ctx.each(&format!("SELECT location_id, location_name FROM stock_locations WHERE deleted = 0{} ORDER BY location_id", locations_sql("location_id", &only)), |r| {
         locations.push((r.get(0)?, r.get(1)?));
         Ok(())
     })?;
@@ -257,6 +263,9 @@ pub fn rating(ctx: &Ctx) -> Result<Report, String> {
         |r| {
             let item: i64 = r.get(0)?;
             let Some(&i) = idx.get(&item) else { return Ok(()) };
+            if !held(r.get(2)?) {
+                return Ok(());
+            }
             let it = &mut items[i];
             it.has_lines = true;
             let status: Option<i64> = r.get(3)?;
@@ -278,7 +287,8 @@ pub fn rating(ctx: &Ctx) -> Result<Report, String> {
     ctx.each(
         &format!(
             "SELECT si.item_id, si.quantity_purchased FROM sales_items si JOIN sales s ON s.sale_id = si.sale_id
-             WHERE s.sale_time >= '{month0}' AND s.sale_time <= '{today0}'"
+             WHERE s.sale_time >= '{month0}' AND s.sale_time <= '{today0}'{}",
+            locations_sql("si.item_location", &only)
         ),
         |r| {
             let item: i64 = r.get(0)?;

@@ -62,6 +62,7 @@ Params (as the Reports controller's URL segments):
 | `start_date`, `end_date` | every dated report | `YYYY-MM-DD` (`DATE(sale_time) BETWEEN`); with the shop setting `date_or_time_format`: `YYYY-MM-DD HH:MM:SS` |
 | `sale_type` | sales reports | `complete`, `sales`, `quotes`, `work_orders`, `canceled`, `returns`; anything else: every sale |
 | `location_id` | sales, discounts, receivings, inventory | `all` or a location id (the sale *lines* are filtered) |
+| `locations` | receivings, inventory (low stock, summary, ratings) | the locations the person may read, ids separated by commas (empty: none), sent for someone who holds only some of the shop's locations of the module; absent: every location |
 | `discount_type` | `summary_discounts`, `specific_discount` | `0` percent, `1` fixed |
 | `customer_id` / `employee_id` / `supplier_id` | specific reports | an id |
 | `discount` | `specific_discount` | `0`..`100` (lines with discount >= it) |

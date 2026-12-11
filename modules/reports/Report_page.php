@@ -128,6 +128,41 @@ final class Report_page
         return $out;
     }
 
+    /**
+     * Whether a person holds every active stock location of a module that can be granted (Radiance support always
+     * does): their "All" of its reports is the whole shop
+     */
+    public static function holds_every_location(object $db, int $person_id, string $module): bool
+    {
+        if (\Radiance\Support::is($db, $person_id)) {
+            return true;
+        }
+
+        return (int) $db->value(
+            'SELECT COUNT(*) FROM {permissions} p JOIN {stock_locations} s ON s.location_id = p.location_id AND s.deleted = 0
+             WHERE p.permission_id LIKE :module AND NOT EXISTS (SELECT 1 FROM {permissions} q
+             JOIN {grants} g ON g.permission_id = q.permission_id
+             WHERE q.location_id = p.location_id AND q.permission_id LIKE :held AND g.person_id = :person)',
+            ['module' => $module . '%', 'held' => $module . '%', 'person' => $person_id]
+        ) === 0;
+    }
+
+    /**
+     * The engine's `locations` for a report of stock or receivings: someone who holds only some of the shop's
+     * locations of its module reads those only, their "All" being all of theirs (the sales reports' "All" is the whole
+     * shop's, for whoever may see the whole shop's sales, #96)
+     * @return array{locations?: string}
+     */
+    private function own_locations(string $report, string $kind): array
+    {
+        $module = str_starts_with($report, 'inventory_') ? 'items' : ($kind === 'receivings' ? 'receivings' : null);
+        if ($module === null || self::holds_every_location($this->db, $this->person_id, $module)) {
+            return [];
+        }
+
+        return ['locations' => implode(',', array_keys($this->allowed_locations($module)))];
+    }
+
     /** The specific reports' first list: customers / employees / suppliers by name (their get_all()), or 0% .. 100% */
     private function entities(string $entity): array
     {
@@ -273,7 +308,8 @@ final class Report_page
      */
     public function run(array $values): array
     {
-        $params = Report_filters::engine_params($this->report, $this->kind, $values, $this->now()->format('Y-m-d H:i:s'));
+        $params = Report_filters::engine_params($this->report, $this->kind, $values, $this->now()->format('Y-m-d H:i:s'))
+            + $this->own_locations($this->report, $this->kind);
         self::room_for_big_answers();
         try {
             $answer = \Radiance\Reports::run($this->report, $params, $this->engine['db'] ?? null, $this->engine['binary'] ?? null, $this->engine['timeout'] ?? null);
@@ -866,7 +902,7 @@ final class Report_page
     private function run_as(string $report, array $values, array $more = []): array
     {
         $kind = (string) (Report_catalog::get($report)['kind'] ?? $this->kind);
-        $params = $more + Report_filters::engine_params($report, $kind, $values, $this->now()->format('Y-m-d H:i:s'));
+        $params = $more + Report_filters::engine_params($report, $kind, $values, $this->now()->format('Y-m-d H:i:s')) + $this->own_locations($report, $kind);
 
         return \Radiance\Reports::run($report, $params, $this->engine['db'] ?? null, $this->engine['binary'] ?? null, $this->engine['timeout'] ?? null);
     }

@@ -3,7 +3,7 @@
 
 use super::Ctx;
 use crate::collate;
-use crate::db::{location, Range};
+use crate::db::{location, locations, Range};
 use crate::dec::Dec;
 use crate::out::{Report, Row};
 use crate::sales::{m2, q3};
@@ -36,6 +36,8 @@ struct RecvRow {
 pub fn run(ctx: &Ctx) -> Result<Report, String> {
     let range = Range::from_params(&ctx.p, &ctx.cfg)?;
     let loc = location(&ctx.p)?;
+    // the person's own locations, when they hold only some: their "All" is all of theirs
+    let only = locations(&ctx.p)?;
     let rtype = ctx.p.str_or("receiving_type", "all");
     let hundred = Dec::new(100, 0);
     let sql = format!(
@@ -115,7 +117,7 @@ pub fn run(ctx: &Ctx) -> Result<Report, String> {
     let mut idx: HashMap<i64, usize> = HashMap::default();
     let mut grand: Option<Dec> = None;
     for r in &temp {
-        let loc_ok = loc.map(|l| r.location == l).unwrap_or(true);
+        let loc_ok = loc.map(|l| r.location == l).unwrap_or(true) && only.as_ref().map(|ids| ids.contains(&r.location)).unwrap_or(true);
         // getSummaryData: SUM(total) over the lines its filters keep (requisitions: quantity 0)
         let sum_ok = loc_ok
             && match rtype.as_str() {

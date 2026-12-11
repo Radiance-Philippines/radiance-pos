@@ -349,6 +349,53 @@ final class ReportsPageTest extends TestCase
         $this->assertStringContainsString('<span class="radiance-stat-value">', $carla->html(['2025-03-01', '2025-03-02', 'complete', '1', '0']));
     }
 
+    public function testAllIsOnlyThePersonsOwnLocationsOfStockAndReceivings(): void
+    {
+        // Ana holds the items and receivings of both locations, Carla of the Annex only
+        $pdo = self::$pdo;
+        $pdo->exec("INSERT INTO permissions (permission_id, module_id, location_id) VALUES ('items_Annex', 'items', 2), ('receivings', 'receivings', NULL),
+            ('receivings_stock', 'receivings', 1), ('receivings_Annex', 'receivings', 2)");
+        $pdo->exec("INSERT INTO grants (permission_id, person_id, menu_group) VALUES ('items_Annex', 1, '--'), ('receivings', 1, 'home'), ('receivings_stock', 1, '--'),
+            ('receivings_Annex', 1, '--'), ('reports_inventory', 3, '--'), ('items', 3, 'home'), ('items_Annex', 3, '--'), ('receivings', 3, 'home'), ('receivings_Annex', 3, '--')");
+        $pdo->exec("INSERT INTO receivings (receiving_id, receiving_time, employee_id, comment) VALUES (1, '2025-03-01 09:00:00', 1, ''), (2, '2025-03-01 11:00:00', 1, '')");
+        $pdo->exec("INSERT INTO receivings_items (receiving_id, item_id, line, quantity_purchased, item_cost_price, item_unit_price, item_location)
+            VALUES (1, 1, 1, 1000, 8000, 11200, 1), (2, 1, 1, 1000, 8000, 11200, 2)");
+        // Paracetamol is low at the Annex (1 left), not at stock (5); Vitamin C is low at stock (-2)
+        $pdo->exec('UPDATE items SET reorder_level = 2000 WHERE item_id = 1');
+        try {
+            $db = new Reports_page_test_db($pdo);
+            $this->assertTrue(Report_page::holds_every_location($db, 1, 'items'));
+            $this->assertFalse(Report_page::holds_every_location($db, 3, 'items'));
+            $stock = ['start' => '2025-03-01', 'end' => '2025-03-01', 'location' => 'all', 'item_count' => 'all'];
+            $where = static fn (array $answer): array => array_values(array_unique(array_column($answer['rows'] ?? [], 'location_name')));
+            $ids = static fn (array $answer): array => array_map('intval', array_column($answer['rows'] ?? [], 'id'));
+
+            $this->assertSame(['stock', 'Annex'], $where($this->page('inventory_summary')->run($stock)), 'Ana: every location');
+            $carla = $this->page('inventory_summary', 3);
+            $this->assertSame(['all' => 'All', '2' => 'Annex'], $carla->options()['location'], 'Carla: All and her one location');
+            $this->assertSame(['Annex'], $where($carla->run($stock)), 'her All is the Annex only');
+            $this->assertStringContainsString('You do not have access to this stock location.', $carla->html(['1', 'all']));
+
+            $low = $this->page('inventory_low', 3)->run($stock);
+            $this->assertSame(['Annex'], $where($low), 'the low stock of her location only');
+            $this->assertSame(['Paracetamol'], array_column($low['rows'], 'item_name'));
+            $this->assertCount(2, $this->page('inventory_low')->run($stock)['rows'], 'Ana: both locations\' low stock');
+
+            $rating = $this->page('inventory_rating', 3)->run($stock);
+            $this->assertSame(['2' => 'Annex'], $rating['locations'], 'Item ratings: her location\'s column only');
+
+            $values = ['start' => '2025-03-01', 'end' => '2025-03-01', 'type' => 'all', 'location' => 'all', 'discount_type' => '0'];
+            $this->assertSame([1, 2], $ids($this->page('detailed_receivings')->run($values)), 'Ana: both receivings');
+            $this->assertSame([2], $ids($this->page('detailed_receivings', 3)->run($values)), 'Carla: the Annex\'s only');
+        } finally {
+            $pdo->exec('UPDATE items SET reorder_level = 0 WHERE item_id = 1');
+            $pdo->exec('DELETE FROM receivings_items');
+            $pdo->exec('DELETE FROM receivings');
+            $pdo->exec("DELETE FROM grants WHERE permission_id LIKE 'receivings%' OR permission_id = 'items_Annex' OR (person_id = 3 AND permission_id IN ('reports_inventory', 'items'))");
+            $pdo->exec("DELETE FROM permissions WHERE permission_id LIKE 'receivings%' OR permission_id = 'items_Annex'");
+        }
+    }
+
     public function testWhatAWrongUrlOrAMissingEngineShows(): void
     {
         $bad = $this->page('summary_sales')->html(['2025-13-01', '2025-03-02', 'complete', 'all', '0']);
