@@ -147,7 +147,9 @@ final class Sales_mail
 
     private function sendmail(array $message): bool
     {
-        $pipe = @popen(trim((string) $this->settings['mailpath']) . ' -oi -t', 'w');
+        // only the program runnable() checked, quoted, with its fixed options: nothing else in the setting reaches a shell
+        $program = (string) strtok(trim((string) $this->settings['mailpath']), ' ');
+        $pipe = @popen(escapeshellarg($program) . ' -oi -t', 'w');
         if ($pipe === false) {
             return false;
         }
