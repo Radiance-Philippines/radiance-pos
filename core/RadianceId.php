@@ -70,8 +70,7 @@ final class RadianceId
 
     /** The longest sealed value Radiance ID reads (§API 2) */
     public const MAX_SEALED = 1024;
-
-    /** The longest plain value that can be sealed (sealed: 48 bytes more, base64, at most MAX_SEALED characters) */
+    /** the longest plain text that seals within MAX_SEALED: 3 * MAX_SEALED / 4 less the box's 48 bytes */
     public const MAX_PLAIN = 720;
 
     /** The longest answer read */
@@ -331,6 +330,11 @@ final class RadianceId
         $key = self::intake();
         if ($key === null) {
             throw new \RuntimeException('radiance-pos: Radiance ID is not set up (no intake key)');
+        }
+        // checked before anything is sealed (Aikido: Uncontrolled Resource Consumption): base64 of the plain text and
+        // the box's 48 bytes, at most MAX_SEALED characters
+        if (strlen($plain) > self::MAX_PLAIN) {
+            throw new \LengthException('radiance-pos: a value too long to seal for Radiance ID');
         }
         SupportPass::sodium();
         $sealed = base64_encode(sodium_crypto_box_seal($plain, $key));

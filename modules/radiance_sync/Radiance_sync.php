@@ -18,6 +18,9 @@ require_once __DIR__ . '/Sync_export.php';
  */
 class Radiance_sync extends Trongate
 {
+    /** The longest request body read (bytes): the bridge's requests are small signed JSON */
+    public const MAX_BODY = 1048576;
+
     /** GET radiance_sync: nothing here (404 once signed) */
     public function index(): void
     {
@@ -69,8 +72,15 @@ class Radiance_sync extends Trongate
         ob_start();
         self::no_session();
 
-        $body = file_get_contents('php://input');
-        $auth = Sync_auth::check($GLOBALS['rpos_env'] ?? [], $_SERVER, $body === false ? '' : $body, time());
+        // a request body is read only up to MAX_BODY, and one that says it is longer is refused unread (Aikido:
+        // Uncontrolled Resource Consumption: nothing large is buffered before the caller is known)
+        $length = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+        $input = $length > self::MAX_BODY ? false : fopen('php://input', 'rb');
+        $body = $input === false ? false : stream_get_contents($input, self::MAX_BODY + 1);
+        if ($body === false || strlen($body) > self::MAX_BODY) {
+            $this->json(413, ['error' => 'too_large']);
+        }
+        $auth = Sync_auth::check($GLOBALS['rpos_env'] ?? [], $_SERVER, $body, time());
         if (!$auth['ok']) {
             if ($auth['reason'] !== 'disabled') {
                 self::log('Radiance sync refused (' . $auth['reason'] . ') from ' . Sync_auth::ip_address($_SERVER));
