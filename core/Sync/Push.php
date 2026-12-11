@@ -300,9 +300,9 @@ final class Push
         if (!in_array($table, ['notices', 'notice_persons', 'rpos_activity'], true)) {
             return;
         }
-        $data = $e['data'] === '' ? [] : json_decode((string) $e['data'], true);
+        $data = ($e['data'] ?? '') === '' ? [] : json_decode((string) $e['data'], true);
         $data = is_array($data) ? $data : [];
-        $op = (string) $e['op'];
+        $op = (string) ($e['op'] ?? '');
         if ($table === 'notice_persons' && $op !== 'I') {
             throw new Refused('system_only', $table . ' ' . $op);
         }
