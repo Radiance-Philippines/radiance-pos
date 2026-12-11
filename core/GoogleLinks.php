@@ -154,9 +154,8 @@ final class GoogleLinks
 
             return $link !== null && $link['person_id'] === $person ? 'ok' : 'unlinked';
         } catch (\Throwable) {
-            // the link can't be read: a Google session ends (never kept on faith); a password session goes on, as before
-            // the shop's file had these tables
-            return isset($session[self::SESSION]) ? 'off' : 'ok';
+            // what ends a session can't be read: the session ends, never kept on faith (Aikido: Improper Authentication)
+            return isset($session[self::SESSION]) ? 'off' : 'reset';
         }
     }
 

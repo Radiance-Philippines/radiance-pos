@@ -122,6 +122,48 @@ final class PhonesTest extends TestCase
         $this->assertNotNull($this->db->value('SELECT revoked_at FROM {rpos_phones} WHERE phone_id = :id', ['id' => $first['phone_id']]));
     }
 
+    public function test_a_signature_with_s_flipped_is_the_same_request(): void
+    {
+        // (r, s) and (r, n - s) both verify; the second is the first replayed (Aikido: Improper Authentication)
+        [$r, $key] = $this->linked();
+        $now = 1793430000;
+        $uri = '/pgt/api/v1/scan';
+        $body = '{"code":"4800016644115","to":"register"}';
+        $der = base64_decode(self::sign($key, 'POST', $uri, $now, $body));
+        $flipped = self::flip_s($der);
+        $this->assertNotSame($der, $flipped);
+        $public = openssl_pkey_get_public((string) $this->db->value('SELECT public_key FROM {rpos_phones} WHERE phone_id = :id', ['id' => $r['phone_id']]));
+        $message = "POST\n" . $uri . "\n" . $now . "\n" . hash('sha256', $body);
+        $this->assertSame(1, openssl_verify($message, $flipped, $public, OPENSSL_ALGO_SHA256), 'the other form verifies too');
+        $this->assertSame(Phones::canonical_sig($der), Phones::canonical_sig($flipped));
+        $headers = fn (string $sig): array => ['phone' => (string) $r['phone_id'], 'time' => (string) $now, 'sig' => base64_encode($sig)];
+        $this->assertTrue(Phones::verify($this->db, 'POST', $uri, $body, $headers($der), $now + 1)['ok']);
+        $this->assertSame('replay', Phones::verify($this->db, 'POST', $uri, $body, $headers($flipped), $now + 2)['error']);
+    }
+
+    /** The same ECDSA P-256 signature with s as n - s, DER-encoded again */
+    private static function flip_s(string $der): string
+    {
+        $len = ord($der[3]);
+        $r = substr($der, 4, $len);
+        $s = substr($der, 4 + $len + 2, ord($der[4 + $len + 1]));
+        $n = '115792089210356248762697446949407573529996955224135760342422259061068512044369';
+        $s_dec = '0';
+        foreach (str_split($s) as $c) {
+            $s_dec = bcadd(bcmul($s_dec, '256'), (string) ord($c));
+        }
+        $other = bcsub(bcsub($n, '0'), $s_dec);
+        $bytes = '';
+        while (bccomp($other, '0') > 0) {
+            $bytes = chr((int) bcmod($other, '256')) . $bytes;
+            $other = bcdiv($other, '256', 0);
+        }
+        $int = static fn (string $v): string => "\x02" . chr(strlen(ord($v[0]) > 127 ? "\x00" . $v : $v)) . (ord($v[0]) > 127 ? "\x00" . $v : $v);
+        $body = $int(ltrim($r, "\x00") === '' ? "\x00" : ltrim($r, "\x00")) . $int(ltrim($bytes, "\x00"));
+
+        return "\x30" . chr(strlen($body)) . $body;
+    }
+
     public function test_every_request_is_signed_in_time_and_accepted_once(): void
     {
         [$r, $key] = $this->linked();

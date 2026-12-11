@@ -199,6 +199,52 @@ final class Phones
         return true;
     }
 
+    /** P-256's group order n, big-endian */
+    private const P256_N = 'ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551';
+
+    /**
+     * An ECDSA P-256 signature (DER) as r and the smaller of s and n - s, 32 bytes each: both forms of one signature
+     * give the same bytes, so a replay can't pass as a new request by flipping s. Anything else is returned as it is.
+     */
+    public static function canonical_sig(string $der): string
+    {
+        $at = 0;
+        $int = static function () use ($der, &$at): ?string {
+            if (($der[$at] ?? '') !== "\x02") {
+                return null;
+            }
+            $len = ord($der[$at + 1] ?? "\x00");
+            if ($len < 1 || $len > 33) {
+                return null;
+            }
+            $value = substr($der, $at + 2, $len);
+            $at += 2 + $len;
+            $value = ltrim($value, "\x00");
+
+            return strlen($value) > 32 ? null : str_pad($value, 32, "\x00", STR_PAD_LEFT);
+        };
+        if (($der[0] ?? '') !== "\x30" || ord($der[1] ?? "\x00") !== strlen($der) - 2) {
+            return $der;
+        }
+        $at = 2;
+        $r = $int();
+        $s = $r === null ? null : $int();
+        if ($s === null || $at !== strlen($der)) {
+            return $der;
+        }
+        // n - s, byte by byte from the end
+        $n = (string) hex2bin(self::P256_N);
+        $other = '';
+        $borrow = 0;
+        for ($i = 31; $i >= 0; $i--) {
+            $d = ord($n[$i]) - ord($s[$i]) - $borrow;
+            $borrow = $d < 0 ? 1 : 0;
+            $other = chr($d + 256 * $borrow) . $other;
+        }
+
+        return $r . (strcmp($s, $other) <= 0 ? $s : $other);
+    }
+
     /** A public key no phone holds (made once a request), for unusable phones' checks */
     private static function throwaway_key(): ?\OpenSSLAsymmetricKey
     {
@@ -243,7 +289,8 @@ final class Phones
         // once only
         $db->exec('DELETE FROM {rpos_phone_sigs} WHERE at < :old', ['old' => $now - self::SIG_KEEP]);
         try {
-            $db->exec('INSERT INTO {rpos_phone_sigs} (sig_hash, phone_id, at) VALUES (:h, :p, :at)', ['h' => hash('sha256', $sig), 'p' => $phone_id, 'at' => $now]);
+            // the signature in its one canonical form: (r, s) and (r, n - s) are the same signature (Aikido: replay)
+            $db->exec('INSERT INTO {rpos_phone_sigs} (sig_hash, phone_id, at) VALUES (:h, :p, :at)', ['h' => hash('sha256', self::canonical_sig($sig)), 'p' => $phone_id, 'at' => $now]);
         } catch (\Throwable $e) {
             return ['ok' => false, 'error' => 'replay'];
         }
