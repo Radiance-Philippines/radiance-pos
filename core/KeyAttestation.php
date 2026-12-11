@@ -20,10 +20,52 @@ namespace Radiance;
 final class KeyAttestation
 {
     public const OID = '1.3.6.1.4.1.11129.2.1.17';
+
+    /** Google's list of revoked and suspended attestation certificates */
+    public const STATUS_URL = 'https://android.googleapis.com/attestation/status';
+
+    /** The list kept this long (seconds) before it is read again */
+    public const STATUS_KEEP = 86400;
+
+    /** What the live link passes when Google's list could not be read: no key is proven then (fail closed) */
+    public const STATUS_UNREAD = ['__unread' => true];
     /** attestationSecurityLevel */
     public const LEVELS = [0 => 'software', 1 => 'tee', 2 => 'strongbox'];
     /** the AuthorizationList tags read here */
     private const ROOT_OF_TRUST = 704;
+
+    /**
+     * Google's status list (its "entries", serial => {status, reason}) for a live link: read from $cache while it is
+     * younger than STATUS_KEEP, else fetched (and kept); STATUS_UNREAD when neither works. A staging copy never asks.
+     * @return array<string, mixed>
+     */
+    public static function live_status(string $cache, ?int $now = null): array
+    {
+        $now ??= time();
+        $kept = is_file($cache) && $now - (int) @filemtime($cache) < self::STATUS_KEEP ? json_decode((string) @file_get_contents($cache), true) : null;
+        if (is_array($kept)) {
+            return $kept;
+        }
+        $body = false;
+        if (!Staging::refuse('attestation-status') && function_exists('curl_init')) {
+            $ch = curl_init(self::STATUS_URL);
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS]);
+            $body = curl_exec($ch);
+            if ((int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE) !== 200) {
+                $body = false;
+            }
+        }
+        $answer = is_string($body) ? json_decode($body, true) : null;
+        $entries = is_array($answer) && is_array($answer['entries'] ?? null) ? $answer['entries'] : null;
+        if ($entries === null) {
+            return self::STATUS_UNREAD;
+        }
+        if (is_dir(dirname($cache)) && @file_put_contents($cache . '.tmp', (string) json_encode($entries), LOCK_EX) !== false) {
+            @rename($cache . '.tmp', $cache);
+        }
+
+        return $entries;
+    }
     private const APPLICATION_ID = 709;
 
     /**
@@ -72,6 +114,10 @@ final class KeyAttestation
         $rkp = $root_kind === 'ec';
         foreach ($infos as $info) {
             $rkp = $rkp || (($info['subject']['O'] ?? '') === 'Google LLC');
+        }
+        // a live link without Google's list proves nothing: a revoked certificate would pass unseen (Aikido: fail open)
+        if (isset($status['__unread'])) {
+            return $fail('revocation status unavailable');
         }
         foreach ($certs as $i => $x) {
             $info = $infos[$i];

@@ -148,6 +148,24 @@ final class KeyAttestationTest extends TestCase
         $this->assertSame('strongbox', $r['level']);
     }
 
+    public function test_without_googles_status_list_the_live_link_proves_nothing(): void
+    {
+        // the live link passes STATUS_UNREAD when the list could not be read: never proven on faith (Aikido: fail open)
+        $chain = $this->chain($this->leaf(self::description()));
+        $r = $this->check($chain, ['status' => KeyAttestation::STATUS_UNREAD]);
+        $this->assertFalse($r['ok']);
+        $this->assertSame('revocation status unavailable', $r['reason']);
+        $this->assertTrue($this->check($chain, ['status' => []])['ok'], 'a list read, nothing in it revoked');
+        // a list kept less than a day is used as it is
+        $cache = sys_get_temp_dir() . '/rpos-attestation-' . bin2hex(random_bytes(4)) . '.json';
+        file_put_contents($cache, '{"1a2b":{"status":"REVOKED"}}');
+        try {
+            $this->assertSame(['1a2b' => ['status' => 'REVOKED']], KeyAttestation::live_status($cache, time() + 60));
+        } finally {
+            @unlink($cache);
+        }
+    }
+
     public function test_what_is_not_proven(): void
     {
         $cases = [

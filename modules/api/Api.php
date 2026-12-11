@@ -126,7 +126,9 @@ class Api extends Trongate
         }
         $live = defined('ENV') && ENV === 'live' && !\Radiance\Demo::on() && (!defined('RPOS_TENANT') || RPOS_TENANT !== 'test');
         $db = $this->db;
-        $r = Phones::link($this->db, $json, Phones::signers($live), new DateTimeImmutable('now'), null, null, $live ? [Phones::PACKAGE] : [Phones::PACKAGE, Phones::PACKAGE . '.debug'],
+        // Google's revoked and suspended certificates (kept a day in the shop's cache; unread: no phone is proven)
+        $status = \Radiance\KeyAttestation::live_status((defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR : sys_get_temp_dir()) . '/cache/attestation-status.json');
+        $r = Phones::link($this->db, $json, Phones::signers($live), new DateTimeImmutable('now'), null, $status, $live ? [Phones::PACKAGE] : [Phones::PACKAGE, Phones::PACKAGE . '.debug'],
             static fn (int $person_id): bool => Phones::needs_approval($db, $person_id));
         if (!$r['ok']) {
             $this->refuse(in_array($r['error'], ['code_used', 'code_expired'], true) ? 409 : 400, (string) $r['error']);
