@@ -38,7 +38,7 @@ final class LiveHubPush
             $push = preg_match('#^https?://[a-z0-9.:\[\]-]+$#i', $url) === 1 ? $url . '/pos/push' : '';
         }
         // the shop's events go in the body: HTTPS, or plain HTTP to this machine only (SecureUrl)
-        if (preg_match('#^https?://[a-z0-9.:\[\]-]+(/[A-Za-z0-9._~/-]*)?$#i', $push) !== 1 || !SecureUrl::ok($push) || strlen($secret) < 32) {
+        if (preg_match('#^https?://[a-z0-9.:\[\]-]+(/[a-z0-9._~/-]*)?$#i', $push) !== 1 || !SecureUrl::ok($push) || strlen($secret) < 32) {
             return null;
         }
 

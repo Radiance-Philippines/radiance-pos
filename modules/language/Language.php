@@ -18,6 +18,12 @@ class Language extends Trongate {
      * * @var int
      */
     private int $cookie_lifetime = 2592000;
+
+    /**
+     * The phrases of each language file read in this request, by its real path
+     * @var array<string, array<string, string>>
+     */
+    private static array $read = [];
 
     /**
      * Set the current language
@@ -93,7 +99,15 @@ class Language extends Trongate {
             return [];
         }
 
-        require $real;
+        return self::$read[$real] ??= self::phrases_of($real);
+    }
+
+    /**
+     * A language file's $phrases, read once a request (load() keeps them by file)
+     * @return array<string, string>
+     */
+    private static function phrases_of(string $file): array {
+        require_once $file;
 
         return $phrases ?? [];
     }

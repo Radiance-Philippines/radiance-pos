@@ -55,7 +55,7 @@ final class Config
         $token = (string) ($data['token'] ?? '');
         $secret = (string) ($data['runner_secret'] ?? '');
         // the app token goes with every call: HTTPS, or plain HTTP to this machine only (\Radiance\SecureUrl)
-        if (!preg_match('#^https?://[a-z0-9.:\[\]-]+(/[A-Za-z0-9._~/-]*)?$#i', $url) || !\Radiance\SecureUrl::ok($url) || $token === '' || strlen($secret) < 16) {
+        if (!preg_match('#^https?://[a-z0-9.:\[\]-]+(/[a-z0-9._~/-]*)?$#i', $url) || !\Radiance\SecureUrl::ok($url) || $token === '' || strlen($secret) < 16) {
             return null;
         }
         $ips = [];

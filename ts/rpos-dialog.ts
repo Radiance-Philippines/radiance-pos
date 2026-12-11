@@ -254,7 +254,7 @@
         if (!link) { return; }
         opener = link;
         setup(link);
-        target.replaceChildren(skeleton(link.getAttribute('data-rpos-loading')));
+        target.replaceChildren(skeleton(link.dataset.rposLoading ?? null));
         show();
         enterHistory(link);
     });
