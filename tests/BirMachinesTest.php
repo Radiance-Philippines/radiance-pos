@@ -470,6 +470,32 @@ final class BirMachinesTest extends TestCase
         }
         $this->assertSame([['rpos_void_after_z', '000000002', '1', 'POS ' . $two]], $this->void($two, '2026-07-02 08:30:00')['errors']);
         $this->assertSame(0, (int) $this->db->value('SELECT sale_status FROM {sales} WHERE sale_id = :id', ['id' => $two]), 'still a sale');
+        // Aikido: the Z closed between the void's first check and its write lock (the first look finds it still open)
+        $racing = new class ($this->db) {
+            private bool $first = true;
+
+            public function __construct(private Db $db)
+            {
+            }
+
+            public function row(string $sql, array $params = []): ?array
+            {
+                if ($this->first && str_contains($sql, 'rpos_z_readings')) {
+                    $this->first = false;
+
+                    return null;
+                }
+
+                return $this->db->row($sql, $params);
+            }
+
+            public function __call(string $name, array $args): mixed
+            {
+                return $this->db->{$name}(...$args);
+            }
+        };
+        $this->assertSame([['rpos_void_after_z', '000000002', '1', 'POS ' . $two]], (new Sales_edit($racing, $this->store, new Shop($this->store->config())))->void($two, 1, '2026-07-02 08:31:00', 'wrong_item', '')['errors']);
+        $this->assertSame(0, (int) $this->db->value('SELECT sale_status FROM {sales} WHERE sale_id = :id', ['id' => $two]), 'still a sale, no void recorded');
         $this->machines()->save($m, ['name' => 'Front', 'location_id' => 1, 'min' => 'MIN-001', 'serial_no' => 'SN-Counter 1', 'ptu_no' => 'PTU-MIN-001', 'ptu_date' => '2026-01-15'], '2026-07-02 08:40:00');
         $three = $this->ring('2026-07-02 09:00:00', [['12', '1']], $m);
         $this->assertSame($figures, $this->db->value('SELECT figures FROM {rpos_z_readings} WHERE z_id = :id', ['id' => $z1]));
