@@ -219,6 +219,21 @@ final class WalletTest extends TestCase
         $this->assertNull($this->wallets->entry($done['entry_id'])['voided_at']);
     }
 
+    /** Aikido: the Void permission voids a cash-in or cash-out, never the owner's move of money */
+    public function test_a_move_of_money_is_never_voided_as_a_service(): void
+    {
+        $wallet = $this->wallet(100000);
+        $shift = $this->counts->open_for(1, 500000, '2026-11-02 08:00:00', 1);
+        $move = $this->wallets->move($wallet, ['kind' => 'top_up_drawer', 'amount' => 199000, 'cash' => 200000, 'reference' => 'TOPUP1', 'reason' => ''], $shift, 1, '2026-11-02 09:00:00');
+        try {
+            $this->wallets->void($move, 'undo', 2, '2026-11-02 09:05:00', fn () => $this->fail('no sale to void'));
+            $this->fail('a move voided');
+        } catch (Wallet_refusal $e) {
+            $this->assertSame('rpos_ewallet_void_service_only', $e->getMessage());
+        }
+        $this->assertNull($this->wallets->entry($move)['voided_at']);
+    }
+
     public function test_the_wallets_arithmetic_from_its_last_count(): void
     {
         $wallet = $this->wallet(1500000, '2026-11-02 07:58:00');

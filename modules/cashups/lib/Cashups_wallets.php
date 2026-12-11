@@ -432,6 +432,9 @@ trait Cashups_wallets
         if ($entry['voided_at'] !== null) {
             return 'rpos_ewallet_void_already';
         }
+        if (!in_array((string) $entry['kind'], Wallet_store::SERVICES, true)) {
+            return 'rpos_ewallet_void_service_only';
+        }
         $cashup = $entry['cashup_id'] !== null ? $this->store()->cashup((int) $entry['cashup_id']) : null;
         if ($cashup === null || (int) $cashup['deleted'] !== 0 || !$this->store()->still_open($cashup)) {
             return 'rpos_ewallet_void_closed';

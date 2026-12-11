@@ -108,7 +108,7 @@ $rpos_amount = static fn (array $e): string => $money((int) (in_array($e['kind']
                                     <?php if (!$rpos_void && in_array($rpos_e['kind'], Wallet_store::SERVICES, true)) : ?>
                                         <a class="rpos-ew-icon-btn" href="<?php echo rpos_e(rpos_url('cashups/ewallet_slip/' . (int) $rpos_e['entry_id'])); ?>" target="_blank" rel="noopener" title="<?php echo rpos_t('rpos_ewallet_print_slip'); ?>" aria-label="<?php echo rpos_t('rpos_ewallet_print_slip'); ?>"><span class="glyphicon glyphicon-print" aria-hidden="true"></span></a>
                                     <?php endif; ?>
-                                    <?php if (!$rpos_void && $can_void && $rpos_e['cashup_id'] !== null && $open !== null && (int) $rpos_e['cashup_id'] === (int) $open['cashup_id']) : ?>
+                                    <?php if (!$rpos_void && $can_void && in_array($rpos_e['kind'], Wallet_store::SERVICES, true) && $rpos_e['cashup_id'] !== null && $open !== null && (int) $rpos_e['cashup_id'] === (int) $open['cashup_id']) : ?>
                                         <?php echo $rpos_dialog(rpos_url('cashups/ewallet_void/' . (int) $rpos_e['entry_id']), \Radiance\Lang::line('rpos_ewallet_void_title'), rpos_icon('ban') . rpos_t('rpos_ewallet_void'), 'tw-btn tw-btn-default tw-btn-xs rpos-ew-void-btn', ['submit' => \Radiance\Lang::line('rpos_ewallet_void')], 480); ?>
                                     <?php endif; ?>
                                 </td>
@@ -125,7 +125,7 @@ $rpos_amount = static fn (array $e): string => $money((int) (in_array($e['kind']
                         <span><?php echo rpos_e(implode(' · ', array_filter([$time((string) $rpos_e['created_at']),
                             $rpos_void ? \Radiance\Lang::line('rpos_ewallet_voided_reason', (string) $rpos_e['void_reason']) : ((string) $rpos_e['fee_paid'] !== '' ? \Radiance\Lang::line('rpos_ewallet_card_paid', $rpos_fee_paid($rpos_e)) : ''),
                             !$rpos_void && $rpos_e['sale_id'] !== null ? \Radiance\Lang::line('rpos_ewallet_card_invoice', $rpos_invoice($rpos_e)) : '']))); ?></span>
-                        <?php if (!$rpos_void && $can_void && $rpos_e['cashup_id'] !== null && $open !== null && (int) $rpos_e['cashup_id'] === (int) $open['cashup_id']) : ?>
+                        <?php if (!$rpos_void && $can_void && in_array($rpos_e['kind'], Wallet_store::SERVICES, true) && $rpos_e['cashup_id'] !== null && $open !== null && (int) $rpos_e['cashup_id'] === (int) $open['cashup_id']) : ?>
                             <?php echo $rpos_dialog(rpos_url('cashups/ewallet_void/' . (int) $rpos_e['entry_id']), \Radiance\Lang::line('rpos_ewallet_void_title'), rpos_icon('ban') . rpos_t('rpos_ewallet_void'), 'tw-btn tw-btn-default tw-btn-sm rpos-ew-void-btn', ['submit' => \Radiance\Lang::line('rpos_ewallet_void')], 480); ?>
                         <?php endif; ?>
                     </li>

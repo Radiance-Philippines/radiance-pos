@@ -778,6 +778,10 @@ final class Wallet_store
             if ($entry === null || $entry['voided_at'] !== null) {
                 throw new Wallet_refusal('rpos_ewallet_void_already');
             }
+            if (!in_array((string) $entry['kind'], self::SERVICES, true)) {
+                // Aikido: the Void permission voids a customer's cash-in or cash-out, never the owner's moves of money
+                throw new Wallet_refusal('rpos_ewallet_void_service_only');
+            }
             if ($entry['cashup_id'] === null || !self::shift_open($db, (int) $entry['cashup_id'])) {
                 // read again under the write lock: a shift closed since the caller looked keeps its entries
                 throw new Wallet_refusal('rpos_ewallet_void_closed');
