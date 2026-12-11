@@ -221,6 +221,25 @@ final class RegisterEngineTest extends TestCase
         $this->assertSame([], $page['payments'], 'no points from a customer deleted since');
     }
 
+    /** Aikido: a voided sale gives back what it took from the gift card and the points, and the points it earned */
+    public function test_a_voided_sale_gives_its_gift_card_and_points_back(): void
+    {
+        $this->store->update('customers', ['person_id' => 102], ['points' => 100]);
+        $register = $this->register();
+        $register->select_customer('102');
+        $register->add('2');
+        $register->add_payment('Reward Points', '100');
+        $register->add_payment('Gift Card', '1001');
+        $this->assertSame('POS 1', $register->complete()['sale_id']);
+        $this->assertSame(30000, $this->store->rows('giftcards')[0]['value']);
+        $this->assertSame(20, $this->store->rows('customers', ['person_id' => 102])[0]['points'], 'the 100 spent, 10% of the 200.00 paid earned');
+
+        $register->delete_sale(1);
+        $register->delete_sale(1);
+        $this->assertSame(50000, $this->store->rows('giftcards')[0]['value'], 'given back once');
+        $this->assertSame(100, $this->store->rows('customers', ['person_id' => 102])[0]['points']);
+    }
+
     public function test_a_buyer_withholds_part_of_the_amount_due_and_never_more(): void
     {
         // #84: a 1% creditable withholding tax on 300.00 (RR 6-2026 "Less: Withholding Tax"), the rest in cash

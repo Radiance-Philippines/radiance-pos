@@ -275,8 +275,8 @@ final class SaveRows
 
     /**
      * What a sale's stored payments took from gift cards, and what its points did to the customer (spent, earned),
-     * given back: a sale saved again (behaviour 18). The sale's own rows stay; the caller runs it once, inside its
-     * transaction.
+     * given back: a sale saved again (behaviour 18), and a sale canceled or voided (Aikido: a void gave none of it
+     * back). The sale's own rows stay; the caller runs it once, inside its transaction.
      */
     private function give_back_stored_value(int $sale_id): void
     {
@@ -319,6 +319,7 @@ final class SaveRows
                 return;
             }
             $void = Voids::record($this->store, $sale_id, $voided_by ?? $employee_id, $this->now, $reason);
+            $this->give_back_stored_value($sale_id);
             if ($update_inventory && $sale !== null && (int) $sale['sale_status'] === self::COMPLETED) {
                 foreach ($this->store->rows('sales_items', ['sale_id' => $sale_id]) as $row) {
                     $item = $this->store->item((int) $row['item_id']);
@@ -363,6 +364,9 @@ final class SaveRows
             $was = $this->store->rows('sales', ['sale_id' => $sale_id])[0]['sale_status'] ?? null;
             if ($status === self::CANCELED) {
                 $void = Voids::record($this->store, $sale_id, $by, $this->now);
+                if ($was !== null && (int) $was !== self::CANCELED) {
+                    $this->give_back_stored_value($sale_id);
+                }
             }
             $this->store->update('sales', ['sale_id' => $sale_id], ['sale_status' => $status]);
             \Radiance\Activity::log($this->store, $status === self::CANCELED ? 'sale.canceled' : 'sale.status', 'sales', $sale_id, 'POS ' . $sale_id, ['status' => $was !== null ? (int) $was : null], ['status' => $status, 'void_id' => $void['void_id'] ?? null], $by);

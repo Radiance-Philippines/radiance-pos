@@ -555,14 +555,17 @@ final class SalesManageTest extends TestCase
             $this->db->select("SELECT action, summary FROM {rpos_activity} WHERE action = 'sale.voided'")));
     }
 
-    public function test_a_gift_card_stays_charged_through_a_void(): void
+    /** Aikido (2026-12-11): a voided sale gives its gift card payment back (it used to keep it, as CI3 did), once */
+    public function test_a_void_gives_the_gift_card_payment_back(): void
     {
         $this->db->insert('giftcards', ['record_time' => '2026-10-01 00:00:00', 'giftcard_number' => 'GC1', 'value' => 50000, 'deleted' => 0, 'person_id' => null]);
         $id = $this->ring(['1'], [['Gift Card', 'GC1']]);
         $value = fn (): int => (int) $this->db->value("SELECT value FROM {giftcards} WHERE giftcard_number = 'GC1'");
         $this->assertSame(50000 - 11200, $value());
         $this->edit()->void($id, 1, '2026-10-22 12:00:00', 'customer_cancelled', '');
-        $this->assertSame(50000 - 11200, $value(), 'a voided (deleted) sale keeps its gift card payment');
+        $this->assertSame(50000, $value(), 'a voided sale gives its gift card payment back');
+        $this->edit()->void($id, 1, '2026-10-22 12:00:00', 'customer_cancelled', '');
+        $this->assertSame(50000, $value(), 'once');
     }
 
     // ------------------------------------------------------------------------------------------------ BIR
