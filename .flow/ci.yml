@@ -4,8 +4,11 @@
 # Every step is a script or compiled step in the ribs02 sandbox: no allow-listed `job:` step is left, so this pipeline can
 # also run on pull requests (Flow refuses `job:` steps there). Only the `checkout` step gets a GitHub token (the run's
 # read-only App token); the steps that run the repo's code have none.
-# Push: every branch but main (on main, posv3-release runs the same checks before it builds). Pull request into main: the
-# changed lines must be covered at least 80% (report/coverage.yml) or the run fails; elsewhere the coverage is reported.
+# Branches (owner, 2026-12-14): pull requests go into `staging`; once checked on the staging site, `staging` gets a pull
+# request into `main`.
+# Push: every branch but main (on main, posv3-release runs the same checks before it builds). Pull request into main or
+# staging: the changed lines must be covered at least 80% (report/coverage.yml) or the run fails; elsewhere the coverage
+# is reported.
 #
 # Evidence (owner, 2026-11-23: one self-contained .html per test run, kept as a Flow artifact for 30 days): the `evidence`
 # entry (devops-utilities v1.1.0) builds ONE evidence.html from this run's PHPUnit JUnit and coverage files: every test's
@@ -18,7 +21,7 @@ on:
     branches: ["*"]
     branches_ignore: [main]
   pull_request:
-    branches: [main]
+    branches: [main, staging]
   manual: true
 resources:
   repositories:
