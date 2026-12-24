@@ -5,12 +5,14 @@
   "scripts": {
     "check": "tsc -p tsconfig.json",
     "build": "tools/build-js.sh",
-    "test:escpos": "tools/build-js.sh && node tests/escpos/escpos.test.mjs"
+    "test:escpos": "tools/build-js.sh && node tests/escpos/escpos.test.mjs",
+    "test:daterange": "tools/build-js.sh && node tests/daterange/daterange.test.mjs"
   },
   "devDependencies": {
     "@types/leaflet": "1.9.22",
     "esbuild": "0.28.2",
     "htmx.org": "2.0.4",
+    "jsdom": "31.0.1",
     "qrcode-generator": "2.0.4",
     "typescript": "7.0.2"
   }
