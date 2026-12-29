@@ -26,5 +26,7 @@ jobs:
         run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
       - name: The browser code (tsc strict, then built into public/js for the tests)
         run: tools/build-js.sh --check
+      - name: The date range field's picks (jsdom)
+        run: node tests/daterange/daterange.test.mjs
       - name: Unit tests
         run: phpunit

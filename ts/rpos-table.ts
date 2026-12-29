@@ -388,7 +388,10 @@
     var timeOf = function (widget: Element, side: string, fallback: number[]) {
         var holder = widget.querySelector('[data-rpos-time="' + side + '"]');
         var get = function (cls: string) { var el = holder && holder.querySelector<HTMLSelectElement>('.' + cls); return el ? el.value : null; };
-        if (!holder || get('hourselect') === null) { return fallback; }
+        // the end's selects are off (and still show the start's time) until an end is picked: they hold no time of
+        // their own, so the end of that day, not the start's 00:00:00 (a range 11/11 to 11/30 missed all of 11/30)
+        var hourSelect = holder && holder.querySelector<HTMLSelectElement>('.hourselect');
+        if (!holder || !hourSelect || hourSelect.disabled) { return fallback; }
         var hour = +get('hourselect')! % 12 + (get('ampmselect') === 'PM' ? 12 : 0);
         return [hour, +get('minuteselect')!, +get('secondselect')!];
     };
@@ -537,15 +540,17 @@
         var cell = target.closest('td.available');
         var preset = target.closest('.rpos-daterange-ranges [data-start]');
         if (cell) {
+            // only while the end is still to pick: once both days are picked the From box keeps the start (the
+            // owner, 2026-12-24, at PGT: "pagkapili ko ng end date, pati yung start date nagbabago": the redrawn
+            // day under the pointer wrote the end day into From, so 11/11 - 11/30 read 11/30 - 11/30)
+            if (p.end) { return; }
             var day = parseValue(cell.getAttribute('data-date'))!;
-            var box = widget.querySelector<HTMLInputElement>('[data-rpos-box="' + (p.end ? 'left' : 'right') + '"]')!;
+            var box = widget.querySelector<HTMLInputElement>('[data-rpos-box="right"]')!;
             if (document.activeElement !== box) { box.value = formatDate(day, p.shown, p.months); }
-            if (!p.end) {
-                each(widget.querySelectorAll('.calendar tbody td'), function (td) {
-                    var date = td.getAttribute('data-date')!;
-                    td.classList.toggle('in-range', (date > ymd(p.start) && date < ymd(day)) || date === ymd(day));
-                });
-            }
+            each(widget.querySelectorAll('.calendar tbody td'), function (td) {
+                var date = td.getAttribute('data-date')!;
+                td.classList.toggle('in-range', (date > ymd(p.start) && date < ymd(day)) || date === ymd(day));
+            });
         } else if (preset) {
             var from = parseValue(preset.getAttribute('data-start')), to = parseValue(preset.getAttribute('data-end'));
             if (from && to) {
