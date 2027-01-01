@@ -348,6 +348,8 @@ final class Signup
             ]);
             $sent = $this->send($spec['email'], 'Confirm your free Radiance POS shop', self::linkMail($spec['slug'], self::BASE . '/signup/?t=' . $token));
         } catch (\Throwable $e) {
+            // no address, token or password in the log, whatever the message carries
+            error_log('signup: ' . preg_replace(['/\S+@\S+/', '/[0-9a-f]{32,}/i'], '…', $e->getMessage()));
             $sent = false;
         }
         if (!$sent) {
@@ -498,7 +500,15 @@ final class Signup
         if ($this->mailer !== null) {
             return (bool) ($this->mailer)($to, $subject, $html);
         }
+        // the sign up page and tools/new-shop.php have no autoloader: Sales_mail::send() needs Staging (as tools/live-forward.php)
+        require_once __DIR__ . '/Staging.php';
         require_once dirname(__DIR__) . '/modules/sales/Sales_mail.php';
+        // the web server's PHP has no HOME, so Sales_mail's own check cannot find a staging copy's marker: ask with this home
+        if (Staging::on(null, $this->home)) {
+            error_log('signup: refused outbound mail on staging');
+
+            return false;
+        }
         $cfg = json_decode((string) @file_get_contents($this->home . '/run/config/posv3.json'), true);
         $cfg = is_array($cfg) ? $cfg : [];
         $settings = ['email' => self::SUPPORT, 'company' => 'Radiance POS', 'protocol' => 'mail'];
