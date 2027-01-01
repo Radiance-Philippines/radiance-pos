@@ -337,4 +337,127 @@ final class SignupTest extends TestCase
         $this->assertTrue($ok);
         $this->assertFileDoesNotExist($this->home . '/run/plans');
     }
+
+    // ---- in a PHP process of its own, as on the host: no autoloader, no test bootstrap, no HOME, the real send() ----
+
+    /**
+     * A fresh PHP whose sendmail keeps each mail in <home>/mail/: [exit code, output, error log]
+     * @param list<string> $args
+     * @param array<string, string> $env
+     * @return array{0: int, 1: string, 2: string}
+     */
+    private function freshPhp(array $args, array $env = []): array
+    {
+        $sendmail = $this->home . '/sendmail';
+        if (!is_file($sendmail)) {
+            mkdir($this->home . '/mail', 0700);
+            file_put_contents($sendmail, "#!/bin/sh\ncat > \"\$(mktemp " . escapeshellarg($this->home . '/mail') . "/XXXXXXXX)\"\n");
+            chmod($sendmail, 0700);
+        }
+        $log = $this->home . '/php.log';
+        @unlink($log);
+        $proc = proc_open(
+            array_merge([PHP_BINARY, '-d', 'sendmail_path=' . $sendmail, '-d', 'error_log=' . $log, '-d', 'log_errors=1', '-d', 'auto_prepend_file='], $args),
+            [1 => ['pipe', 'w'], 2 => ['redirect', 1]],
+            $pipes,
+            $this->home,
+            $env + ['PATH' => (string) getenv('PATH')]
+        );
+        $out = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+
+        return [proc_close($proc), $out, (string) @file_get_contents($log)];
+    }
+
+    /** One call on a Signup in a fresh process, only core/Signup.php required, as the sign up page does: [result, error log] */
+    private function freshSignup(string $method, array $args): array
+    {
+        $code = 'require ' . var_export(dirname(__DIR__) . '/core/Signup.php', true) . ';'
+            . '$s = new Radiance\Signup(' . var_export($this->home, true) . ', ' . var_export($this->site, true) . ', null, null, 10);'
+            . 'echo json_encode($s->' . $method . '(...json_decode(' . var_export(json_encode($args), true) . ', true)));';
+        [$exit, $out, $log] = $this->freshPhp(['-r', $code]);
+        $this->assertSame(0, $exit, $out . $log);
+
+        return [json_decode($out, true), $log];
+    }
+
+    /** @return list<array{head: string, html: string}> the mails the fake sendmail was given */
+    private function sentMails(): array
+    {
+        return array_map(static function (string $file): array {
+            [$head, $body] = preg_split('/\r?\n\r?\n/', (string) file_get_contents($file), 2);
+
+            return ['head' => $head, 'html' => (string) base64_decode($body)];
+        }, glob($this->home . '/mail/*') ?: []);
+    }
+
+    /** The form, its page opened long enough ago for the real clock */
+    private function freshForm(): array
+    {
+        $this->time = time() - 60;
+
+        return [$this->form($this->signup(), 'c1'), '203.0.113.5', 'c1'];
+    }
+
+    public function testTheWholeJourneyWorksInProcessesWithoutAnAutoloader(): void
+    {
+        // the release the sign up page is open on and the shop is made from
+        exec('rm -rf ' . escapeshellarg($this->home . '/core/current'));
+        symlink(dirname(__DIR__), $this->home . '/core/current');
+
+        [$result, $log] = $this->freshSignup('submit', $this->freshForm());
+        $this->assertSame(['status' => 'sent'], $result, $log);
+        $mails = $this->sentMails();
+        $this->assertCount(1, $mails);
+        $this->assertSame(1, preg_match('#/signup/\?t=([0-9a-f]{48})#', $mails[0]['html'], $m));
+        $this->assertSame('ok', $this->freshSignup('peek', [$m[1]])[0]['state']);
+        $this->assertSame('queued', $this->freshSignup('confirm', [$m[1]])[0]['state']);
+        unlink(glob($this->home . '/mail/*')[0]);
+
+        [$exit, $out, $log] = $this->freshPhp([dirname(__DIR__) . '/tools/new-shop.php', '--queue', '--site', $this->site], ['RPOS_HOME' => $this->home]);
+        $this->assertSame(0, $exit, $out . $log);
+        $this->assertFileExists($this->home . '/tenants/bagong-botika/pos.sqlite');
+        $this->assertFileExists($this->site . '/bagong-botika/index.php');
+        $this->assertSame('free', json_decode((string) file_get_contents($this->home . '/run/plans/bagong-botika.json'), true)['plan']);
+        $mails = $this->sentMails();
+        $this->assertCount(1, $mails, $log);
+        $this->assertStringContainsString('https://posv3.radianceph.com/bagong-botika/', $mails[0]['html']);
+        $this->assertSame('done', $this->freshSignup('status', [$m[1], 'bagong-botika'])[0]['state']);
+    }
+
+    public function testTheWelcomeMailIsSentWithoutAnAutoloader(): void
+    {
+        [$sent, $log] = $this->freshSignup('welcome', [['email' => 'ana@example.com'], 'https://posv3.radianceph.com/bagong-botika/']);
+        $this->assertTrue($sent, $log);
+        $mails = $this->sentMails();
+        $this->assertCount(1, $mails);
+        $this->assertStringContainsString('To: ana@example.com', $mails[0]['head']);
+        $this->assertStringContainsString('https://posv3.radianceph.com/bagong-botika/', $mails[0]['html']);
+    }
+
+    public function testAStagingHomeMailsNothingEvenWithoutHome(): void
+    {
+        touch($this->home . '/STAGING');
+        [$result] = $this->freshSignup('submit', $this->freshForm());
+        $this->assertSame(['status' => 'error'], $result);
+        $this->assertSame([], $this->sentMails());
+    }
+
+    public function testAFailedSignUpSaysWhyInTheLogWithoutTheAddressOrToken(): void
+    {
+        $s = new Signup($this->home, $this->site, fn (): int => $this->time, static function (string $to, string $subject, string $html): bool {
+            throw new \RuntimeException('no route to ' . $to . ' for ' . str_repeat('ab', 24));
+        }, 10);
+        $log = $this->home . '/php.log';
+        $before = (string) ini_set('error_log', $log);
+        try {
+            $this->assertSame(['status' => 'error'], $s->submit($this->form($s, 'c1'), '203.0.113.5', 'c1'));
+        } finally {
+            ini_set('error_log', $before);
+        }
+        $line = (string) file_get_contents($log);
+        $this->assertStringContainsString('signup: no route to', $line);
+        $this->assertStringNotContainsString('ana@example.com', $line);
+        $this->assertStringNotContainsString(str_repeat('ab', 24), $line);
+    }
 }
