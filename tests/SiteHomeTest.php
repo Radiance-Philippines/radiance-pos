@@ -49,6 +49,20 @@ final class SiteHomeTest extends TestCase
         $this->assertStringNotContainsString('class="h-sun"', $html);
     }
 
+    public function testWithoutHomeThePagesPlaceGivesTheAccount(): void
+    {
+        // as on Hostinger's web PHP: no HOME; the page sits at <home>/domains/<site>/public_html/index.php
+        $site = $this->tmp . '/home/domains/posv3.radianceph.com/public_html';
+        mkdir($site . '/_rpos', 0777, true);
+        foreach (['css', 'js', 'images'] as $name) {
+            symlink(dirname(__DIR__) . '/public/' . $name, $site . '/_rpos/' . $name);
+        }
+        copy(dirname(__DIR__) . '/deploy/site/index.php', $site . '/index.php');
+        symlink(dirname(__DIR__), $this->tmp . '/home/radiance-pos/core/current');
+        $html = (string) shell_exec('cd ' . escapeshellarg($site) . ' && env -u HOME ' . escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('require "index.php";') . ' 2>/dev/null');
+        $this->assertStringContainsString('class="rpos-sinag-ring"', $html);
+    }
+
     public function testWithoutTheReleaseTheStillSinagStandsIn(): void
     {
         $html = $this->render();

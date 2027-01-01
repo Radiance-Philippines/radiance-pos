@@ -22,7 +22,9 @@ $h_season = null;
 $h_css = [];
 $h_js = '';
 try {
-    $h_core = rtrim((string) getenv('HOME'), '/') . '/radiance-pos/core/current/';
+    // the account's home: HOME on the command line; the web server's PHP has none, so the page's own place
+    // (<home>/domains/<site>/public_html/index.php) gives it
+    $h_core = rtrim((string) (getenv('HOME') ?: dirname(__DIR__, 3)), '/') . '/radiance-pos/core/current/';
     if (!is_file($h_core . 'core/SinagSeason.php') || !is_file($h_core . 'modules/templates/views/sinag.php') || !is_dir(__DIR__ . '/_rpos')) {
         throw new RuntimeException('no release to draw Sinag from');
     }
